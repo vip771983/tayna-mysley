@@ -24,16 +24,17 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK build tools
-        uses: android-actions/setup-android@v3
-
-      - name: Locate apksigner
+      - name: Locate preinstalled Android build tools
         id: sdk
         shell: bash
         run: |
-          SDK_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
-          test -x "$SDK_TOOLS/apksigner"
-          echo "build_tools=$SDK_TOOLS" >> "$GITHUB_OUTPUT"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APK_SIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$APK_SIGNER" ]; then
+            APK_SIGNER="$(find /usr/local /opt -type f -path '*/build-tools/*/apksigner' 2>/dev/null | sort -V | tail -n 1)"
+          fi
+          test -n "$APK_SIGNER" || { echo "apksigner not found on runner"; exit 1; }
+          echo "apksigner=$APK_SIGNER" >> "$GITHUB_OUTPUT"
 
       - name: Assemble APK with updated WebView assets
         run: python3 tools/build_preview_apk.py
@@ -49,18 +50,18 @@ jobs:
       - name: Sign and verify APK
         shell: bash
         run: |
-          "${{ steps.sdk.outputs.build_tools }}/apksigner" sign \
+          "${{ steps.sdk.outputs.apksigner }}" sign \
             --ks preview-test.keystore --ks-key-alias preview \
             --ks-pass pass:preview123 --key-pass pass:preview123 \
-            --out release/Tayna-mysley-preview-autumn.apk \
+            --out release/Tayna-mysley-preview-sapphire-night.apk \
             build/unsigned-preview.apk
-          "${{ steps.sdk.outputs.build_tools }}/apksigner" verify --verbose --print-certs \
-            release/Tayna-mysley-preview-autumn.apk
+          "${{ steps.sdk.outputs.apksigner }}" verify --verbose --print-certs \
+            release/Tayna-mysley-preview-sapphire-night.apk
 
       - name: Upload preview APK
         uses: actions/upload-artifact@v4
         with:
-          name: tayna-mysley-preview-autumn
-          path: release/Tayna-mysley-preview-autumn.apk
+          name: tayna-mysley-preview-sapphire-night
+          path: release/Tayna-mysley-preview-sapphire-night.apk
           if-no-files-found: error
           retention-days: 14
