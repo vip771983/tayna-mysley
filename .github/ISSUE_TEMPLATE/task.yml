@@ -1,0 +1,51 @@
+name: Задача
+description: Новая функция, улучшение или техническая работа
+title: "[TASK] "
+labels: ["task"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Цель
+      description: Какой результат требуется?
+      placeholder: Описать ожидаемый результат
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Критерии готовности
+      description: По каким проверяемым признакам задача считается выполненной?
+    validations:
+      required: true
+  - type: dropdown
+    id: owner
+    attributes:
+      label: Основной исполнитель
+      options:
+        - ChatGPT
+        - OpenClaw
+        - Совместно / назначить позже
+    validations:
+      required: true
+  - type: checkboxes
+    id: areas
+    attributes:
+      label: Затрагиваемые области
+      options:
+        - label: Android / WebView
+        - label: Backend / API
+        - label: UI / дизайн
+        - label: Данные / шифрование / авторизация
+        - label: CI / сборка
+        - label: Документация
+  - type: textarea
+    id: constraints
+    attributes:
+      label: Ограничения и зависимости
+      description: Что нельзя менять? Есть ли зависимость от другого PR, сервера или устройства?
+  - type: textarea
+    id: review
+    attributes:
+      label: Что должен проверить второй агент?
+      description: Конкретные вопросы для независимого review.
