@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import re
-import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,6 +53,16 @@ def main() -> None:
         errors.append("duplicate skinId values: " + ", ".join(duplicates))
 
     known = set(ids)
+    show_groups = skins_config.get("showList", [])
+    for group in show_groups:
+        group_id = group.get("identify", "<unnamed>")
+        values = group.get("list", [])
+        if len(values) != len(set(values)):
+            errors.append(f"duplicate skin references in config group {group_id}")
+        for skin_id in values:
+            if skin_id not in known:
+                errors.append(f"config group {group_id} references unknown skinId {skin_id}")
+
     groups = catalog.get("base", {}).get("skins", {})
     for group, values in groups.items():
         if len(values) != len(set(values)):
