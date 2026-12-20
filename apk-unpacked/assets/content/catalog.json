@@ -8,9 +8,44 @@
   },
   "base": {
     "skins": {
-      "hot": [],
-      "dark": [],
-      "light": []
+      "dark": [
+        "boat",
+        "bonfire",
+        "butterfly",
+        "christmas",
+        "darkblue",
+        "meteorcat",
+        "mountain",
+        "rain"
+      ],
+      "hot": [
+        "boat",
+        "bonfire",
+        "butterfly",
+        "christmas",
+        "darkblue",
+        "flowersea",
+        "forest",
+        "lightblue",
+        "meteorcat",
+        "mountain",
+        "pink",
+        "pinkcloud",
+        "pinksky",
+        "rain",
+        "sakura",
+        "winter"
+      ],
+      "light": [
+        "flowersea",
+        "forest",
+        "lightblue",
+        "pink",
+        "pinkcloud",
+        "pinksky",
+        "sakura",
+        "winter"
+      ]
     },
     "backgrounds": [
       "bg1",
@@ -122,8 +157,12 @@
       "nature_seasons"
     ],
     "skinTiles": {
-      "hot": [],
-      "dark": [],
+      "hot": [
+        "meteorcat"
+      ],
+      "dark": [
+        "meteorcat"
+      ],
       "light": []
     },
     "images": []
@@ -148,6 +187,7 @@
     "configBgDescribed": 176,
     "configBgColors": 14,
     "configFontNames": 88,
-    "fontFiles": 28
+    "fontFiles": 28,
+    "skinFiles": 34
   }
 }
