@@ -91,7 +91,7 @@ def main() -> None:
     # Text on theme accents must use a real WCAG contrast comparison,
     # not the old approximate luminance threshold.
     contrast_match = re.search(
-        r"function contrastText\\(hex,[\\s\\S]*?\\n\\}",
+        r"function contrastText\(hex,[\s\S]*?\n\}",
         engine_source,
     )
     if not contrast_match:
