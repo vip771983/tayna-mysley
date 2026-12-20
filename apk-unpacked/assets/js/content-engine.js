@@ -1335,7 +1335,13 @@ class FilterEngine {
     '--ico-active', '--on-primary', '--on-accent', '--on-fab', '--on-image', '--on-image-dark',
     '--shadow', '--shadow-soft', '--danger', '--danger-soft', '--ok', '--ok-strong',
     '--grad-rose', '--grad-violet', '--shadow-btn-rose', '--shadow-btn-violet', '--shadow-fab',
-    '--fab-ring', '--vb-wave', '--vb-dur', '--vb-del'];
+    '--fab-ring', '--vb-wave', '--vb-dur', '--vb-del',
+    // Сброс должен очищать также переменные арт-шапки и баннера серии,
+    // которые выставляются skinVars(); иначе после снятия скина они остаются окрашенными.
+    '--hero-a', '--hero-b', '--hero-ink',
+    '--chall-grad', '--chall-border', '--chall-text', '--chall-text-soft',
+    '--chall-dot-done', '--chall-dot-todo', '--chall-dot-next',
+    '--chall-emb-bg', '--chall-card-line'];
 
   /** Зеркало скина в localStorage (v0.55): IndexedDB асинхронен, а тема нужна ДО первого
    *  рендера (никакого мигания старой темы при запуске, в т.ч. в APK на file://).
