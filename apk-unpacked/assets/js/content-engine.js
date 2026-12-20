@@ -2110,6 +2110,10 @@ class FilterEngine {
     const mock = el('div', { class: 'tprev' });
     const head = el('div', { class: 'tprev-head' });
     let coverImg = null;
+    if (opts.cover === false) {
+      // Palette-only themes still get a deliberate visual header instead of an empty cover slot.
+      head.style.background = `linear-gradient(135deg, ${p.primary}, ${p.assist || p.primary} 58%, ${p.bg})`;
+    }
     if (opts.cover !== false) {
       coverImg = el('img', { class: 'ct-thumb tprev-cover', loading: 'lazy', alt: '' });
       coverImg.src = app.assets.placeholder(prettifyName(opts.name || ''), { colors: [p.primary, p.bg], w: 200, h: 260 });
