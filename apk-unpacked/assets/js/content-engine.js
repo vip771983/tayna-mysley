@@ -99,7 +99,23 @@ function luminance(hex) {
 }
 
 function contrastText(hex, dark = '#1b1b1f', light = '#ffffff') {
-  return luminance(hex) > 0.62 ? dark : light;
+  // Выбираем цвет текста по фактическому WCAG-контрасту, а не по порогу
+  // усреднённой яркости: насыщенные синие/красные оттенки иначе ошибочно
+  // получают белый текст с недостаточной читаемостью.
+  const rgb = hexToRgb(hex);
+  if (!rgb) return light;
+  const channel = (v) => {
+    const x = v / 255;
+    return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+  };
+  const bg = 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+  const score = (candidate) => {
+    const c = hexToRgb(candidate);
+    if (!c) return 0;
+    const lum = 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2]);
+    return (Math.max(bg, lum) + 0.05) / (Math.min(bg, lum) + 0.05);
+  };
+  return score(dark) >= score(light) ? dark : light;
 }
 
 function hashStr(str) {
