@@ -1332,7 +1332,7 @@ class FilterEngine {
   const RESET_VARS = ['--bg', '--bg-soft', '--card', '--card-border', '--text', '--text-dim', '--accent-1', '--accent-2', '--grad', '--content-font', '--ico',
     // v0.55: семантика скина (см. skinVars) — тоже снимаем при сбросе,
     // иначе после «Сбросить» цвета текста на плашках/тени остались бы от скина
-    '--ico-active', '--on-primary', '--on-accent', '--on-fab', '--on-image', '--on-image-dark',
+    '--ico-active', '--on-primary', '--on-accent', '--on-fab', '--on-image', '--on-image-dark', '--on-accent-dark',
     '--shadow', '--shadow-soft', '--danger', '--danger-soft', '--ok', '--ok-strong',
     '--grad-rose', '--grad-violet', '--shadow-btn-rose', '--shadow-btn-violet', '--shadow-fab',
     '--fab-ring', '--vb-wave', '--vb-dur', '--vb-del',
