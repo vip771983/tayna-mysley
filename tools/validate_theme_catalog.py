@@ -98,11 +98,11 @@ def main() -> None:
         engine_source = ""
 
     skin_match = re.search(
-        r"function skinVars\\(p\\)\\s*\\{[\\s\\S]*?return\\s*\\{([\\s\\S]*?)\\n\\s*\\};",
+        r"function skinVars\(p\)\s*\{[\s\S]*?return\s*\{([\s\S]*?)\n\s*\};",
         engine_source,
     )
     reset_match = re.search(
-        r"const RESET_VARS\\s*=\\s*\\[([\\s\\S]*?)\\];",
+        r"const RESET_VARS\s*=\s*\[([\s\S]*?)\];",
         engine_source,
     )
     if not skin_match:
@@ -110,8 +110,8 @@ def main() -> None:
     elif not reset_match:
         errors.append("cannot locate RESET_VARS list")
     else:
-        produced = set(re.findall(r"['\\\"](--[a-zA-Z0-9_-]+)['\\\"]\\s*:", skin_match.group(1)))
-        reset = set(re.findall(r"['\\\"](--[a-zA-Z0-9_-]+)['\\\"]", reset_match.group(1)))
+        produced = set(re.findall(r"['\"](--[a-zA-Z0-9_-]+)['\"]\s*:", skin_match.group(1)))
+        reset = set(re.findall(r"['\"](--[a-zA-Z0-9_-]+)['\"]", reset_match.group(1)))
         missing_reset = sorted(produced - reset)
         if missing_reset:
             errors.append("skin variables not cleared by resetSkin(): " + ", ".join(missing_reset))
