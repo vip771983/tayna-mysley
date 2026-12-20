@@ -4976,3 +4976,61 @@ html[data-content-skin="sapphire_night"] #btn-save.btn-save-xs {
 html[data-content-skin="sapphire_night"] .editor-meta {
   color: #8daac5;
 }
+
+
+/* Sapphire Night — calendar and saved-entry cards. */
+html[data-content-skin="sapphire_night"] .cal-nav-label {
+  color: #e4f2ff;
+  text-shadow: 0 0 14px rgba(85,184,232,.16);
+}
+html[data-content-skin="sapphire_night"] .cal-dow {
+  color: #8daac5;
+  font-weight: 700;
+}
+html[data-content-skin="sapphire_night"] .cal-day {
+  background: linear-gradient(145deg, rgba(16,36,61,.96), rgba(11,27,48,.98));
+  border-color: rgba(141,216,255,.09);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.025);
+}
+html[data-content-skin="sapphire_night"] .cal-day.other {
+  background: rgba(8,20,38,.48);
+  border-color: transparent;
+}
+html[data-content-skin="sapphire_night"] .cal-day.today {
+  color: #8dd8ff;
+  border-color: rgba(85,184,232,.72);
+  box-shadow: inset 0 0 0 1px rgba(85,184,232,.12), 0 0 12px rgba(85,184,232,.09);
+}
+html[data-content-skin="sapphire_night"] .cal-day.has-entries::after {
+  background: #f2b84b;
+  box-shadow: 0 0 7px rgba(242,184,75,.48);
+}
+html[data-content-skin="sapphire_night"] .cal-day.selected {
+  background: linear-gradient(135deg, #55b8e8, #7668e8);
+  color: #071629;
+  border-color: transparent;
+  box-shadow: 0 3px 14px rgba(85,184,232,.24);
+}
+html[data-content-skin="sapphire_night"] .cal-day.selected::after {
+  background: #071629;
+}
+html[data-content-skin="sapphire_night"] .cal-day-title {
+  color: #dceeff;
+}
+html[data-content-skin="sapphire_night"] .entry-card {
+  background: linear-gradient(145deg, rgba(27,56,88,.97), rgba(16,36,61,.98));
+  border-color: rgba(141,216,255,.18);
+  box-shadow: 0 7px 20px rgba(0,0,0,.20), inset 0 1px 0 rgba(255,255,255,.035);
+}
+html[data-content-skin="sapphire_night"] .entry-card:active {
+  border-color: rgba(85,184,232,.55);
+}
+html[data-content-skin="sapphire_night"] .entry-topic {
+  color: #f1f6ff;
+}
+html[data-content-skin="sapphire_night"] .entry-text {
+  color: #c5d8eb;
+}
+html[data-content-skin="sapphire_night"] .day-label {
+  color: #8daac5;
+}
