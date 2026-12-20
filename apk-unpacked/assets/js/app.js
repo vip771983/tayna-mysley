@@ -1009,25 +1009,26 @@ function emojiImgHtml(emoji, cls) {
         if (t) { await Token.set(t); token = t; }
       } catch (e) { /* ignore */ }
     }
-    if (!token) {
-      // ВРЕМЕННО (тест Алексея 05.09): режим без авторизации — сервер с
-      // DIARY_AUTH_DISABLED=1 отвечает на /api/auth/mode {noauth:true} и /me без
-      // токена → входим сразу. Иначе — обычный экран входа (без лишнего 401).
-      try {
-        const m = await API.mode();
-        if (m && m.noauth) {
-          const u = await API.me("");
-          if (u && u.id) {
-            currentUser = u;
-            const saved = await Settings.get("lang");
-            if (saved && LANGS[saved]) currentLang = saved;
-            applyLangUi();
-            if (!saved) { navResetBase("lang"); return; }
-            showHome();
-            return;
-          }
+
+    // Сначала проверяем режим сервера. Если включён гостевой вход,
+    // старый/просроченный сохранённый токен не должен блокировать запуск.
+    try {
+      const m = await API.mode();
+      if (m && m.noauth === true) {
+        const u = await API.me("");
+        if (u && u.id) {
+          currentUser = u;
+          const saved = await Settings.get("lang");
+          if (saved && LANGS[saved]) currentLang = saved;
+          applyLangUi();
+          if (!saved) { navResetBase("lang"); return; }
+          showHome();
+          return;
         }
-      } catch (e) { /* сетевая ошибка — обычный вход */ }
+      }
+    } catch (e) { /* при недоступности режима пробуем обычный токен */ }
+
+    if (!token) {
       navResetBase("auth");
       return;
     }
