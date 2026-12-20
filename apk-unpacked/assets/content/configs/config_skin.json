@@ -769,7 +769,8 @@
       "shareImg": "skin_autumn_share",
       "menuImg": "skin_autumn_menu",
       "newBgImg": "skin_autumn_new",
-      "calendarImg": "skin_autumn_calendar"
+      "calendarImg": "skin_autumn_calendar",
+      "noCover": true
     },
     {
       "skinId": "winter",
