@@ -41,3 +41,5 @@ with zipfile.ZipFile(apk) as z:
     out.parent.mkdir(exist_ok=True)
     out.write_text("\n".join(report) + "\n", encoding="utf-8")
     print(f"Report written: {out}")
+
+# Workflow trigger: run inspection after workflow registration.
