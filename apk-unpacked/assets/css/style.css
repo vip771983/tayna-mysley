@@ -5033,3 +5033,20 @@ html[data-content-skin="sapphire_night"] .entry-text {
 html[data-content-skin="sapphire_night"] .day-label {
   color: #8daac5;
 }
+
+
+/* Autumn — original illustrated header for the warm seasonal theme. */
+html[data-content-skin="autumn"] .drawer-hero {
+  background-image:
+    url("../content/skins/light/autumn_art.svg"),
+    linear-gradient(145deg, #f8b77c, #f7794f 58%, #743d35) !important;
+  background-size: cover, cover;
+  background-position: center, center;
+}
+html[data-content-skin="autumn"] .drawer-hero .hero-glow {
+  opacity: .8;
+  filter: sepia(.35) saturate(1.2);
+}
+html[data-content-skin="autumn"] .drawer-hero .hero-sil {
+  filter: drop-shadow(0 0 8px rgba(255,176,91,.42));
+}
