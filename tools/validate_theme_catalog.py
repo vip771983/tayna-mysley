@@ -88,6 +88,34 @@ def main() -> None:
     if embedded_skins != skins_config:
         errors.append("configs.js embedded config_skin differs from config_skin.json")
 
+    # Keep theme reset complete: every variable produced by skinVars() must be
+    # removed by resetSkin(), otherwise stale colors survive after switching back.
+    engine_path = ROOT / "apk-unpacked/assets/js/content-engine.js"
+    try:
+        engine_source = engine_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        errors.append(f"cannot read theme engine: {exc}")
+        engine_source = ""
+
+    skin_match = re.search(
+        r"function skinVars\\(p\\)\\s*\\{[\\s\\S]*?return\\s*\\{([\\s\\S]*?)\\n\\s*\\};",
+        engine_source,
+    )
+    reset_match = re.search(
+        r"const RESET_VARS\\s*=\\s*\\[([\\s\\S]*?)\\];",
+        engine_source,
+    )
+    if not skin_match:
+        errors.append("cannot locate skinVars() CSS variable map")
+    elif not reset_match:
+        errors.append("cannot locate RESET_VARS list")
+    else:
+        produced = set(re.findall(r"['\\\"](--[a-zA-Z0-9_-]+)['\\\"]\\s*:", skin_match.group(1)))
+        reset = set(re.findall(r"['\\\"](--[a-zA-Z0-9_-]+)['\\\"]", reset_match.group(1)))
+        missing_reset = sorted(produced - reset)
+        if missing_reset:
+            errors.append("skin variables not cleared by resetSkin(): " + ", ".join(missing_reset))
+
     actual_images = sum(1 for path in ASSETS_PATH.glob("*/*.webp") if path.is_file())
     declared_images = catalog.get("counts", {}).get("skinFiles")
     if declared_images != actual_images:
