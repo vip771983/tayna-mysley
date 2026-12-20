@@ -1,0 +1,63 @@
+name: Build preview APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout theme branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/theme-system-v1
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install Android SDK build tools
+        uses: android-actions/setup-android@v3
+
+      - name: Locate apksigner
+        id: sdk
+        shell: bash
+        run: |
+          SDK_TOOLS="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$SDK_TOOLS/apksigner"
+          echo "build_tools=$SDK_TOOLS" >> "$GITHUB_OUTPUT"
+
+      - name: Assemble APK with updated WebView assets
+        run: python3 tools/build_preview_apk.py
+
+      - name: Create temporary test signing key
+        run: |
+          keytool -genkeypair -v \
+            -keystore preview-test.keystore \
+            -storepass preview123 -keypass preview123 \
+            -alias preview -keyalg RSA -keysize 2048 -validity 3650 \
+            -dname "CN=Veda Diary Preview, OU=QA, O=Local Build, L=Helsinki, ST=Uusimaa, C=FI"
+
+      - name: Sign and verify APK
+        shell: bash
+        run: |
+          "${{ steps.sdk.outputs.build_tools }}/apksigner" sign \
+            --ks preview-test.keystore --ks-key-alias preview \
+            --ks-pass pass:preview123 --key-pass pass:preview123 \
+            --out release/Tayna-mysley-preview-autumn.apk \
+            build/unsigned-preview.apk
+          "${{ steps.sdk.outputs.build_tools }}/apksigner" verify --verbose --print-certs \
+            release/Tayna-mysley-preview-autumn.apk
+
+      - name: Upload preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tayna-mysley-preview-autumn
+          path: release/Tayna-mysley-preview-autumn.apk
+          if-no-files-found: error
+          retention-days: 14
