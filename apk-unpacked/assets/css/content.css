@@ -511,6 +511,21 @@ body.pro .sp-empty-s { color: var(--text-dim); }
 .tprev-photos { display: flex; gap: 0.375em; width: 100%; margin-top: 0.375em; }
 .tprev-photos i { flex: 1; aspect-ratio: 1; border-radius: 0.375em; background: var(--skin-accent, var(--accent-1)); opacity: 0.22; display: block; }
 
+/* Sapphire Night — built-in decorative preview art for the palette-only theme. */
+.tprev-head[data-skin-artwork="sapphire-night"]::before {
+  content: ""; position: absolute; width: 58%; aspect-ratio: 1; right: -12%; top: -30%;
+  border-radius: 50%; border: 1px solid rgba(255,255,255,.42);
+  box-shadow: 0 0 0 1.2em rgba(255,255,255,.06), 0 0 0 2.4em rgba(255,255,255,.045);
+}
+.tprev-head[data-skin-artwork="sapphire-night"]::after {
+  content: "✦  ·  ✧     ·     ✦"; position: absolute; left: 10%; bottom: 14%;
+  color: rgba(255,255,255,.88); font-size: .9em; letter-spacing: .45em;
+  text-shadow: 0 0 .7em rgba(255,255,255,.55);
+}
+.tprev-head[data-skin-artwork="sapphire-night"] .tprev-icons i {
+  background: rgba(255,255,255,.92); box-shadow: 0 0 .45em rgba(255,255,255,.55);
+}
+
 /* ====== v0.67 (заход 42): КАРУСЕЛЬ ПРЕДПРОСМОТРА ТЕМЫ (их activity_theme_gallery.xml) ======
    Тап по теме в сетке открывает этот экран: тулбар «Предварительный просмотр темы»,
    заголовок «Выберите тему дневника», полноэкранное превью (Banner 960×1920),
