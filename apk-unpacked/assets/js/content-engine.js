@@ -2107,7 +2107,7 @@ class FilterEngine {
    *  v0.67: ОДИН и тот же макет для плитки в сетке и для полноэкранной страницы карусели
    *  (в карусели он просто крупнее — масштаб задаётся размером шрифта, размеры внутри в em). */
   function buildScreenMock(p, opts = {}) {
-    const mock = el('div', { class: 'tprev' });
+    const mock = el('div', { class: 'tprev' + (opts.name === 'sapphire_night' ? ' tprev-sapphire' : '') });
     const head = el('div', { class: 'tprev-head' });
     let coverImg = null;
     if (opts.cover === false) {
