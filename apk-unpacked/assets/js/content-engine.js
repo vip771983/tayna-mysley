@@ -2113,6 +2113,7 @@ class FilterEngine {
     if (opts.cover === false) {
       // Palette-only themes still get a deliberate visual header instead of an empty cover slot.
       head.style.background = `linear-gradient(135deg, ${p.primary}, ${p.assist || p.primary} 58%, ${p.bg})`;
+      if (opts.name === 'sapphire_night') head.dataset.skinArtwork = 'sapphire-night';
     }
     if (opts.cover !== false) {
       coverImg = el('img', { class: 'ct-thumb tprev-cover', loading: 'lazy', alt: '' });
