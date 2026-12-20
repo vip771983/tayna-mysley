@@ -61,7 +61,7 @@ def main() -> None:
         required = {
             "assets/index.html",
             "assets/content/configs.js",
-            "assets/content/skins/light/autumn_art.svg",
+            "assets/content/skins/dark/sapphire_night_art.svg",
             "assets/js/content-engine.js",
             "assets/css/style.css",
             "assets/css/content.css",
