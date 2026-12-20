@@ -84,7 +84,8 @@
         "aurora",
         "bonfire",
         "moon",
-        "halloween"
+        "halloween",
+        "sapphire_night"
       ]
     },
     {
@@ -1813,6 +1814,36 @@
       "menuImg": "skin_ellflower_menu",
       "newBgImg": "skin_ellflower_new",
       "calendarImg": "skin_ellflower_calendar"
+    },
+    {
+      "skinId": "sapphire_night",
+      "light": false,
+      "premium": false,
+      "forNewUser": true,
+      "eventName": "sapphire_night",
+      "chPrimary": "#55B8E8",
+      "chAssist": "#A58BFF",
+      "chBg": "#081426",
+      "chCard": "#10243D",
+      "chCardSelect": "#1B3858",
+      "chDialog": "#142B47",
+      "chEditIcon": "#F4F8FF",
+      "chEditIconSelect": "primary",
+      "chMainStart": "transparent",
+      "chMainEnd": "black-60",
+      "chMenuIcon": "#8DD8FF",
+      "chNewMainStart": "#0A1D35",
+      "chNewMainCenter": "#123A5C",
+      "chNewMainEnd": "#071629",
+      "chSchemeText": "#FFFFFF",
+      "chText": "#F1F6FF",
+      "chVipStart": "#10243D",
+      "chVipEnd": "#081426",
+      "chVipContinueStart": "#55B8E8",
+      "chVipContinueEnd": "#7668E8",
+      "chVipCard": "#1B3858",
+      "chVipCardText": "#FFFFFF",
+      "chVipHighlight": "#F2B84B"
     }
   ]
 }
