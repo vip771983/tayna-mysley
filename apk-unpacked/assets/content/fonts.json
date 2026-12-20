@@ -1,0 +1,1075 @@
+{
+ "langs": {
+  "en": {
+   "order": [
+    "Default",
+    "Bold",
+    "Merriweather",
+    "Light",
+    "Poly Italic",
+    "Floane",
+    "Great Vibes",
+    "Monospace",
+    "Aileron Black",
+    "Cardo Bold",
+    "Coming Soon",
+    "AlloyInk",
+    "Magiera",
+    "High Summit",
+    "Noto Serif Bold",
+    "Cardo",
+    "Roboto Black",
+    "Condensed Medium",
+    "Noto Serif",
+    "Reem Kufi",
+    "Condensed Regular",
+    "Aileron",
+    "Condensed Light",
+    "Roboto Bold",
+    "Manrope Semibold",
+    "Dancing Script Bold",
+    "Dancing Script",
+    "Lobster",
+    "Helvetica bold",
+    "Carrois Gothic SC",
+    "Roboto Light",
+    "Roboto Regular",
+    "Asterix blink",
+    "Cutive Mono",
+    "Condensed Bold",
+    "A Adistro",
+    "League Gothic",
+    "Hamurz Free",
+    "Roboto Thin",
+    "Roboto Medium",
+    "Twenty Regular",
+    "Amatic Regular",
+    "Big John",
+    "Pacifico",
+    "Ambarella",
+    "Leira Lite",
+    "Amatic SC",
+    "Caveat",
+    "Marck Script",
+    "Neucha",
+    "Comfortaa",
+    "Playfair Display",
+    "Cormorant"
+   ],
+   "hidden": []
+  },
+  "ru": {
+   "order": [
+    "Default",
+    "Bold",
+    "Teddy Bear",
+    "MADE LikesScript",
+    "Poly Italic",
+    "EpsilonCTT",
+    "Nexa Script",
+    "Floane",
+    "Monospace",
+    "Sunday",
+    "Gertruda Victoriana",
+    "Aileron Black",
+    "A Adistro",
+    "High Summit",
+    "Merriweather",
+    "Big John",
+    "Cardo Bold",
+    "Dancing Script Bold",
+    "Noto Serif Bold",
+    "Condensed Bold",
+    "Aileron",
+    "Cardo",
+    "Helvetica bold",
+    "Manrope Semibold",
+    "Reem Kufi",
+    "Roboto Regular",
+    "Roboto Bold",
+    "Roboto Medium",
+    "Roboto Black",
+    "Noto Serif",
+    "Carrois Gothic SC",
+    "Condensed Regular",
+    "Pacifico",
+    "Lobster",
+    "Amatic SC",
+    "Great Vibes",
+    "Caveat",
+    "Marck Script",
+    "Neucha",
+    "Comfortaa",
+    "Playfair Display",
+    "Cormorant"
+   ],
+   "hidden": []
+  },
+  "ja": {
+   "order": [
+    "Default",
+    "Bold",
+    "Poly Italic",
+    "Noto Serif",
+    "ふい字",
+    "Monospace",
+    "851マカポップ",
+    "Floane",
+    "Zen Kaku Gothic New",
+    "M PLUS 1p",
+    "まきばフォント",
+    "Aileron",
+    "Aileron Black",
+    "押出Mゴシック",
+    "Helvetica bold",
+    "Cardo",
+    "Cardo Bold",
+    "自由の翼フォント",
+    "Dancing Script Bold",
+    "Noto Serif Bold",
+    "Condensed Bold"
+   ],
+   "hidden": []
+  },
+  "th": {
+   "order": [
+    "Default",
+    "Bold",
+    "Sriracha",
+    "Light",
+    "Monospace",
+    "Poly Italic",
+    "Prompt",
+    "Charmonman",
+    "High Summit",
+    "AlloyInk",
+    "Aileron Black",
+    "A Adistro",
+    "Big John",
+    "League Gothic",
+    "Cardo Bold",
+    "Great Vibes",
+    "Leira Lite",
+    "Pacifico",
+    "Dancing Script Bold",
+    "Noto Serif Bold",
+    "Condensed Bold",
+    "Coming Soon",
+    "Magiera",
+    "Floane",
+    "Merriweather"
+   ],
+   "hidden": []
+  },
+  "ar": {
+   "order": [
+    "Default",
+    "Bold",
+    "Lateef",
+    "Reem Kufi",
+    "Light",
+    "Poly Italic",
+    "Aref Ruqaa",
+    "Floane",
+    "Aileron Black",
+    "A Adistro",
+    "Cardo Bold",
+    "Dancing Script Bold",
+    "Noto Serif Bold",
+    "Coming Soon",
+    "Aileron",
+    "Cardo",
+    "Helvetica bold",
+    "Manrope Semibold",
+    "Roboto Regular",
+    "Roboto Bold",
+    "Roboto Medium",
+    "Roboto Black"
+   ],
+   "hidden": [
+    "Merriweather"
+   ]
+  },
+  "ko": {
+   "order": [
+    "Default",
+    "Bold",
+    "Poly Italic",
+    "Noto Serif Bold",
+    "Single Day",
+    "Monospace",
+    "Nanum Pen Script",
+    "Floane",
+    "NanumGothicCoding",
+    "BM HANNA Air",
+    "BM YEONSUNG",
+    "Aileron Black",
+    "Dancing Script Bold",
+    "Gaegu",
+    "Noto Serif",
+    "Condensed Bold",
+    "Cardo Bold",
+    "BM JUA",
+    "Merriweather",
+    "Aileron",
+    "Cardo",
+    "Helvetica bold",
+    "Manrope Semibold"
+   ],
+   "hidden": [
+    "High Summit",
+    "AlloyInk",
+    "A Adistro",
+    "Big John",
+    "League Gothic",
+    "Great Vibes",
+    "Leira Lite",
+    "Pacifico",
+    "Coming Soon",
+    "Magiera"
+   ]
+  },
+  "de": {
+   "order": [
+    "Default",
+    "Bold",
+    "Light",
+    "Monospace",
+    "Poly Italic",
+    "Vibes",
+    "Rundkursiv",
+    "High Summit",
+    "Sak Bunderan",
+    "AlloyInk",
+    "Floane",
+    "Alte Schwabacher",
+    "Brush Spidol",
+    "Aileron Black",
+    "Rainy Days",
+    "A Adistro",
+    "Big John",
+    "League Gothic",
+    "Cardo Bold",
+    "Great Vibes",
+    "Leira Lite",
+    "Pacifico",
+    "Dancing Script Bold",
+    "Noto Serif Bold",
+    "Condensed Bold",
+    "Coming Soon",
+    "Magiera",
+    "Merriweather"
+   ],
+   "hidden": []
+  },
+  "es": {
+   "order": [
+    "Default",
+    "Bold",
+    "Light",
+    "Typewriter",
+    "Rundkursiv",
+    "Monospace",
+    "Poly Italic",
+    "A Yummy Apology",
+    "Arabella",
+    "TS Kirt",
+    "AlloyInk",
+    "Floane",
+    "Aileron Black",
+    "A Adistro",
+    "The Suavity",
+    "Big John",
+    "League Gothic",
+    "Cardo Bold",
+    "Great Vibes",
+    "Pacifico",
+    "Dancing Script Bold",
+    "Noto Serif Bold",
+    "Condensed Bold",
+    "Coming Soon",
+    "Merriweather"
+   ],
+   "hidden": [
+    "High Summit",
+    "Leira Lite",
+    "Magiera"
+   ]
+  },
+  "pt": {
+   "order": [
+    "Default",
+    "Bold",
+    "Light",
+    "Monospace",
+    "Poly Italic",
+    "High Summit",
+    "AlloyInk",
+    "Floane",
+    "Teddy Bear",
+    "Rundkursiv",
+    "Aileron Black",
+    "Vibes",
+    "A Adistro",
+    "Big John",
+    "League Gothic",
+    "Cardo Bold",
+    "Great Vibes",
+    "Leira Lite",
+    "Pacifico",
+    "Dancing Script Bold",
+    "Noto Serif Bold",
+    "Condensed Bold",
+    "Coming Soon",
+    "Magiera",
+    "Merriweather"
+   ],
+   "hidden": []
+  },
+  "it": {
+   "order": [
+    "Default",
+    "Bold",
+    "Light",
+    "Monospace",
+    "Poly Italic",
+    "High Summit",
+    "AlloyInk",
+    "Floane",
+    "Teddy Bear",
+    "Nexa Script",
+    "Aileron Black",
+    "Days",
+    "A Adistro",
+    "Big John",
+    "League Gothic",
+    "Cardo Bold",
+    "Great Vibes",
+    "Leira Lite",
+    "Pacifico",
+    "Dancing Script Bold",
+    "Noto Serif Bold",
+    "Condensed Bold",
+    "Coming Soon",
+    "Magiera",
+    "Merriweather"
+   ],
+   "hidden": []
+  },
+  "fr": {
+   "order": [
+    "Default",
+    "Bold",
+    "Light",
+    "Monospace",
+    "Poly Italic",
+    "High Summit",
+    "AlloyInk",
+    "Floane",
+    "Teddy Bear",
+    "Nexa Script",
+    "Aileron Black",
+    "Vibes",
+    "A Adistro",
+    "Big John",
+    "League Gothic",
+    "Cardo Bold",
+    "Great Vibes",
+    "Leira Lite",
+    "Pacifico",
+    "Dancing Script Bold",
+    "Noto Serif Bold",
+    "Condensed Bold",
+    "Coming Soon",
+    "Magiera",
+    "Merriweather"
+   ],
+   "hidden": []
+  },
+  "zh_tw": {
+   "order": [
+    "Default",
+    "Bold",
+    "Poly Italic",
+    "Cardo Bold",
+    "刻石錄鋼筆鶴體",
+    "Noto Serif Bold",
+    "真宗聖典楷書",
+    "Helvetica bold",
+    "霞鶩文楷",
+    "清鬆手寫體1",
+    "Floane",
+    "Aileron Black",
+    "Manrope Semibold",
+    "Monospace",
+    "王漢宗魏碑體繁",
+    "AlloyInk",
+    "Dancing Script Bold",
+    "Merriweather",
+    "High Summit",
+    "Condensed Bold",
+    "Aileron",
+    "Cardo",
+    "Roboto Regular",
+    "Roboto Bold",
+    "Roboto Medium",
+    "Roboto Black",
+    "Noto Serif",
+    "Carrois Gothic SC",
+    "Condensed Regular"
+   ],
+   "hidden": []
+  }
+ },
+ "fonts": {
+  "851マカポップ": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "A Adistro": {
+   "file": "assets/content/fonts/A Adistro.otf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "A Yummy Apology": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Aileron": {
+   "file": "assets/content/fonts/Aileron.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Aileron Black": {
+   "file": "assets/content/fonts/Aileron Black.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "AlloyInk": {
+   "file": "assets/content/fonts/AlloyInk.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Alte Schwabacher": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Amatic Regular": {
+   "file": "assets/content/fonts/Amatic Regular.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Ambarella": {
+   "file": "assets/content/fonts/Ambarella.otf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Arabella": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Aref Ruqaa": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Asterix blink": {
+   "file": "assets/content/fonts/Asterix blink.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "BM HANNA Air": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "BM JUA": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "BM YEONSUNG": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Big John": {
+   "file": "assets/content/fonts/Big John.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Bold": {
+   "file": null,
+   "premium": false,
+   "available": true,
+   "system": true
+  },
+  "Brush Spidol": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Cardo": {
+   "file": "fonts/Cardo-Regular.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Cardo Bold": {
+   "file": "fonts/Cardo-Bold.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Carrois Gothic SC": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Charmonman": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Coming Soon": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Condensed Bold": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Condensed Light": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Condensed Medium": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Condensed Regular": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Cutive Mono": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Dancing Script": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Dancing Script Bold": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Days": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Default": {
+   "file": null,
+   "premium": false,
+   "available": true,
+   "system": true
+  },
+  "EpsilonCTT": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Floane": {
+   "file": "assets/content/fonts/Floane.otf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Gaegu": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Gertruda Victoriana": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Great Vibes": {
+   "file": "fonts/GreatVibes-Regular.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Hamurz Free": {
+   "file": "assets/content/fonts/Hamurz Free.otf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Helvetica bold": {
+   "file": "assets/content/fonts/Helvetica bold.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "High Summit": {
+   "file": "assets/content/fonts/High Summit.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Lateef": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "League Gothic": {
+   "file": "assets/content/fonts/League Gothic.otf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Leira Lite": {
+   "file": "assets/content/fonts/Leira Lite.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Light": {
+   "file": "assets/content/fonts/Light.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Lobster": {
+   "file": "fonts/Lobster-Regular.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "M PLUS 1p": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "MADE LikesScript": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Magiera": {
+   "file": "assets/content/fonts/Magiera.ttf",
+   "premium": true,
+   "available": true,
+   "system": false
+  },
+  "Manrope Semibold": {
+   "file": "assets/content/fonts/Manrope Semibold.otf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Merriweather": {
+   "file": "fonts/Merriweather-Regular.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Monospace": {
+   "file": null,
+   "premium": false,
+   "available": true,
+   "system": true
+  },
+  "Nanum Pen Script": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "NanumGothicCoding": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Nexa Script": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Noto Serif": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Noto Serif Bold": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Pacifico": {
+   "file": "fonts/Pacifico-Regular.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Poly Italic": {
+   "file": "assets/content/fonts/Poly Italic.otf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Prompt": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Rainy Days": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Reem Kufi": {
+   "file": "assets/content/fonts/Reem Kufi.ttf",
+   "premium": true,
+   "available": true,
+   "system": false
+  },
+  "Roboto Black": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Roboto Bold": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Roboto Light": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Roboto Medium": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Roboto Regular": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Roboto Thin": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Rundkursiv": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Sak Bunderan": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Single Day": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Sriracha": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Sunday": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "TS Kirt": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Teddy Bear": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "The Suavity": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Twenty Regular": {
+   "file": "assets/content/fonts/Twenty Regular.otf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Typewriter": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Vibes": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "Zen Kaku Gothic New": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "ふい字": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "まきばフォント": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "刻石錄鋼筆鶴體": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "押出Mゴシック": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "清鬆手寫體1": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "清鬆手寫體3": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "源柔ゴシックP Normal": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "王漢宗魏碑體繁": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "真宗聖典楷書": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "自由の翼フォント": {
+   "file": null,
+   "premium": true,
+   "available": false,
+   "system": false
+  },
+  "霞鶩文楷": {
+   "file": null,
+   "premium": false,
+   "available": false,
+   "system": false
+  },
+  "Amatic SC": {
+   "file": "fonts/AmaticSC-Regular.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Caveat": {
+   "file": "fonts/Caveat-Regular.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Marck Script": {
+   "file": "fonts/MarckScript-Regular.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Neucha": {
+   "file": "fonts/Neucha-Regular.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Comfortaa": {
+   "file": "fonts/Comfortaa-Regular.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Playfair Display": {
+   "file": "fonts/PlayfairDisplay-Regular.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  },
+  "Cormorant": {
+   "file": "fonts/Cormorant-Regular.ttf",
+   "premium": false,
+   "available": true,
+   "system": false
+  }
+ },
+ "stats": {
+  "names": 90,
+  "with_file": 26,
+  "unavailable": [
+   "851マカポップ",
+   "A Yummy Apology",
+   "Alte Schwabacher",
+   "Arabella",
+   "Aref Ruqaa",
+   "BM HANNA Air",
+   "BM JUA",
+   "BM YEONSUNG",
+   "Brush Spidol",
+   "Carrois Gothic SC",
+   "Charmonman",
+   "Coming Soon",
+   "Condensed Bold",
+   "Condensed Light",
+   "Condensed Medium",
+   "Condensed Regular",
+   "Cutive Mono",
+   "Dancing Script",
+   "Dancing Script Bold",
+   "Days",
+   "EpsilonCTT",
+   "Gaegu",
+   "Gertruda Victoriana",
+   "Lateef",
+   "M PLUS 1p",
+   "MADE LikesScript",
+   "Nanum Pen Script",
+   "NanumGothicCoding",
+   "Nexa Script",
+   "Noto Serif",
+   "Noto Serif Bold",
+   "Prompt",
+   "Rainy Days",
+   "Roboto Black",
+   "Roboto Bold",
+   "Roboto Light",
+   "Roboto Medium",
+   "Roboto Regular",
+   "Roboto Thin",
+   "Rundkursiv",
+   "Sak Bunderan",
+   "Single Day",
+   "Sriracha",
+   "Sunday",
+   "TS Kirt",
+   "Teddy Bear",
+   "The Suavity",
+   "Typewriter",
+   "Vibes",
+   "Zen Kaku Gothic New",
+   "ふい字",
+   "まきばフォント",
+   "刻石錄鋼筆鶴體",
+   "押出Mゴシック",
+   "清鬆手寫體1",
+   "清鬆手寫體3",
+   "源柔ゴシックP Normal",
+   "王漢宗魏碑體繁",
+   "真宗聖典楷書",
+   "自由の翼フォント",
+   "霞鶩文楷"
+  ]
+ }
+}

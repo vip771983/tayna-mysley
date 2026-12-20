@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Тайна мыслей — дневник</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- v2.0 (PoC 26.09): раздел «Контент и стили» (скины/фоны/шрифты/стикеры/фильтры My Diary).
+       Отдельный файл, чтобы не трогать style.css; собран из poc-mydiary/tools/build_content.py -->
+  <link rel="stylesheet" href="css/content.css">
+  <!-- v0.55: ЕДИНЫЙ СЛОЙ ТЕМЫ — скин из «Темы» применяется ДО первого рендера.
+       Основной источник настройки — IndexedDB (асинхронный), поэтому content-engine пишет
+       зеркало в localStorage, а этот инлайн-скрипт ставит палитру/семантику и атрибуты
+       на <html> сразу (никакого мигания старой темы при запуске, в т. ч. в APK на file://). -->
+  <script>
+    (function () {
+      try {
+        var raw = localStorage.getItem("mindlog_skin_boot");
+        if (!raw) return;
+        var b = JSON.parse(raw);
+        if (!b || !b.identify) return;
+        var html = document.documentElement;
+        html.setAttribute("data-content-skin", b.identify);
+        if (b.vars) { for (var k in b.vars) { if (b.vars[k]) html.style.setProperty(k, b.vars[k]); } }
+        if (b.cover && b.cover.url) {
+          html.style.setProperty("--content-cover", 'url("' + b.cover.url + '")');
+          if (b.cover.ratio) html.style.setProperty("--content-cover-ratio", String(b.cover.ratio));
+          html.setAttribute("data-content-cover", b.identify);
+        }
+      } catch (e) { /* нет localStorage/битые данные — скин применится после старта */ }
+    })();
+  </script>
+</head>
+<body>
+  <!-- ======================= ЭКРАН: АВТОРИЗАЦИЯ ======================= -->
+  <section id="screen-auth" class="screen">
+    <div class="auth-wrap">
+      <div class="logo">🌿</div>
+      <h1 class="app-title">Тайна мыслей</h1>
+      <p class="subtitle">Личный дневник. Приватно — записи живут только на устройстве.</p>
+
+      <div id="auth-error" class="alert hidden"></div>
+
+      <div class="auth-section">
+        <div class="section-label">Войти через</div>
+        <button class="btn btn-oauth btn-tg" id="btn-tg-start"><span class="oauth-ico">✈️</span>Telegram</button>
+        <button class="btn btn-oauth" id="btn-yandex"><span class="oauth-ico">Я</span>Яндекс ID</button>
+      </div>
+      <p class="hint tg-hint" id="tg-hint">Нажмите — откроется Telegram с ботом «Тайна мыслей». Нажмите «Запустить» — и вход выполнится сам.</p>
+    </div>
+  </section>
+
+  <!-- ======================= ЭКРАН: ВЫБОР ЯЗЫКА (первый запуск, ДО редактора) ======================= -->
+  <section id="screen-lang" class="screen hidden">
+    <div class="auth-wrap">
+      <div class="logo">🌿</div>
+      <h1 class="app-title">Тайна мыслей</h1>
+      <p class="modal-text">Выберите язык / Choose language</p>
+      <div class="lang-row" id="lang-row">
+        <button class="btn btn-ghost" data-lang="ru">Русский</button>
+        <button class="btn btn-ghost" data-lang="en">English</button>
+        <button class="btn btn-ghost" data-lang="es">Español</button>
+        <button class="btn btn-ghost" data-lang="zh">中文</button>
+        <button class="btn btn-ghost" data-lang="de">Deutsch</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= ЭКРАН: ЛЕНТА =======================
+       v0.47: первая цветная тема «Утренняя роза» — розовые переменные в CSS
+       (html.rose/body.rose), свои картинки assets/theme/rose-{header,feed}.jpg;
+       переключатель темы циклит dark → light → rose → dark.
+       v0.49: вторая цветная тема «Коралловый закат» (html.coral/body.coral,
+       assets/theme/coral-{header,feed}.jpg); иконки drawer в coral — CSS-маска
+       в цвет темы (--ico); цикл тем: dark → light → rose → coral → dark.
+       v0.50: (1) фейд низа картинки меню — во всех темах (.drawer-hero::after);
+       (2) иконки-маски в цвет темы — ВО ВСЕХ темах, единый механизм data-ico-mask/.ico-mask
+       (родительский CSS, тема даёт только цвет --ico); фейды и фон ленты — тоже базовые правила;
+       (3) фон ленты = одна вертикальная картинка на весь экран (#screen-main,
+       фейд вниз) + прозрачный топбар, лента заходит на картинку; #feed-hero
+       больше не отталкивает контент (display:none); (4) фикс смайлов настроения
+       в ленте: значения паков (nature-5/ord-10) рисуются картинкой, а не текстом.
+       v0.51: иконки кнопок — ТРАФАРЕТЫ из Material Symbols (data-mask → assets/ui/masks/*.png):
+       одноцветные силуэты с прозрачными внутренними вырезами (скважина замка, центр
+       шестерёнки и т.п.); старый цветной PNG (data-asset) остаётся как img/fallback.
+       v0.55: как у них в My Diary (v0.54: «Темы»/«Магазин стикеров», v0.55: просмотр записи со свайпом) — в боковом меню только «Темы» (general_themes, без слова
+       «скины» и без бейджа) и «Магазин стикеров» (setting_sticker_mall). По «Темы» открывается
+       экран в их стиле: тулбар ← + «Темы» + «Сбросить», вкладки-категории Hot / Dark / Light /
+       Фоны / Шрифты и сетка обложек; тап применяет скин (палитра + обложка).
+       ПРАВКА ТЗ Алексея 26.09 06:32: картинку НИКОГДА не растягиваем и не обрезаем —
+       пропорции сохраняются всегда, картинка видна целиком: в сетках object-fit: contain
+       (высота блока = пропорции картинки), применённая обложка — background-size: contain
+       в блоке шириной 100% с aspect-ratio = naturalWidth/naturalHeight. Ни cover, ни 100% 100%.
+       Локальные каталоги — JS-глобалами (assets/content/configs.js,
+       assets/my-skins/catalog.js): на file:// в APK fetch() не работает. -->
+  <section id="screen-main" class="screen hidden">
+    <header class="topbar main-topbar">
+      <button class="icon-btn" id="btn-burger" title="Меню">☰</button>
+      <div class="topbar-date" id="header-date">—</div>
+      <button class="icon-btn" id="btn-top-search" title="Поиск"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/search.png"><img class="icon-ico media-ico" data-asset="assets/ui/icon-search.png" alt="🔍" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
+      <button class="icon-btn" id="btn-top-sort" title="Сортировка"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/sort.png"><img class="icon-ico media-ico" data-asset="assets/ui/icon-sort.png" alt="⇅" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
+      <button class="icon-btn" id="btn-top-tpl" title="Шаблоны"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/description.png"><img class="icon-ico media-ico" data-asset="assets/ui/icon-templates.png" alt="📋" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
+    </header>
+
+    <!-- ===== v0.86 (Этап B, п.5): ПОИСК ПО ЗАПИСЯМ — строка в шапке ленты =====
+         Раскрывается кнопкой 🔍, фильтрует ленту по тексту/теме/тегам (renderFeed). -->
+    <div class="feed-search hidden" id="feed-search">
+      <span class="fs-ico ico-mask" data-ico-mask data-mask="assets/ui/masks/search.png"></span>
+      <input type="search" id="feed-search-input" class="fs-input" autocomplete="off"
+             placeholder="Поиск по записям, темам и тегам">
+      <button class="fs-clear" id="feed-search-clear" title="Очистить" aria-label="Очистить поиск">✕</button>
+    </div>
+
+    <!-- пастельная зона под хедером: градиент+оверлей в CSS, картинка фона ставится
+         из JS через assetUrl (v0.32: работает и в вебе, и в APK file://) -->
+    <div id="feed-hero" class="feed-hero" aria-hidden="true"></div>
+
+    <!-- v0.21: баннер испытания «Серия дней» — пока идёт серия; ✕ прячет с ленты -->
+    <div id="chall-banner" class="chall-banner hidden" title="Испытание — нажмите">
+      <button class="chall-close" id="chall-banner-close" title="Скрыть с ленты">✕</button>
+      <div class="chall-emblem"><img id="chall-banner-ico" data-asset="assets/challenge-flame.png" alt=""></div>
+      <div class="chall-main">
+        <div class="chall-kicker" id="chall-banner-kicker">СЕРИЯ ДНЕЙ · НЕДЕЛЯ ОСОЗНАННОСТИ</div>
+        <div class="chall-dayline">
+          <span class="chall-day" id="chall-banner-day">День 1</span>
+          <span class="chall-of" id="chall-banner-of">из 7</span>
+        </div>
+        <div class="chall-sub" id="chall-banner-sub">Продолжайте писать записи</div>
+        <div class="chall-dots" id="chall-banner-dots"></div>
+      </div>
+    </div>
+
+    <div id="main-error" class="alert hidden"></div>
+
+    <main class="feed">
+      <!-- ===== v0.89 (п.4): КАРТОЧКА «ЦИТАТА ДНЯ» ВВЕРХУ ЛЕНТЫ, НАД ЗАПИСЯМИ =====
+           Текст — та же детерминированная цитата дня, что на #screen-quote (одна функция
+           quoteOfDay(), без дублирования). Тап → экран «Цитата дня»; ✕ — «скрыть до конца
+           дня» (Settings quote_card_hidden = YYYY-MM-DD, на следующий день снова видно). -->
+      <button class="qfeed hidden" id="quote-feed-card" type="button" title="Цитата дня">
+        <span class="qfeed-mark" aria-hidden="true">❝</span>
+        <span class="qfeed-main">
+          <span class="qfeed-text" id="qfeed-text">—</span>
+          <span class="qfeed-author" id="qfeed-author">—</span>
+        </span>
+        <span class="qfeed-hide" id="qfeed-hide" role="button" aria-label="Скрыть до конца дня" title="Скрыть до конца дня">✕</span>
+      </button>
+      <div id="feed-empty" class="empty hidden">
+        <div class="empty-ico">📖</div>
+        <p>Пока пусто.<br>Нажмите «+», чтобы записать первую мысль.</p>
+      </div>
+      <!-- v0.91 (ТЗ 19:48, п.6): карточка-подсказка сверху ленты → экран «Шаблоны» -->
+      <div class="tpl-hint" id="tpl-hint">
+        <div class="tpl-hint-title">Не знаете, что написать?</div>
+        <div class="tpl-hint-tip">Не принимайте близко к сердцу.</div>
+        <div class="tpl-hint-text">Примените шаблоны дневников, чтобы завершить запись.</div>
+        <button class="btn btn-primary-rose tpl-hint-btn" id="btn-tpl-hint-start">НАЧАЛО</button>
+      </div>
+      <!-- v0.91 (п.4/п.6): «В этот день» — в ленте блоком, если есть записи этого дня в прошлые годы;
+           полный экран открывается блоком/кнопкой в Календаре (дом пункта) -->
+      <button class="feed-otd hidden" id="feed-otd"></button>
+      <div id="feed-list" class="feed-list"></div>
+    </main>
+
+  </section>
+
+  <!-- ======================= v0.91: НИЖНЯЯ НАВИГАЦИЯ — 5 ЭЛЕМЕНТОВ =======================
+       Лента · Календарь · ＋ (центр, primary) · ✨ ИИ · Моё. Панель вынесена ИЗ #screen-main
+       и живёт в body: видна на всех экранах, кроме редактора и замка (body.nav-hidden).
+       Активный таб подсвечивается (класс .active, syncBottomNav в app.js).
+       Обратный свап любых табов — одна строка в таблице NAV_TABS (js/app.js). -->
+  <nav class="bottom-bar" id="bottom-bar">
+    <button class="nav-btn" id="btn-nav-feed" title="Лента" data-tab="feed"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/list_alt.png"><img class="media-ico nav-ico" data-asset="assets/ui/icon-records-moe.png" alt="📖" onerror="this.replaceWith(document.createTextNode(this.alt))"></span><span class="nav-cap">Лента</span></button>
+    <button class="nav-btn" id="btn-nav-cal" title="Календарь" data-tab="calendar"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/calendar_month.png"><img class="media-ico nav-ico" data-asset="assets/ui/icon-calendar.png" alt="📅" onerror="this.replaceWith(document.createTextNode(this.alt))"></span><span class="nav-cap">Календарь</span></button>
+    <button class="nav-btn nav-add btn-primary-rose" id="btn-nav-add" title="Новая запись">＋</button>
+    <button class="nav-btn" id="btn-nav-ai" title="ИИ-помощник" data-tab="ai"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/auto_awesome.png"><img class="media-ico nav-ico" data-asset="assets/ui/icon-ai.png" alt="✨" onerror="this.replaceWith(document.createTextNode(this.alt))"></span><span class="nav-cap">ИИ</span></button>
+    <button class="nav-btn" id="btn-nav-profile" title="Моё" data-tab="account"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/account_circle.png"><img class="media-ico nav-ico" data-asset="assets/ui/icon-cabinet.png" alt="👤" onerror="this.replaceWith(document.createTextNode(this.alt))"></span><span class="nav-cap">Моё</span></button>
+  </nav>
+
+  <!-- ======================= БОКОВОЕ МЕНЮ (бургер) ======================= -->
+  <div id="drawer-overlay" class="drawer-overlay hidden">
+    <div class="drawer" id="drawer">
+      <!-- заглушка под будущую шапку-бэкграунд -->
+      <!-- v0.91 (правка 20:33): шапка бургера — подложка-градиент темы + арт книги (слои) + название.
+           Арт: ширина ≤50% шапки, вписан ЦЕЛИКОМ (contain), слева, по центру по вертикали (safe-zone).
+           Название: справа, отступ 16 px; «Тайна мыслей» Comfortaa Bold 20px / слоган 9px (скрывается, если не влезает).
+           Картинки ставит JS через assetUrl (в APK file:// относительный url() из CSS ломается). -->
+      <div id="drawer-hero" class="drawer-hero">
+        <span class="hero-art" id="hero-art">
+          <span class="hero-sil" id="hero-sil"></span>
+          <span class="hero-glow" id="hero-glow"></span>
+        </span>
+        <div class="drawer-title" id="drawer-title">
+          <b class="drawer-title-name" id="drawer-title-name">Тайна мыслей</b>
+          <span class="drawer-title-sub" id="drawer-title-sub">дневник мыслей</span>
+        </div>
+      </div>
+      <!-- v0.91: пункты меню рендерятся из ЕДИНОГО дерева (NAV_TREE → renderNavTree):
+           шапка (аватар + имя + статус; тап → «Мой профиль») + баннер PRO + группы. -->
+      <div id="drawer-menu"></div>
+    </div>
+  </div>
+
+  <!-- ======================= НАСТРОЙКИ ======================= -->
+  <!-- ======================= v0.93 (ТЗ п.1–3): НАСТРОЙКИ — ПОЛНОЭКРАННЫЙ ЭКРАН =======================
+       Было (0.92): модалка `.modal-overlay` + `.modal settings-modal` (карточка 380px,
+       подложка rgba(0,0,0,.6)) — после роста до 7 разделов в ней тесно и чужеродно.
+       Стало: тот же полноэкранный паттерн, что у Тем / Магазина стикеров / Центра помощи —
+       `.ct-overlay` + шапка `.ct-top` («← Назад» + заголовок) + тело `.ct-body` со скроллом,
+       без подложки/рамки/скруглений. Выход: «←» и свайп (единый паттерн 0.92, п.6).
+       Строки — ОДИН класс `.set-row` (иконка-маска + заголовок 15–16px + подпись 12px +
+       значение/переключатель/стрелка), разделители 1px var(--card-border), высота ≥48px;
+       `.lock-row`/`.set-link` здесь больше НЕ используются (экран замка не тронут).
+       Иконки — наши маски (`assets/ui/masks/*`, цвет берётся из `--ico` темы).
+       ВСЕ прежние id сохранены (set-about, set-licenses, set-theme, set-*, rem-*) — вместе
+       с логикой аккордеонов (data-set-toggle / set-body-<раздел>). -->
+  <div id="settings-overlay" class="ct-overlay settings-screen hidden">
+    <header class="ct-top">
+      <button class="btn btn-ghost set-back" id="btn-settings-back" title="Назад">←</button>
+      <div class="ct-title">Настройки</div>
+      <div class="ct-spacer"></div>
+    </header>
+    <main class="ct-body settings-body" id="settings-body">
+
+      <!-- ---------- 1. Аккаунт и вход ---------- -->
+      <div class="set-sec" data-set-sec="account">
+        <button class="set-sec-head" data-set-toggle="account"><span class="ico-mask set-sec-ico" data-ico-mask data-mask="assets/ui/masks/account_circle.png"></span>Аккаунт и вход<span class="set-sec-arrow" id="set-sec-arrow-account">›</span></button>
+        <div class="set-sec-body hidden" id="set-body-account">
+          <button class="set-row" id="set-account-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/account_circle.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Аккаунт</span>
+              <span class="set-row-s" id="set-account-val">Гость</span>
+            </span>
+            <span class="set-row-arrow">›</span>
+          </button>
+          <button class="set-row" id="set-logout">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/account_circle.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t" id="set-logout-t">Войти в аккаунт</span>
+              <span class="set-row-s" id="set-logout-s">Яндекс или VK — записи остаются на устройстве</span>
+            </span>
+            <span class="set-row-arrow">›</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ---------- 2. Напоминания (v0.86: их SettingNoticeActivity + нативный мост) ---------- -->
+      <div class="set-sec" data-set-sec="reminders">
+        <button class="set-sec-head" data-set-toggle="reminders"><span class="ico-mask set-sec-ico" data-ico-mask data-mask="assets/ui/masks/notifications.png"></span>Напоминания<span class="set-sec-arrow" id="set-sec-arrow-reminders">›</span></button>
+        <div class="set-sec-body hidden" id="set-body-reminders">
+          <div class="set-rows" id="rem-rows">
+            <div class="set-row set-row-plain">
+              <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/notifications.png"></span>
+              <span class="set-row-main">
+                <span class="set-row-t">Напоминать писать</span>
+                <span class="set-row-s">Уведомление в выбранные дни и время</span>
+              </span>
+              <label class="switch"><input type="checkbox" id="rem-on"><span class="slider"></span></label>
+            </div>
+            <button class="set-row" id="rem-time-row">
+              <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/notifications.png"></span>
+              <span class="set-row-main">
+                <span class="set-row-t">Время напоминания</span>
+                <span class="set-row-s" id="rem-time-val">21:00</span>
+              </span>
+              <span class="set-row-arrow">›</span>
+            </button>
+            <input type="time" id="rem-time" class="rem-time-input hidden" value="21:00">
+            <div class="set-row set-row-plain rem-days-row">
+              <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/notifications.png"></span>
+              <span class="set-row-main">
+                <span class="set-row-t">Дни недели</span>
+                <span class="set-row-s" id="rem-days-val">Каждый день</span>
+              </span>
+            </div>
+            <div class="weekdays" id="rem-days"></div>
+            <button class="set-row" id="rem-sound-row">
+              <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/notifications.png"></span>
+              <span class="set-row-main">
+                <span class="set-row-t">Звук напоминания</span>
+                <span class="set-row-s" id="rem-sound-val">Системный</span>
+              </span>
+              <span class="set-row-arrow">›</span>
+            </button>
+            <div class="rem-sounds hidden" id="rem-sounds"></div>
+            <div class="set-row set-row-plain">
+              <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/notifications.png"></span>
+              <span class="set-row-main">
+                <span class="set-row-t">Пин-напоминание</span>
+                <span class="set-row-s">Держать напоминание поверх экрана</span>
+              </span>
+              <label class="switch"><input type="checkbox" id="rem-pin"><span class="slider"></span></label>
+            </div>
+          </div>
+          <button class="btn btn-ghost rem-test" id="rem-test">Проверить уведомление</button>
+          <div class="rem-hint" id="rem-hint"></div>
+        </div>
+      </div>
+
+      <!-- ---------- 3. Внешний вид ---------- -->
+      <div class="set-sec" data-set-sec="look">
+        <button class="set-sec-head" data-set-toggle="look"><span class="ico-mask set-sec-ico" data-ico-mask data-mask="assets/ui/masks/palette.png"></span>Внешний вид<span class="set-sec-arrow" id="set-sec-arrow-look">›</span></button>
+        <div class="set-sec-body hidden" id="set-body-look">
+          <div class="set-row set-row-plain">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/description.png"></span>
+            <span class="set-row-main"><span class="set-row-t">Язык</span></span>
+            <span class="set-row-val" id="set-lang-val">русский</span>
+          </div>
+          <button class="set-row" id="set-theme-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/palette.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Тема оформления</span>
+              <span class="set-row-s">Цвета, скины и обложки</span>
+            </span>
+            <span class="set-row-val" id="set-theme">Тёмная</span>
+            <span class="set-row-arrow">›</span>
+          </button>
+          <div class="set-row set-row-plain">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/visibility.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Светлая / тёмная</span>
+              <span class="set-row-s">Быстрое переключение</span>
+            </span>
+            <span class="set-seg"><button class="set-seg-btn" id="set-scheme-dark" data-scheme="dark">Тёмная</button><button class="set-seg-btn" id="set-scheme-light" data-scheme="light">Светлая</button></span>
+          </div>
+          <button class="set-row" id="set-font-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/description.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Шрифт записей</span>
+              <span class="set-row-s">Нажмите, чтобы сменить</span>
+            </span>
+            <span class="set-row-val" id="set-font-val">Системный</span>
+          </button>
+          <button class="set-row" id="set-tscale-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/description.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Размер текста</span>
+              <span class="set-row-s">Как крупно показывать записи</span>
+            </span>
+            <span class="set-row-val" id="set-tscale-val">Обычный</span>
+          </button>
+          <button class="set-row" id="set-feedbg-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/palette.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Фон ленты</span>
+              <span class="set-row-s">Картинка или градиент темы</span>
+            </span>
+            <span class="set-row-val" id="set-feedbg-val">Тема</span>
+            <span class="set-row-arrow">›</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ---------- 4. Безопасность ---------- -->
+      <div class="set-sec" data-set-sec="security">
+        <button class="set-sec-head" data-set-toggle="security"><span class="ico-mask set-sec-ico" data-ico-mask data-mask="assets/ui/masks/lock.png"></span>Безопасность<span class="set-sec-arrow" id="set-sec-arrow-security">›</span></button>
+        <div class="set-sec-body hidden" id="set-body-security">
+          <button class="set-row" id="set-lock-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/lock.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Замок приложения</span>
+              <span class="set-row-s">Пароль или графический ключ</span>
+            </span>
+            <span class="set-row-val" id="set-lock-val">Выключен</span>
+            <span class="set-row-arrow">›</span>
+          </button>
+          <div class="set-row set-row-plain">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/lock.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Вход по отпечатку</span>
+              <span class="set-row-s" id="set-bio-s">Доступно на устройствах с биометрией</span>
+            </span>
+            <label class="switch"><input type="checkbox" id="set-bio"><span class="slider"></span></label>
+          </div>
+          <div class="set-row set-row-plain">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/visibility_off.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Скрывать превью в уведомлениях</span>
+              <span class="set-row-s">В напоминании не будет текста записи</span>
+            </span>
+            <label class="switch"><input type="checkbox" id="set-notif-hide"><span class="slider"></span></label>
+          </div>
+          <button class="set-row" id="set-autolock-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/lock.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Авто-замок</span>
+              <span class="set-row-s">Блокировать дневник после паузы</span>
+            </span>
+            <span class="set-row-val" id="set-autolock-val">Никогда</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ---------- 5. Данные ---------- -->
+      <div class="set-sec" data-set-sec="data">
+        <button class="set-sec-head" data-set-toggle="data"><span class="ico-mask set-sec-ico" data-ico-mask data-mask="assets/ui/masks/save.png"></span>Данные<span class="set-sec-arrow" id="set-sec-arrow-data">›</span></button>
+        <div class="set-sec-body hidden" id="set-body-data">
+          <button class="set-row" id="set-backup-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/save.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Резервная копия</span>
+              <span class="set-row-s">Сохранить или восстановить записи</span>
+            </span>
+            <span class="set-row-arrow">›</span>
+          </button>
+          <button class="set-row" id="set-transfer-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/attach_file.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Экспорт и импорт</span>
+              <span class="set-row-s">Файл с записями (та же копия, свой формат)</span>
+            </span>
+            <span class="set-row-arrow">›</span>
+          </button>
+          <div class="set-row set-row-plain">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/save.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Авто-копия</span>
+              <span class="set-row-s" id="set-autobackup-s">Создавать копию автоматически</span>
+            </span>
+            <label class="switch"><input type="checkbox" id="set-autobackup"><span class="slider"></span></label>
+          </div>
+          <button class="set-row" id="set-backupfreq-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/calendar_month.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Частота авто-копии</span>
+              <span class="set-row-s" id="set-backup-last">последней копии ещё не было</span>
+            </span>
+            <span class="set-row-val" id="set-backupfreq-val">Раз в неделю</span>
+          </button>
+          <button class="set-row" id="set-cache-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/delete.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Очистить кэш и превью</span>
+              <span class="set-row-s" id="set-cache-val">Загруженные обложки и картинки тем</span>
+            </span>
+            <span class="set-row-arrow">›</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ---------- 6. PRO ---------- -->
+      <div class="set-sec" data-set-sec="pro">
+        <button class="set-sec-head" data-set-toggle="pro"><span class="ico-mask set-sec-ico" data-ico-mask data-mask="assets/ui/masks/workspace_premium.png"></span>PRO<span class="set-sec-arrow" id="set-sec-arrow-pro">›</span></button>
+        <div class="set-sec-body hidden" id="set-body-pro">
+          <button class="set-row" id="set-pro-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/workspace_premium.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Статус</span>
+              <span class="set-row-s" id="set-pro-val">FREE</span>
+            </span>
+            <span class="set-row-arrow">›</span>
+          </button>
+          <button class="set-row" id="set-pro-plans-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/workspace_premium.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Тарифы и подписка</span>
+              <span class="set-row-s" id="set-pro-plans-val">Месяц 199 ₽ · Год 1 490 ₽ · Навсегда 2 990 ₽</span>
+            </span>
+            <span class="set-row-arrow">›</span>
+          </button>
+          <button class="set-row" id="set-pro-code-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/workspace_premium.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">У меня есть код</span>
+              <span class="set-row-s">Активировать промокод PRO</span>
+            </span>
+            <span class="set-row-arrow">›</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ---------- 7. О приложении ---------- -->
+      <div class="set-sec" data-set-sec="about">
+        <button class="set-sec-head" data-set-toggle="about"><span class="ico-mask set-sec-ico" data-ico-mask data-mask="assets/ui/masks/description.png"></span>О приложении<span class="set-sec-arrow" id="set-sec-arrow-about">›</span></button>
+        <div class="set-sec-body hidden" id="set-body-about">
+          <div class="set-row set-row-plain">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/description.png"></span>
+            <span class="set-row-main"><span class="set-row-t">Версия</span></span>
+            <span class="set-row-val" id="set-ver-val">—</span>
+          </div>
+          <button class="set-row" id="set-about">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/description.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">О приложении</span>
+              <span class="set-row-s">Версия, список изменений</span>
+            </span>
+            <span class="set-row-arrow">›</span>
+          </button>
+          <button class="set-row" id="set-licenses">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/description.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Лицензии шрифтов</span>
+              <span class="set-row-s">Свободные шрифты OFL</span>
+            </span>
+            <span class="set-row-arrow">›</span>
+          </button>
+          <button class="set-row" id="set-help-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/help.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Центр помощи и контакты</span>
+              <span class="set-row-s">Отчёт об ошибке, написать нам</span>
+            </span>
+            <span class="set-row-arrow">›</span>
+          </button>
+        </div>
+      </div>
+
+      <button class="btn btn-primary-violet settings-done" id="btn-settings-close">Готово</button>
+    </main>
+  </div>
+
+  <!-- ======================= ЭКРАН: КАЛЕНДАРЬ ======================= -->
+  <section id="screen-calendar" class="screen hidden">
+    <header class="topbar">
+      <button class="btn btn-ghost" id="btn-cal-back">←</button>
+      <div class="app-title small" id="cal-title">—</div>
+      <div class="topbar-spacer"></div>
+      <!-- v0.91 (ТЗ 19:48, п.4): дом пункта «В этот день» — кнопка в шапке Календаря -->
+      <button class="btn btn-ghost cal-otd-btn" id="btn-cal-otd" title="В этот день">🕮</button>
+    </header>
+    <main class="calendar-wrap">
+      <div class="cal-nav">
+        <button class="icon-btn" id="cal-prev">←</button>
+        <div class="cal-nav-label" id="cal-label">—</div>
+        <button class="icon-btn" id="cal-next">→</button>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+      <div id="cal-day-title" class="cal-day-title hidden"></div>
+      <div id="cal-day-list" class="cal-day-list"></div>
+    </main>
+  </section>
+
+  <!-- ======================= ЭКРАН: МОЁ / ПРОФИЛЬ ======================= -->
+  <section id="screen-account" class="screen hidden">
+    <header class="topbar">
+      <button class="btn btn-ghost" id="btn-account-back">←</button>
+      <div class="app-title small">Моё</div>
+      <div class="topbar-spacer"></div>
+    </header>
+    <main class="account-wrap">
+      <!-- М2 (v0.57): блок пользователя — тап открывает «Мой профайл»; email у них в профиле, не в «Моё» -->
+      <button class="account-head account-user" id="btn-open-profile" title="Мой профайл">
+        <div class="account-avatar" id="account-avatar">
+          <!-- п.4 (v0.62): по умолчанию — СЕРЫЙ СИЛУЭТ (SVG, без растяжения); своё фото из профиля вместо него -->
+          <svg class="avatar-ph" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="23" r="12"></circle><path d="M8 60c0-13 11-21 24-21s24 8 24 21z"></path></svg>
+          <img class="account-photo hidden" id="account-photo" alt="">
+        </div>
+        <div class="account-name" id="account-name">—</div>
+        <div class="profile-status" id="profile-status">Каждый день приносит свои подарки.</div>
+        <span class="account-chev">›</span>
+      </button>
+
+      <!-- v0.91 (ТЗ 19:48, п.2): СТРОКА СТАТУСА — FREE с остатком ИИ или активный PRO.
+           Тап по строке → экран PRO (осознанный шорткат: дом PRO — бургер). -->
+      <button class="acc-status" id="acc-status" title="Тайна мыслей PRO">FREE</button>
+
+      <!-- М3 (v0.57): баннер PRO «Включить все функции» + ПЕРЕЙТИ -->
+      <button class="pro-banner" id="pro-banner">
+        <span class="pro-banner-ico">👑</span>
+        <span class="pro-banner-main">
+          <b class="pro-banner-title">Включить все функции</b>
+          <span class="pro-banner-sub">Тайна мыслей PRO</span>
+        </span>
+        <span class="pro-banner-go">ПЕРЕЙТИ</span>
+      </button>
+
+      <!-- п.5 (v0.62): блок СТАТИСТИКИ вместо блока «Дневники» (М5 убран) -->
+      <div class="stats-block" id="stats-block">
+        <div class="block-head">
+          <b class="block-title">Статистика</b>
+          <button class="prof-ach-all" id="btn-stats-open">Все →</button>
+        </div>
+        <div class="stats-rows">
+          <div class="stats-row"><span class="stats-lbl">Записей</span><b class="stats-val" id="st-records">0</b></div>
+          <div class="stats-row"><span class="stats-lbl">Настроений</span><b class="stats-val" id="st-moods">0</b></div>
+          <div class="stats-row"><span class="stats-lbl">Активных дней</span><b class="stats-val" id="st-days">0</b></div>
+        </div>
+        <div class="stats-mini" id="stats-mini"></div>
+      </div>
+
+      <!-- мини-статистика (как «Продолжайте писать N дней» у конкурента) -->
+      <div class="account-stats-row">
+        <div class="stat-chip"><b id="stat-records">0</b><span>записей</span></div>
+        <div class="stat-chip"><b id="stat-streak">0</b><span>дней подряд</span></div>
+        <div class="stat-chip"><b id="stat-moods">0</b><span>настроений</span></div>
+      </div>
+
+      <!-- v0.21: карточка испытания «Серия дней» (постоянная, без ✕) -->
+      <div id="chall-card" class="chall-card hidden">
+        <div class="chall-emblem"><img id="chall-card-ico" data-asset="assets/challenge-flame.png" alt=""></div>
+        <div class="chall-main">
+          <div class="chall-kicker">Серия дней</div>
+          <div class="chall-title" id="chall-card-title">7-дневное испытание</div>
+          <div class="chall-dayline">
+            <span class="chall-day" id="chall-card-day">День 1</span>
+            <span class="chall-of" id="chall-card-of">из 7</span>
+          </div>
+          <div class="chall-sub" id="chall-card-sub">Продолжайте писать 7 дней из 7</div>
+          <div class="chall-dots" id="chall-card-dots"></div>
+        </div>
+        <span class="chall-chev">›</span>
+      </div>
+
+      <!-- М7 (v0.57): настроения — «Последние 30 дней» прямо на «Моё» -->
+      <div class="mood30" id="mood30-block">
+        <div class="block-head">
+          <b class="block-title">настроения</b>
+          <span class="block-sub">Последние 30 дней</span>
+        </div>
+        <div class="mood30-bars" id="mood30-bars"></div>
+        <div class="mood30-foot" id="mood30-foot"></div>
+      </div>
+
+
+      <!-- v0.91 (ТЗ 19:48, п.2): НЕДЕЛЬНАЯ СЕТКА статистики дневника (пн–вс), тап → экран «Статистика» -->
+      <div class="week-block" id="week-block">
+        <div class="block-head">
+          <b class="block-title">Статистика дневника</b>
+          <button class="prof-ach-all" id="btn-week-open">Все →</button>
+        </div>
+        <div class="week-grid" id="week-grid"></div>
+      </div>
+
+      <!-- превью достижений на экране «Моё» (v0.32: без счётчика и полос прогресса) -->
+      <div class="prof-ach">
+        <div class="prof-ach-head">
+          <div class="prof-ach-title">🏆 Достижения</div>
+          <button class="prof-ach-all" id="btn-ach-all">Все →</button>
+        </div>
+        <div class="prof-ach-grid" id="prof-ach-grid"></div>
+      </div>
+
+      <!-- v0.91 (ТЗ 08.10, 19:23): ЕДИНОЕ ДЕРЕВО МЕНЮ — «Моё» рендерится из того же массива,
+           что и бургер (js/app.js → NAV_TREE / renderNavTree): дублей между меню больше нет.
+           Группы: Дневник · Оформление · Данные · Прочее (каждый пункт — в одном месте).
+           Прежние id (mi-calendar/mi-stats/mi-theme/…) сохранены — на них завязаны обработчики и тесты.
+           «О приложении» теперь живёт в «Настройках» (п.6 ТЗ) — как подпункт раздела. -->
+      <div id="account-menu"></div>
+
+      <!-- v0.91 (ТЗ 19:48, п.2): плитки «Моё» — Теги · Шаблоны (дом этих пунктов — «Моё», из дерева меню).
+           Темы и Магазин стикеров из «Моё» убраны — их дом бургер (п.3). -->
+      <div class="acc-tiles" id="account-tiles"></div>
+
+      <button class="menu-item danger" id="btn-logout">🚪 Выйти</button>
+    </main>
+  </section>
+
+  <!-- ======================= ЭКРАН: МОЙ ПРОФАЙЛ (v0.57, П1–П5) =======================
+       Открывается тапом по блоку пользователя в «Моё» (М2). Поля: фото (П2), имя (П3),
+       введение (П4), счёт/email (П5). Строки полей 56dp, тексты 12–16sp, Roboto. -->
+  <section id="screen-profile" class="screen hidden">
+    <header class="topbar">
+      <button class="btn btn-ghost" id="btn-profile-back">←</button>
+      <div class="app-title small">Мой профайл</div>
+      <div class="topbar-spacer"></div>
+    </header>
+    <main class="profile-wrap">
+      <!-- П2 -->
+      <div class="profile-ava-block">
+        <div class="profile-ava" id="profile-ava">
+          <svg class="avatar-ph" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="23" r="12"></circle><path d="M8 60c0-13 11-21 24-21s24 8 24 21z"></path></svg>
+          <img class="profile-photo hidden" id="profile-photo" alt="">
+        </div>
+        <button class="profile-photo-edit" id="btn-photo-edit">📷 Редактировать фотографию</button>
+        <input type="file" id="profile-photo-input" accept="image/*" class="hidden">
+      </div>
+      <!-- П3 -->
+      <label class="field-row" for="field-name">
+        <span class="field-label">Имя пользователя</span>
+        <input class="field-input" id="field-name" type="text" maxlength="60" placeholder="Как вас зовут">
+      </label>
+      <!-- П4 -->
+      <label class="field-row" for="field-intro">
+        <span class="field-label">Введение</span>
+        <input class="field-input" id="field-intro" type="text" maxlength="120" placeholder="Каждый день приносит свои подарки.">
+      </label>
+      <!-- П5 -->
+      <div class="field-row static">
+        <span class="field-label">Email</span>
+        <span class="field-value" id="field-email">—</span>
+      </div>
+    </main>
+  </section>
+
+  <!-- ======================= ЭКРАН: СТАТИСТИКА ======================= -->
+  <section id="screen-stats" class="screen hidden">
+    <header class="topbar">
+      <button class="btn btn-ghost" id="btn-stats-back">←</button>
+      <div class="app-title small">📊 Статистика</div>
+      <div class="topbar-spacer"></div>
+    </header>
+    <main class="stats-wrap">
+      <div class="seg-row" id="stats-seg">
+        <button class="seg-btn active" data-days="7">7 дней</button>
+        <button class="seg-btn" data-days="30">30 дней</button>
+        <button class="seg-btn" data-days="180">6 мес</button>
+        <button class="seg-btn" data-days="365">Год</button>
+      </div>
+      <div class="stats-summary" id="stats-summary">—</div>
+      <div class="stats-chart" id="stats-chart"></div>
+    </main>
+  </section>
+
+  <!-- ======================= ЭКРАН: ДОСТИЖЕНИЯ ======================= -->
+  <section id="screen-achieve" class="screen hidden">
+    <header class="topbar">
+      <button class="btn btn-ghost" id="btn-ach-back">←</button>
+      <div class="app-title small">🏆 Достижения</div>
+      <div class="topbar-spacer"></div>
+    </header>
+    <main class="achieve-wrap">
+      <div class="achieve-grid" id="achieve-grid"></div>
+    </main>
+  </section>
+
+  <!-- ======================= ЭКРАН: ШАБЛОНЫ (v0.20) ======================= -->
+  <section id="screen-templates" class="screen hidden">
+    <header class="topbar">
+      <button class="btn btn-ghost" id="btn-tpl-back">←</button>
+      <div class="app-title small">📋 Шаблоны</div>
+      <div class="topbar-spacer"></div>
+    </header>
+    <main class="tpl-wrap">
+      <div class="tpl-note">Не знаете, что написать? Выберите шаблон — и начните с готовой заготовки.</div>
+      <div class="tpl-list" id="tpl-list"></div>
+    </main>
+  </section>
+
+  <!-- ======================= v0.89: ЦИТАТА ДНЯ + ИЗБРАННОЕ =======================
+       По образцу #screen-templates: тулбар ← + «Цитата дня». Карточка дня — текст и автор,
+       цитата дня детерминирована датой (индекс = hash(YYYY-MM-DD) mod N) — одна на весь день.
+       Кнопки: скопировать, ★ в избранное (Settings/IDB quote_favorites), поделиться текстом.
+       Ниже — список «Избранное» (удаление, тап → карточка). Данные: js/quotes-data.js
+       (window.__VEDA_QUOTES__ — 40 цитат; в APK fetch под file:// не работает). -->
+  <section id="screen-quote" class="screen hidden">
+    <header class="topbar">
+      <button class="btn btn-ghost" id="btn-quote-back">←</button>
+      <div class="app-title small">Цитата дня</div>
+      <div class="topbar-spacer"></div>
+    </header>
+    <main class="quote-wrap">
+      <article class="quote-card" id="quote-card">
+        <div class="quote-mark">❝</div>
+        <div class="quote-text" id="quote-text">—</div>
+        <div class="quote-author" id="quote-author">—</div>
+        <div class="quote-actions">
+          <button class="quote-btn" id="quote-copy" title="Скопировать">Скопировать</button>
+          <button class="quote-btn quote-star" id="quote-fav" title="В избранное">☆</button>
+          <button class="quote-btn" id="quote-share" title="Поделиться">Поделиться</button>
+        </div>
+      </article>
+      <div class="quote-fav-head">
+        <b class="quote-fav-title">Избранное</b>
+        <span class="quote-fav-count" id="quote-fav-count">0</span>
+      </div>
+      <div class="quote-fav-list" id="quote-fav-list"></div>
+    </main>
+  </section>
+
+  <!-- ======================= v0.89: «В ЭТОТ ДЕНЬ» =======================
+       Записи, у которых день+месяц совпадают с сегодняшним (прошлые годы/месяцы), группы по годам,
+       строки как в ленте (тема дня, moodN.png, дата). Тап → openDetail(id). -->
+  <section id="screen-onthisday" class="screen hidden">
+    <header class="topbar">
+      <button class="btn btn-ghost" id="btn-otd-back">←</button>
+      <div class="app-title small">В этот день</div>
+      <div class="topbar-spacer"></div>
+    </header>
+    <main class="otd-wrap">
+      <div class="otd-note" id="otd-note">Записи, сделанные в этот день ранее.</div>
+      <div class="otd-list" id="otd-list"></div>
+    </main>
+  </section>
+
+  <!-- ======================= v0.89: ПРЕВЬЮ ЗАПИСИ → ШАРИНГ КАРТИНКОЙ =======================
+       Модалка из openDetailMore → «Поделиться картинкой»: canvas 1080×1920 (по контенту), фон темы,
+       дата, настроение (moodN.png), тема дня, текст (обрезка по высоте), водяной знак «Тайна мыслей · дневник».
+       Веб — скачивание blob; APK — VedaBridge.shareImage(base64, fileName). -->
+  <div id="share-overlay" class="modal-overlay hidden">
+    <div class="modal share-modal">
+      <div class="modal-title" id="share-title">Превью записи</div>
+      <div class="share-frame"><canvas id="share-canvas" width="1080" height="1920"></canvas></div>
+      <div class="share-hint" id="share-hint">Картинка сохраняется в исходных пропорциях, без растяжения.</div>
+      <div class="modal-actions">
+        <button class="btn btn-primary-rose" id="share-send">Поделиться</button>
+        <button class="btn btn-ghost" id="share-close">Закрыть</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= v0.86 (Этап B, п.4): ТЕГИ — СПИСОК =======================
+       По образцу #screen-templates: тулбар ← + «Теги» + «＋» (новый тег), блок
+       «Популярные теги» (чипы, hotTags), поиск по тегам и полный список с количеством
+       записей. Тап по строке → #screen-tag (переименование/удаление/записи тега). -->
+  <section id="screen-tags" class="screen hidden">
+    <header class="topbar">
+      <button class="btn btn-ghost" id="btn-tags-back">←</button>
+      <div class="app-title small">Теги</div>
+      <div class="detail-actions">
+        <button class="icon-btn" id="btn-tag-add" title="Добавить тег"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/add.png"></span></button>
+      </div>
+    </header>
+    <main class="tags-wrap">
+      <div class="tags-search">
+        <span class="fs-ico ico-mask" data-ico-mask data-mask="assets/ui/masks/search.png"></span>
+        <input type="search" id="tags-search-input" class="fs-input" autocomplete="off" placeholder="Поиск по тегам">
+      </div>
+      <div class="tags-block" id="tags-hot-block">
+        <div class="tags-block-title">Популярные теги</div>
+        <div class="tags-chips" id="tags-hot"></div>
+      </div>
+      <div class="tags-block">
+        <div class="tags-block-title" id="tags-all-title">Все теги</div>
+        <div class="tags-list" id="tags-list"></div>
+      </div>
+      <div class="tags-empty hidden" id="tags-empty">Пока нет тегов. Добавьте первый — и отмечайте им записи.</div>
+    </main>
+  </section>
+
+  <!-- ======================= v0.86 (Этап B, п.4): ТЕГ — ДЕТАЛИ ======================= -->
+  <section id="screen-tag" class="screen hidden">
+    <header class="topbar">
+      <button class="btn btn-ghost" id="btn-tag-back">←</button>
+      <div class="app-title small" id="tag-title">#тег</div>
+      <div class="detail-actions">
+        <button class="icon-btn" id="btn-tag-rename" title="Переименовать"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/edit.png"></span></button>
+        <button class="icon-btn" id="btn-tag-del" title="Удалить тег"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/delete.png"></span></button>
+      </div>
+    </header>
+    <main class="tags-wrap">
+      <div class="tag-count" id="tag-count">0 записей</div>
+      <div class="tag-entries" id="tag-entries"></div>
+    </main>
+  </section>
+
+  <!-- ======================= v0.86 (Этап B, п.4): ВЫБОР ТЕГОВ ДЛЯ ЗАПИСИ =======================
+       Открывается кнопкой «#» в панели редактора (btn-tp-tag). -->
+  <div id="tag-pick" class="tag-pick-overlay hidden">
+    <div class="tag-pick" role="dialog" aria-label="Теги записи">
+      <div class="tag-pick-head">
+        <div class="tag-pick-title">Теги записи</div>
+        <button class="tag-pick-close" id="tag-pick-close" title="Закрыть" aria-label="Закрыть">✕</button>
+      </div>
+      <div class="tag-pick-chosen" id="tag-pick-chosen"></div>
+      <div class="tag-pick-new">
+        <input type="text" id="tag-pick-input" class="fs-input" maxlength="40" autocomplete="off" placeholder="Новый тег (например: работа)">
+        <button class="btn btn-primary-violet tag-pick-add" id="tag-pick-add">Добавить</button>
+      </div>
+      <div class="tag-pick-list" id="tag-pick-list"></div>
+      <button class="btn btn-primary-violet" id="tag-pick-done">Готово</button>
+    </div>
+  </div>
+
+  <!-- ======================= v0.86 (Этап B, п.3): ДИАЛОГ СОРТИРОВКИ ЛЕНТЫ =======================
+       Их dialog_home_sort: по дате / по изменению / закреплённые. -->
+  <div id="sort-popup" class="sort-overlay hidden">
+    <div class="sort-dialog" role="dialog" aria-label="Сортировка ленты">
+      <div class="sort-title">Сортировка</div>
+      <button class="sort-opt" data-sort="date">По дате<span class="sort-chk">✓</span></button>
+      <button class="sort-opt" data-sort="updated">По изменению<span class="sort-chk">✓</span></button>
+      <button class="sort-opt" data-sort="pinned">Закреплённые<span class="sort-chk">✓</span></button>
+      <button class="btn btn-ghost sort-cancel" id="sort-cancel">Отмена</button>
+    </div>
+  </div>
+
+  <!-- ======================= ПОПАП ДОСТИЖЕНИЯ (v0.19: как получить / получено) ======================= -->
+  <div id="ach-popup" class="ach-popup-overlay hidden">
+    <div class="ach-popup">
+      <button class="ach-popup-close" id="ach-popup-close">✕</button>
+      <div class="ach-popup-icon" id="ach-popup-icon">🏆</div>
+      <div class="ach-popup-name" id="ach-popup-name">—</div>
+      <div class="ach-popup-label" id="ach-popup-label">Как получить</div>
+      <div class="ach-popup-desc" id="ach-popup-desc">—</div>
+      <button class="btn btn-primary-violet" id="ach-popup-btn">—</button>
+    </div>
+  </div>
+
+  <!-- ======================= МОДАЛКА ИСПЫТАНИЯ (v0.21, по тапу на баннер/карточку) ======================= -->
+  <div id="chall-overlay" class="modal-overlay hidden">
+    <div class="modal chall-modal">
+      <button class="modal-close" id="chall-modal-close">✕</button>
+      <img class="chall-gift" id="chall-gift-img" data-asset="assets/challenge-gift.png" alt="Подарок">
+      <div class="chall-kicker" id="chall-modal-kicker">Серия дней</div>
+      <div class="modal-title" id="chall-modal-title">Неделя осознанности</div>
+      <div class="chall-modal-day" id="chall-modal-day">День 1 из 7</div>
+      <div class="modal-text" id="chall-modal-text">Продолжайте писать записи ещё 6 дней, чтобы открыть подарок.</div>
+      <div class="chall-dots big" id="chall-modal-dots"></div>
+      <button class="btn btn-primary-violet" id="chall-modal-write">Написать сейчас</button>
+    </div>
+  </div>
+
+  <!-- ======================= МОДАЛКА: ИСПЫТАНИЕ ПРОЙДЕНО (v0.21) ======================= -->
+  <div id="chall-win-overlay" class="modal-overlay hidden">
+    <div class="modal chall-modal win">
+      <button class="modal-close" id="chall-win-close">✕</button>
+      <div class="chall-win-emoji">🎉</div>
+      <img class="chall-gift" id="chall-win-gift" data-asset="assets/challenge-gift.png" alt="Подарок">
+      <div class="modal-title">Испытание пройдено!</div>
+      <div class="chall-modal-day" id="chall-win-name">Неделя осознанности</div>
+      <div class="modal-text" id="chall-win-text">Серия 7 дней подряд — подарок открыт!</div>
+      <div class="modal-text" id="chall-win-ach"></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="chall-win-achbtn">🏆 Достижения</button>
+        <button class="btn btn-primary-violet" id="chall-win-ok">Отлично</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= v0.90 (п.4): ЦЕНТР ПОМОЩИ (отдельный экран) =======================
+       Раньше #dr-help открывал #about-overlay — тот же экран, что «О приложении» (замечание п.7).
+       Теперь это свой экран: разделы (список + прокрутка) и частые вопросы. Тексты — свои,
+       в js/help-content.js (window.__VEDA_HELP__, глобал: в APK file:// fetch не работает).
+       «О приложении» ниже НЕ ТРОНУТ — заголовок + перечисление версий, как есть. -->
+  <div id="help-overlay" class="modal-overlay hidden">
+    <div class="modal help-modal">
+      <div class="help-head">
+        <!-- v0.92 (п.4/п.6 ТЗ): выход из экрана — стрелка «←» в шапке (в форме — назад к разделам) -->
+        <button class="btn btn-ghost help-back" id="btn-help-back" title="Закрыть">←</button>
+        <div class="modal-logo">💬</div>
+        <div class="modal-title" id="help-title">Центр помощи</div>
+      </div>
+      <div class="help-chips" id="help-chips"></div>
+      <div class="help-body" id="help-body"></div>
+      <!-- v0.92 (п.4 ТЗ): формы «Отправить отчёт» (с автологом) и «Написать нам» -->
+      <div class="help-form hidden" id="help-form"></div>
+      <button class="btn btn-primary-violet" id="btn-help-close">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- ======================= v0.90 (ТЗ 08.10): ЭКРАН ВВОДА ПРОМОКОДА PRO =======================
+       «У меня есть код» → маска MYSLEI-XXXX-XXXX-XXXX → оффлайн-проверка подписи (HMAC),
+      затем серверная регистрация активации. Тексты нейтральные: «промокод». -->
+  <div id="pro-code-overlay" class="modal-overlay hidden">
+    <div class="modal pro-code-modal">
+      <div class="modal-title">🎟 Промокод PRO</div>
+      <div class="modal-text">Введите код вида MYSLEI-XXXX-XXXX-XXXX. Он активирует PRO на срок, указанный в коде.</div>
+      <input id="pro-code-input" class="lock-pin pro-code-input" type="text" inputmode="latin" autocomplete="off"
+             spellcheck="false" maxlength="21" placeholder="MYSLEI-XXXX-XXXX-XXXX">
+      <div class="pro-error" id="pro-code-err"></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="pro-code-cancel">Отмена</button>
+        <button class="btn btn-primary-violet" id="pro-code-go">Активировать</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= МОДАЛКА: О ПРИЛОЖЕНИИ ======================= -->
+  <div id="about-overlay" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-logo">🌿</div>
+      <div class="modal-title">Тайна мыслей — дневник</div>
+      <div class="modal-ver">версия 0.95</div>
+      <div class="modal-text">Личный дневник. Все записи хранятся только на вашем устройстве — приватность превыше всего.</div>
+      <div class="modal-text">v0.95: ИИ-собеседник — просто «ИИ-собеседник», без имени-персоны.</div>
+      <div class="modal-text">v0.94: приложение теперь называется «Тайна мыслей — дневник»; новый пакет приложения (com.myslei.diary) — перед первой публикацией в магазине.</div>
+      <div class="modal-text">v0.93: «Настройки» — полноэкранный экран с шапкой «← Назад» (как «Темы» и «Центр помощи»), единые строки с иконками-масками, которые перекрашиваются вместе с темой.</div>
+      <div class="modal-text">v0.92: настройки по разделам (Аккаунт и вход · Напоминания · Внешний вид · Безопасность · Данные · PRO · О приложении) со шрифтом, размером текста и авто-замком; «Центр помощи» — рабочая форма отчёта и «Написать нам» с автоматическим логом ошибок; единый выход из полноэкранных экранов (стрелка «←» и свайп); лимит ИИ списывается только за реальные сообщения; в бургере пункт «💎 PRO» без списка тарифов; шапка бокового меню на всю ширину.</div>
+      <div class="modal-text">v0.90: единый реестр стикеров (6 паков: Базовые, Пиксельные, Уютный дом, Зверята, Путешествия и море, Природа и времена года), системное «Поделиться» (цитата дня, приложение, текст записи — через системное меню, «Копировать» осталось рядом), отдельный «Центр помощи» с разделами и частыми вопросами, 12 свободных шрифтов (OFL), меню «✨ ИИ-помощник» на 14 действий и лимит ИИ-сообщений в бесплатной версии.</div>
+      <div class="modal-text">v0.89: «Цитата дня» с избранным, «В этот день» (записи этого дня в прошлые годы) и «Поделиться картинкой» — превью записи в теме дневника с экспортом PNG.</div>      <div class="modal-text">v0.88: тема «Кот-метеор» — фон во всю ширину полосой (~половина высоты), карточки записей накладываются на рисунок; убраны боковые швы и водяной знак.</div>
+      <div class="modal-text">v0.87: плашка «Серия дней» живёт в цвете выбранной темы.</div>
+      <div class="modal-text">v0.86: поиск по записям (текст, тема, теги), теги (создание/переименование/удаление, популярные), сортировка ленты и закрепление записей, напоминания — уведомления в выбранные дни и время со своим звуком.</div>
+      <div class="modal-text">v0.55: просмотр записи как у них — листание свайпом влево/вправо, карандаш и «СОХРАНИТЬ» с возвратом в просмотр, «Предыдущий/Далее», «беречь глаза». Плюс «Темы», «Магазин стикеров», Roboto и их размеры.</div>
+      <button class="btn btn-primary-violet" id="btn-about-close">Закрыть</button>
+    </div>
+  </div>
+
+  <!-- ======================= ЭКРАН: НОВАЯ ЗАПИСЬ (классический, v0.28) ======================= -->
+  <!-- ======================= v0.55: ПРОСМОТР ЗАПИСИ (их activity_detail) =======================
+       Тулбар toolbar_detail: слева «назад»; справа — карандаш (detail_toolbar_edit),
+       «ещё» (detail_toolbar_more) и «беречь глаза» (detail_toolbar_eye_care).
+       Центр — detailViewPager2: ЛИСТАНИЕ ЗАПИСЕЙ СВАЙПОМ влево/вправо (порядок как в ленте).
+       Низ — панель 54dp: «‹ Предыдущий» (general_previous) / «Далее ›» (general_next), 14sp. -->
+  <section id="screen-detail" class="screen hidden">
+    <header class="topbar detail-bar">
+      <button class="icon-btn" id="btn-detail-back" title="Назад">←</button>
+      <div class="app-title small" id="detail-title">Запись</div>
+      <div class="detail-actions">
+        <button class="icon-btn" id="btn-detail-eye" title="Беречь глаза">
+          <span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/visibility.png"></span>
+        </button>
+        <button class="icon-btn" id="btn-detail-more" title="Ещё">
+          <span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/more_vert.png"></span>
+        </button>
+        <button class="icon-btn" id="btn-detail-edit" title="Редактировать">
+          <span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/edit.png"></span>
+        </button>
+      </div>
+    </header>
+    <main class="detail-wrap" id="detail-wrap">
+      <div class="detail-pager" id="detail-pager">
+        <article class="detail-page" id="detail-page" data-entry-id=""></article>
+      </div>
+    </main>
+    <nav class="detail-nav">
+      <button class="detail-nav-btn" id="btn-detail-prev">‹ Предыдущий</button>
+      <span class="detail-pos" id="detail-pos"></span>
+      <button class="detail-nav-btn" id="btn-detail-next">Далее ›</button>
+    </nav>
+  </section>
+
+  <section id="screen-editor" class="screen hidden">
+    <header class="topbar">
+      <button class="btn btn-ghost btn-back-lg" id="btn-editor-back" title="Назад">←</button>
+      <div class="app-title small" id="editor-title">Новая запись</div>
+      <div class="editor-actions">
+        <button class="icon-btn hidden" id="btn-delete" title="Удалить запись">🗑</button>
+        <button class="btn btn-save-xs btn-primary-violet" id="btn-save">Сохранить</button>
+      </div>
+    </header>
+    <main class="editor-wrap">
+      <!-- шапка дня: дата (крупно, без года, тап = календарь), под ней тема -->
+      <div class="chat-head">
+        <button class="day-date" id="btn-day-date" title="Изменить дату">Сегодня · 3 сентября</button>
+        <div class="day-head">
+          <div class="topic-wrap">
+            <input type="text" id="topic-input" class="topic-input" maxlength="140"
+                   placeholder="📝 Тема дня (необязательно)" autocomplete="off">
+            <button class="ai-ico" id="ai-ico-topic" title="✨ ИИ">✨ ИИ</button>
+          </div>
+          <button class="mood-pill" id="btn-mood" title="Настроение">😊</button>
+        </div>
+        <input type="date" id="date-input" class="hidden" tabindex="-1">
+      </div>
+
+      <div class="editor-shell">
+        <div id="entry-editor" class="editor" contenteditable="true" data-placeholder="Напишите здесь…"></div>
+        <button class="ai-ico" id="ai-ico-editor-field" title="✨ ИИ">✨ ИИ</button>
+      </div>
+
+      <!-- ===== заход 41б (v0.65): ПОЛОСА РЕДАКТИРОВАНИЯ ТЕКСТА (их text_select_layout 56dp) =====
+           Появляется при работе с полем, горизонтальная прокрутка, активные кнопки подсвечены акцентом. -->
+      <div class="text-tools hidden" id="text-tools">
+        <button class="tt-btn" id="tt-font" title="Шрифт"><b class="tt-aa">Aa</b></button>
+        <button class="tt-btn" id="tt-h1" title="Заголовок H1">H1</button>
+        <button class="tt-btn" id="tt-h2" title="Заголовок H2">H2</button>
+        <span class="tt-sep"></span>
+        <button class="tt-btn" id="tt-bold" title="Жирный"><b>Ж</b></button>
+        <button class="tt-btn" id="tt-italic" title="Курсив"><i>К</i></button>
+        <button class="tt-btn" id="tt-underline" title="Подчёркнутый"><u>Ч</u></button>
+        <span class="tt-sep"></span>
+        <button class="tt-btn" id="tt-left" title="По левому краю">⬅</button>
+        <button class="tt-btn" id="tt-center" title="По центру">↔</button>
+        <button class="tt-btn" id="tt-right" title="По правому краю">➡</button>
+        <span class="tt-sep"></span>
+        <button class="tt-btn" id="tt-line" title="Межстрочный интервал">↕ 1.0</button>
+        <button class="tt-btn" id="tt-ul" title="Маркированный список">•≣</button>
+        <button class="tt-btn" id="tt-ol" title="Нумерованный список">1≣</button>
+        <span class="tt-sep"></span>
+        <button class="tt-btn" id="tt-color" title="Цвет текста"><b style="color:#c084fc">A</b></button>
+        <button class="tt-btn" id="tt-bg" title="Цвет фона/выделения"><b class="tt-bg-ico">A</b></button>
+        <button class="tt-btn" id="tt-clear" title="Сбросить форматирование">✕</button>
+      </div>
+      <div class="tt-pop hidden" id="tt-pop">
+        <div class="tt-pop-title" id="tt-pop-title">Цвет</div>
+        <div class="tt-swatches" id="tt-swatches"></div>
+      </div>
+      <div class="tt-pop hidden" id="tt-font-pop">
+        <div class="tt-pop-title">Шрифт записи</div>
+        <div class="tt-fonts" id="tt-fonts"></div>
+      </div>
+
+      <!-- v0.63 (п.1–2): НИЖНЯЯ ПАНЕЛЬ как у них (их editor_media_action_list / ActionRecyclerView,
+           высота 60dp, один ряд иконок, активная подсвечена). Третья кнопка — ЗВЁЗДОЧКА = СТИКЕРЫ.
+           Порядок их набора: фон · эмодзи · стикер · фото · шрифт · список · метка · файл · голос · рисование · беречь глаза.
+           Класс .tools-row оставлен для совместимости со старыми проверками. -->
+      <div class="tools-row media-actions" id="media-actions">
+        <button class="tool-btn" id="btn-tp-bg" title="Фон"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/palette.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-theme.png" alt="🖼" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
+        <button class="tool-btn" id="btn-tp-emoji" title="Эмодзи"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/emoji_emotions.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-ai.png" alt="😊" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
+        <button class="tool-btn tool-star" id="btn-tp-sticker" title="Стикеры"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/sticker.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-tpl-moe.png" alt="⭐" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
+        <button class="tool-btn" id="btn-photo" title="Фото"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/attach_file.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-clip.png" alt="📎" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
+        <button class="tool-btn" id="btn-tp-font" title="Шрифт"><b class="tool-aa">Aa</b></button>
+        <button class="tool-btn" id="btn-tp-list" title="Список"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/list_alt.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-records-moe.png" alt="≡" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
+        <button class="tool-btn" id="btn-tp-tag" title="Метка"><b class="tool-tag">#</b></button>
+        <button class="tool-btn" id="btn-tp-file" title="Файл"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/description.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-floppy.png" alt="🗎" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
+        <button class="tool-btn" id="btn-voice" title="Голосовая запись"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/mic.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-mic.png" alt="🎙" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
+        <button class="tool-btn" id="btn-draw" title="Рисование"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/edit.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-theme.png" alt="✏️" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
+        <button class="tool-btn" id="btn-tp-eye" title="Беречь глаза"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/visibility.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-help.png" alt="👁" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
+        <input type="file" id="photo-input" accept="image/*" multiple hidden>
+      </div>
+
+      <!-- v0.84 (ТЗ 28.09, п.1): ПАНЕЛЬ ЗАПИСИ ГОЛОСА. Раньше счётчик #voice-timer лежал ВНУТРИ
+           прокручиваемой панели #media-actions (11 кнопок на 390px) — уезжал за экран,
+           и Алексей не видел, идёт ли запись. Теперь это отдельный блок НАД панелью:
+           пульсирующий индикатор · «Идёт запись…» · секунды · «Стоп» · отмена. -->
+      <div class="voice-rec hidden" id="voice-rec" role="status" aria-live="polite">
+        <span class="vr-dot" aria-hidden="true"></span>
+        <span class="vr-lbl" id="voice-rec-lbl">Идёт запись…</span>
+        <span class="voice-timer" id="voice-timer">🔴 0:00</span>
+        <button class="vr-btn stop" id="voice-stop" type="button">Стоп</button>
+        <button class="vr-btn cancel" id="voice-cancel" type="button" title="Отмена записи" aria-label="Отмена записи">✕</button>
+      </div>
+
+      <!-- v0.63 (п.3): ПАНЕЛЬ СТИКЕРОВ (их action_sticker_layout): паки + сетка стикеров пака.
+           Тап по стикеру — вставка в текст записи в позицию курсора; ✕ — закрыть; «＋» — в магазин. -->
+      <div class="sticker-panel hidden" id="sticker-panel">
+        <div class="sp-head">
+          <button class="sp-add" id="sp-add" title="Догрузить паки (магазин)">＋</button>
+          <div class="sp-packs" id="sp-packs"></div>
+          <button class="sp-close" id="sp-close" title="Закрыть">✕</button>
+        </div>
+        <div class="sp-grid" id="sp-grid"></div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ======================= МОДАЛКА: РИСОВАНИЕ (v0.28) ======================= -->
+  <div id="draw-popup" class="draw-overlay hidden">
+    <div class="draw-dialog">
+      <div class="draw-head">
+        <div class="draw-title">✏️ Рисование</div>
+        <button class="draw-close" id="draw-close">✕</button>
+      </div>
+      <div class="draw-canvas-wrap">
+        <canvas id="draw-canvas" class="draw-canvas"></canvas>
+      </div>
+      <div class="draw-tools">
+        <button class="draw-tool" id="draw-color-1" data-color="#e74c3c" style="background:#e74c3c" title="Красный"></button>
+        <button class="draw-tool" id="draw-color-2" data-color="#f39c12" style="background:#f39c12" title="Оранжевый"></button>
+        <button class="draw-tool" id="draw-color-3" data-color="#f1c40f" style="background:#f1c40f" title="Жёлтый"></button>
+        <button class="draw-tool" id="draw-color-4" data-color="#2ecc71" style="background:#2ecc71" title="Зелёный"></button>
+        <button class="draw-tool" id="draw-color-5" data-color="#3498db" style="background:#3498db" title="Синий"></button>
+        <button class="draw-tool" id="draw-color-6" data-color="#9b59b6" style="background:#9b59b6" title="Фиолетовый"></button>
+        <button class="draw-tool" id="draw-color-7" data-color="#e84393" style="background:#e84393" title="Розовый"></button>
+        <button class="draw-tool" id="draw-color-8" data-color="#2d3436" style="background:#2d3436" title="Чёрный"></button>
+      </div>
+      <div class="draw-opts">
+        <button class="btn btn-ghost" id="draw-undo">↩️ Отменить</button>
+        <button class="btn btn-ghost" id="draw-clear">🧹 Очистить</button>
+        <span class="draw-size" id="draw-size">▪</span>
+        <button class="btn btn-ghost" id="draw-thin" title="Тонкая кисть">–</button>
+        <button class="btn btn-ghost" id="draw-thick" title="Толстая кисть">+</button>
+      </div>
+      <div class="draw-actions">
+        <button class="btn btn-ghost" id="draw-cancel">Отмена</button>
+        <button class="btn btn-primary-violet" id="draw-ok">Готово</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= ПОПАП: ВЫБОР НАСТРОЕНИЯ (пузырь у смайла) ======================= -->
+  <div id="mood-popup" class="mood-popover hidden">
+    <div class="mood-popover-body" id="mood-popup-body" role="dialog" aria-label="Выбор настроения">
+      <div class="mood-quick" id="mood-quick"></div>
+      <button class="mood-more" id="mood-more">Больше смайлов</button>
+    </div>
+  </div>
+
+    <!-- ======================= МОДАЛКА: СТИЛЬ НАСТРОЕНИЯ (витрина паков) ======================= -->
+  <div id="style-popup" class="style-overlay hidden">
+    <div class="style-dialog" role="dialog" aria-label="Стиль настроения">
+      <div class="style-head">
+        <div class="style-title">Стиль настроения</div>
+        <div class="style-sub">эмодзи-паки · часть в Pro</div>
+        <button class="style-close" id="style-close">✕</button>
+      </div>
+      <!-- витрина паков -->
+      <div class="style-shelf" id="style-shelf"></div>
+      <!-- выбор эмодзи внутри пака -->
+      <div class="style-pack hidden" id="style-pack">
+        <div class="pack-head">
+          <button class="btn btn-ghost" id="style-back">← Паки</button>
+          <span class="pack-title" id="style-pack-title">—</span>
+        </div>
+        <div class="pack-grid" id="style-pack-grid"></div>
+        <button class="btn btn-primary-violet" id="style-default">Установить паком по умолчанию</button>
+      </div>
+    </div>
+  </div>
+
+<!-- ======================= ДИАЛОГ: ✨ ИИ-СОБЕСЕДНИК ======================= -->
+  <div id="ai-warn" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-logo">✨</div>
+      <div class="modal-title">✨ ИИ-собеседник</div>
+      <div class="modal-text">Текст и настроение из этого диалога будут отправлены на сервер (DeepSeek) для обработки. Все записи остаются только на устройстве.</div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" id="ai-warn-cancel">Отмена</button>
+        <button class="btn btn-primary-violet" id="ai-warn-ok">Продолжить</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="ai-dialog" class="ai-overlay hidden">
+    <div class="ai-dialog">
+      <div class="ai-head">
+        <div class="ai-head-t" id="ai-head-title">✨ ИИ-собеседник</div>
+        <div class="ai-head-s">текст уходит на сервер</div>
+        <button class="ai-close" id="ai-close">✕</button>
+      </div>
+      <div class="ai-chat" id="ai-chat"></div>
+      <div class="ai-tools hidden" id="ai-tools">
+        <button class="btn btn-ghost" id="ai-rewrite">📝 Переписать мысли в дневник</button>
+      </div>
+      <!-- v0.90 (п.5): быстрые действия ИИ прямо в диалоге редактора.
+           Результат — КАРТОЧКА в чате с кнопками «Вставить в запись»/«Копировать»/«Поделиться»
+           (генеративные ответы никогда не вставляются молча). -->
+      <div class="ai-acts" id="ai-acts"></div>
+      <div class="ai-inputbar">
+        <input type="text" id="ai-text" class="ai-input" placeholder="Напиши ответ…" autocomplete="off">
+        <button class="ai-send" id="ai-send" title="Отправить">➤</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= v0.90 (п.5/п.6): МЕНЮ «ИИ-ПОМОЩНИК» =======================
+       14 кнопок: рефлексии, темы/вопросы/заголовок, улучшить/сократить/перевести/теги,
+       разбор настроения, поиск по дневнику, итоги челленджей, «что я обещал себе».
+       Правила вставки — в js/app.js (блок AI_ACTIONS): генеративное — карточкой + «Вставить
+       в запись», трансформирующее — превью «до/после» + «Применить», аналитика — карточкой. -->
+  <div id="ai-tools-overlay" class="modal-overlay hidden">
+    <div class="modal ai-tools-modal">
+      <div class="ai-tools-head">
+        <div class="modal-logo">✨</div>
+        <div class="modal-title">ИИ-помощник</div>
+        <button class="ai-close" id="ai-tools-close">✕</button>
+      </div>
+      <div class="ai-quota-line" id="ai-quota-line"></div>
+      <div class="ai-acts-grid" id="ai-actions"></div>
+      <div class="ai-tools-body" id="ai-tools-body"></div>
+    </div>
+  </div>
+
+  <!-- ======================= ОВЕРЛЕЙ: ФОТО НА ВЕСЬ ЭКРАН ======================= -->
+  <div id="photo-overlay" class="photo-overlay hidden">
+    <button class="overlay-close" id="photo-overlay-close">✕</button>
+    <img id="photo-overlay-img" alt="Фото">
+  </div>
+
+  <!-- ======================= БЛОКИРОВКА v0.35: ПОЛНОЭКРАННЫЙ ЗАМОК ======================= -->
+  <div id="lock-overlay" class="lock-overlay hidden">
+    <div class="lock-card">
+      <div class="lock-logo"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/lock.png"><img class="media-ico lock-logo-img" data-asset="assets/ui/icon-lock.png" alt="🔒" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></div>
+      <div class="lock-title">Дневник заблокирован</div>
+      <div class="lock-sub">Введите пин, чтобы продолжить</div>
+      <input type="password" id="lock-pin" class="lock-pin" inputmode="numeric" maxlength="6"
+             autocomplete="off" placeholder="••••" enterkeyhint="done">
+      <div class="lock-error hidden" id="lock-error"></div>
+      <button class="btn btn-primary-violet lock-btn" id="lock-submit">Разблокировать</button>
+      <div class="lock-pat hidden" id="lock-pat-unlock"><div class="lock-pat-grid" id="lock-pat-grid-unlock"></div><div class="lock-pat-hint">Проведите линию по точкам</div></div>
+      <button class="btn btn-ghost lock-btn hidden" id="lock-bio">👆 Войти по отпечатку</button>
+      <button class="lock-forgot hidden" id="lock-forgot">Забыли пароль?</button>
+    </div>
+  </div>
+
+  <!-- ======================= БЛОКИРОВКА v0.35: НАСТРОЙКА / МЕНЕДЖЕР ======================= -->
+  <div id="lock-popup" class="modal-overlay hidden">
+    <div class="modal lock-modal">
+      <!-- v0.66: их activity_private_set_psd — тулбар «‹ Установить блокировку дневника» -->
+      <div class="lock-topbar hidden" id="lock-topbar">‹ Установить блокировку дневника</div>
+      <div class="modal-logo" id="lock-pop-logo"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/lock.png"><img class="media-ico modal-logo-img" data-asset="assets/ui/icon-lock.png" alt="🔒" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></div>
+      <div class="modal-title" id="lock-pop-title">Блокировка дневника</div>
+      <div class="modal-text" id="lock-pop-text"></div>
+      <!-- v0.66 (их activity_private_set_psd): 4 строки настроек — заголовок 16sp + описание 12sp (серым) + стрелка 24dp -->
+      <div class="lock-rows hidden" id="lock-rows">
+        <button class="lock-row" data-lock-row="pwd" data-lock-act="change">
+          <span class="lock-row-main">
+            <span class="lock-row-t">Установка пароля</span>
+            <span class="lock-row-s" id="lock-row-pwd-s">Установите или измените свой пароль.</span>
+          </span>
+          <span class="lock-row-arrow">›</span>
+        </button>
+        <button class="lock-row" data-lock-row="qa" data-lock-act="qa">
+          <span class="lock-row-main">
+            <span class="lock-row-t">Установить контрольный вопрос</span>
+            <span class="lock-row-s" id="lock-row-qa-s">Он будет использован для возврата вашего пароля.</span>
+          </span>
+          <span class="lock-row-arrow">›</span>
+        </button>
+        <button class="lock-row" data-lock-row="email">
+          <span class="lock-row-main">
+            <span class="lock-row-t">Установить адрес электронной почты</span>
+            <span class="lock-row-s" id="lock-row-mail-s">—</span>
+          </span>
+          <span class="lock-row-arrow">›</span>
+        </button>
+        <div class="lock-row lock-row-bio" id="lock-row-bio">
+          <span class="lock-row-main">
+            <span class="lock-row-t">Включить отпечаток пальца</span>
+            <span class="lock-row-s" id="lock-row-bio-s"></span>
+          </span>
+          <label class="switch"><input type="checkbox" id="lock-bio-check"><span class="slider"></span></label>
+        </div>
+      </div>
+      <input type="password" id="lock-pop-pin" class="lock-pin" inputmode="numeric" maxlength="6"
+             autocomplete="off" placeholder="Пин: 4–6 цифр" hidden>
+      <!-- п.2 (v0.62): секретный вопрос вместо кода восстановления -->
+      <div class="lock-qs hidden" id="lock-pop-qs"></div>
+      <div class="lock-qline hidden" id="lock-pop-qline">Вопрос: <b id="lock-pop-q">—</b></div>
+      <input type="password" id="lock-pop-answer" class="lock-pin lock-answer" maxlength="60" autocomplete="off"
+             autocapitalize="off" spellcheck="false" placeholder="Ответ на секретный вопрос" hidden>
+      <!-- п.1 (v0.64): тип замка (пароль/ключ) + e-mail для восстановления, как у них -->
+      <div class="lock-type hidden" id="lock-pop-type">
+        <button class="lock-type-btn" id="lock-type-pwd" title="Цифровой пароль">🔢 Пароль</button>
+        <button class="lock-type-btn" id="lock-type-pat" title="Графический ключ">⠿ Ключ</button>
+      </div>
+      <div class="lock-pat hidden" id="lock-pop-pat"><div class="lock-pat-grid" id="lock-pat-grid"></div><div class="lock-pat-hint" id="lock-pat-hint">Проведите линию по точкам</div></div>
+      <input type="email" id="lock-pop-email" class="lock-pin lock-email" maxlength="80" autocomplete="off"
+             placeholder="you@example.com" hidden>
+      <div class="lock-pop-err hidden" id="lock-pop-err"></div>
+      <div class="lock-bio-line hidden" id="lock-bio-line">
+        <span>Вход по отпечатку</span>
+        <label class="switch"><input type="checkbox" id="lock-bio-check"><span class="slider"></span></label>
+      </div>
+      <div class="modal-actions" id="lock-pop-actions"></div>
+    </div>
+  </div>
+
+  <!-- ======================= v0.53: КОД ВОССТАНОВЛЕНИЯ =======================
+       Показывается один раз при включении блокировки / смене пина, с подтверждением
+       (повторный ввод). С экрана замка — «Забыли пин?» → ввод кода → доступ + новый пин. -->
+  <div id="recovery-popup" class="modal-overlay hidden">
+    <div class="modal lock-modal">
+      <div class="modal-logo"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/lock.png"><img class="media-ico modal-logo-img" data-asset="assets/ui/icon-lock.png" alt="🔑" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></div>
+      <div class="modal-title" id="rec-title">Забыли пароль</div>
+      <div class="modal-text" id="rec-text"></div>
+      <!-- их activity_private_get_psd_all: две строки по 72dp со стрелкой -->
+      <div class="rec-rows" id="rec-rows">
+        <button class="rec-row" data-rec-row="email"><span class="rec-row-ico">✉️</span><span class="rec-row-lbl">Подтвердить по электронной почте</span><span class="rec-row-arrow">›</span></button>
+        <button class="rec-row" data-rec-row="question"><span class="rec-row-ico">❓</span><span class="rec-row-lbl">Ответить на контрольный вопрос</span><span class="rec-row-arrow">›</span></button>
+      </div>
+      <div class="rec-code hidden" id="rec-code"></div>
+      <input type="password" id="rec-input" class="lock-pin rec-input" autocomplete="off"
+             autocapitalize="off" spellcheck="false" placeholder="Ответ" hidden>
+      <div class="lock-pop-err hidden" id="rec-err"></div>
+      <div class="modal-actions" id="rec-actions"></div>
+    </div>
+  </div>
+
+  <!-- ======================= РЕЗЕРВНАЯ КОПИЯ v0.35 ======================= -->
+  <div id="backup-popup" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-logo"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/save.png"><img class="media-ico modal-logo-img" data-asset="assets/ui/icon-floppy.png" alt="💾" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></div>
+      <div class="modal-title" id="backup-title">Резервная копия</div>
+      <div class="modal-text" id="backup-status">Записи хранятся только на устройстве. Создайте копию в файл или восстановите из файла.</div>
+      <input type="password" id="backup-pass" class="lock-pin" autocomplete="off"
+             placeholder="Пин или ответ на секретный вопрос" hidden>
+      <div class="modal-actions column" id="backup-actions">
+        <button class="btn btn-primary-violet" id="backup-do-export">Создать копию</button>
+        <button class="btn btn-ghost" id="backup-do-import">Восстановить из файла</button>
+        <button class="btn btn-ghost" id="backup-close">Закрыть</button>
+      </div>
+      <input type="file" id="backup-file" accept=".json,application/json" hidden>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- v0.39: анимация «Сохранено» (SVG, по центру, non-blocking; эталон save-anim.html).
+       v0.42 (фидбек Алексея 06.09): при показе экран слегка затемняется
+       полупрозрачным оверлеем .save-dim (галочка ПОВЕРХ, оверлей non-clickable) -->
+  <div id="save-anim" class="save-anim hidden" aria-hidden="true">
+    <div class="save-dim"></div>
+    <div class="save-badge">
+      <svg viewBox="0 0 120 120">
+        <defs>
+          <linearGradient id="saveGrad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#f43f5e"/><stop offset="1" stop-color="#a855f7"/>
+          </linearGradient>
+        </defs>
+        <circle class="save-circle" cx="60" cy="60" r="50"/>
+        <path class="save-check" d="M40 62 L55 77 L82 46"/>
+      </svg>
+      <div class="save-lbl">Сохранено</div>
+    </div>
+  </div>
+
+  <!-- v0.54: локальные каталоги — JS-глобалами (в APK страница на file://, где fetch()
+       не работает: «URL scheme "file" is not supported»). Файлы собирает
+       poc-mydiary/tools/stage_webapp_content.py (window.__VEDA_CONTENT__, window.__VEDA_MY_SKINS__).
+       Путь подставляем как assetUrl() в app.js: в APK webroot = assets/, префикс снимается. -->
+  <script>
+    (function () {
+      var p = (location.protocol === 'file:') ? '' : 'assets/';
+      document.write('<script src="' + p + 'content/configs.js"><\/script>');
+      document.write('<script src="' + p + 'my-skins/catalog.js"><\/script>');
+    })();
+  </script>
+  <script src="js/db.js"></script>
+  <script src="js/api.js"></script>
+  <!-- v0.86 (Этап B, п.3–5): ЧИСТОЕ ЯДРО тегов/поиска/сортировки — грузится ДО app.js
+       (окно.MindLogTags: normalizeTag/tagKey/entryHashtags/allTags/hotTags/addTag/
+       removeTag/renameTag/filterEntries/sortEntries/countPinned). -->
+  <script src="js/tags.js"></script>
+  <!-- v0.89: цитаты для «Цитата дня» — данные в JS-глобале window.__VEDA_QUOTES__
+       (40 цитат, общественное достояние). Грузится ДО app.js: в APK fetch под file:// не работает. -->
+  <script src="js/quotes-data.js"></script>
+  <!-- v0.90 (п.4): тексты «Центра помощи» — JS-глобал window.__VEDA_HELP__
+       (по тому же правилу: в APK fetch под file:// не работает). -->
+  <!-- v0.92 (п.4 ТЗ): КОЛЬЦЕВОЙ БУФЕР JS-ОШИБОК для «Центра помощи» (window.__VEDA_ERRLOG__).
+       Грузится ДО app.js: перехватывает window.onerror/unhandledrejection с самого старта. -->
+  <script src="js/errorlog.js"></script>
+  <script src="js/help-content.js"></script>
+  <script src="js/app.js"></script>
+  <!-- v2.0 (PoC 26.09): контент-движок My Diary→Тайна мыслей (классический скрипт, не модуль —
+       в APK страница открыта по file://, ES-модули там не грузятся).
+       v0.54: сам монтирует пункт меню «Магазин стикеров» и экраны «Темы» / «Магазин стикеров»
+       (отдельного «Контента и стилей» больше нет). -->
+  <script src="js/stickers-inline.js"></script>
+  <!-- v0.83: эмодзи-смайлы настроения — тоже data-URI (в APK не зависят от file://-путей).
+       Собирается scripts/moods-inline.py. -->
+  <script src="js/moods-inline.js"></script>
+  <script src="js/content-engine.js"></script>
+  <script src="js/skins-poc.js"></script>
+
+</body>
+</html>

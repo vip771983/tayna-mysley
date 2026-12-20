@@ -1,0 +1,572 @@
+/* Тайна мыслей · Контент и стили — стили раздела (оверлей).
+   Стилизуется переменными приложения (--bg/--card/--text/--accent-*), поэтому
+   автоматически совпадает с темами dark/light/rose/coral и со скинами My Diary. */
+
+.ct-toast {
+  position: fixed; left: 50%; bottom: 84px; transform: translate(-50%, 12px);
+  background: var(--card); color: var(--text); border: 1px solid var(--card-border);
+  padding: 10px 16px; border-radius: 12px; font-size: 13.5px; box-shadow: var(--shadow);
+  opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; z-index: 4000;
+}
+.ct-toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+.ct-overlay {
+  position: fixed; inset: 0; z-index: 3000; display: flex; flex-direction: column;
+  background: var(--bg); color: var(--text);
+}
+.ct-overlay.hidden { display: none; }
+.ct-top { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--card-border); }
+.ct-title { font-weight: 600; font-size: 16px; }
+.ct-spacer { flex: 1; }
+.ct-tabs { display: flex; gap: 8px; overflow-x: auto; padding: 10px 14px; border-bottom: 1px solid var(--card-border); }
+.ct-tab { background: var(--card); color: var(--text); border: 1px solid var(--card-border); border-radius: 999px; padding: 8px 14px; font-size: 13px; white-space: nowrap; }
+.ct-tab.active { background: var(--grad); color: #fff; border-color: transparent; }
+.ct-body { flex: 1; overflow-y: auto; padding: 14px; }
+.ct-note { font-size: 12.5px; color: var(--text-dim); background: var(--bg-soft); border: 1px solid var(--card-border); border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; line-height: 1.5; }
+.ct-group { margin-bottom: 16px; }
+.ct-group > b { display: block; font-size: 13px; color: var(--text-dim); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; }
+.ct-loading { color: var(--text-dim); font-size: 13px; padding: 12px; }
+.ct-foot { border-top: 1px solid var(--card-border); padding: 10px 14px; display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.ct-status { font-size: 11.5px; color: var(--text-dim); flex: 1 1 260px; min-width: 220px; }
+.ct-line { padding: 1px 0; }
+.ct-line.bad { color: var(--danger); }
+.ct-src { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 11.5px; color: var(--text-dim); }
+.ct-input { background: var(--bg-soft); border: 1px solid var(--card-border); border-radius: 10px; color: var(--text); padding: 6px 10px; font-size: 12px; min-width: 210px; }
+
+.ct-grid { display: grid; gap: 8px; }
+.ct-grid.skins { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); }
+.ct-grid.bgs { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.ct-grid.packs { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.ct-grid.filters { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
+.ct-grid.fonts { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+
+.ct-tile { position: relative; border: 1px solid var(--card-border); border-radius: 12px; overflow: hidden; background: var(--card); cursor: pointer; }
+.ct-tile.sel { border-color: var(--accent-2); box-shadow: 0 0 0 2px var(--accent-2); }
+.ct-thumb { width: 100%; height: auto; object-fit: contain; display: block; background: var(--bg-soft); }
+.ct-thumb.wide, .ct-thumb.square { width: 100%; height: auto; }
+/* градиентные плашки (фоны bgListColors) — не картинка, пропорция блока задаётся плашкой */
+.ct-thumb.grad { aspect-ratio: 16 / 10; height: auto; }
+.ct-meta { padding: 6px 8px 8px; }
+.ct-meta b { display: block; font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-meta small { display: block; font-size: 10.5px; color: var(--text-dim); }
+.ct-badge { position: absolute; top: 6px; left: 6px; font-size: 9.5px; padding: 2px 6px; border-radius: 6px; background: rgba(0, 0, 0, .55); color: #fff; }
+.ct-badge.prem { background: rgba(240, 180, 60, .9); color: #241a00; font-weight: 700; }
+
+.ct-font { border: 1px solid var(--card-border); border-radius: 12px; background: var(--card); padding: 8px 10px; cursor: pointer; }
+.ct-font.sel { border-color: var(--accent-2); box-shadow: 0 0 0 2px var(--accent-2); }
+.ct-font.unavailable { opacity: .5; }
+.ct-font-sample { font-size: 19px; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ct-font-meta { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+.ct-font-meta small { color: var(--text-dim); font-size: 10.5px; }
+
+.ct-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.ct-chip { background: var(--card); color: var(--text); border: 1px solid var(--card-border); border-radius: 999px; padding: 5px 11px; font-size: 12px; cursor: pointer; }
+.ct-chip.active { background: var(--grad); color: #fff; border-color: transparent; }
+.ct-chip.tiny { padding: 2px 8px; font-size: 10px; }
+.ct-chip.ok { color: #34d399; }
+.ct-chip.bad { color: var(--danger); }
+
+.ct-photo-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 12px; margin-bottom: 14px; }
+@media (max-width: 560px) { .ct-photo-wrap { grid-template-columns: 1fr; } }
+.ct-photo-box { position: relative; border: 1px solid var(--card-border); border-radius: 12px; overflow: hidden; background: var(--bg-soft); }
+.ct-photo { width: 100%; display: block; }
+.ct-photo-lbl { position: absolute; left: 8px; bottom: 8px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 11.5px; padding: 3px 9px; border-radius: 8px; }
+.ct-photo-side { display: flex; flex-direction: column; gap: 8px; }
+.ct-ops { display: flex; flex-direction: column; gap: 4px; }
+.ct-op { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; background: var(--bg-soft); border: 1px solid var(--card-border); border-radius: 8px; padding: 4px 8px; }
+.ct-op b { color: var(--accent-2); }
+.ct-op span { color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+
+/* применение к дневнику */
+.entry-text, #entry-editor, .ct-font-sample { font-family: var(--content-font, inherit); }
+.ct-font-sample { font-family: inherit; }
+.content-sticker { width: 64px; height: 64px; object-fit: contain; vertical-align: middle; }
+
+/* ================== v0.54: экраны «Темы» и «Магазин стикеров» ================== */
+
+/* ПРИМЕНЁННАЯ ОБЛОЖКА (правка ТЗ Алексея 26.09 06:32): картинка ВСЕГДА целиком,
+   пропорции сохраняются, ничего не растягиваем и не обрезаем.
+   Схема: блок шириной 100%, высота считается ИЗ ПРОПОРЦИЙ картинки (aspect-ratio),
+   картинка — background-size: contain по центру → ни обрезки, ни полос-«пустот» внутри блока.
+   Ни cover, ни `background-size: 100% 100%`. */
+html[data-content-cover] #drawer-hero,
+html[data-content-cover] #feed-hero {
+  width: 100% !important;
+  height: auto !important;
+  min-height: 0 !important;
+  background-size: contain !important;
+  background-repeat: no-repeat !important;
+  background-position: center center !important;
+  background-color: var(--bg-soft) !important;
+}
+html[data-content-cover] #feed-hero {
+  display: block !important;
+  position: relative;
+  aspect-ratio: var(--content-cover-ratio, auto) !important;
+  background-image: var(--content-cover) !important;
+}
+/* v0.71 (правка Алексея 27.09): фон ленты снизу УХОДИТ В ПРОЗРАЧНОСТЬ —
+   картинка растворяется в цвет фона, а записи ленты чуть накладываются на неё. */
+html[data-content-cover] #feed-hero::after {
+  content: "";
+  position: absolute; left: 0; right: 0; bottom: 0;
+  height: 62%;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0) 0%, var(--bg) 96%);
+  pointer-events: none;
+}
+/* v0.71: у БОКОВОГО МЕНЮ — СВОЙ фон: отдельная картинка темы (`*_menu.webp`),
+   чтобы он не совпадал с фоном ленты. Нет отдельной — берётся основная (как раньше). */
+/* v0.91 (ТЗ 20:03/20:33): шапка меню БОЛЬШЕ НЕ подменяется обложкой скина —
+   остаётся наш арт книги на градиенте темы/палитры скина, высота фиксирована 170px.
+   (Раньше здесь подставлялась картинка обложки + aspect-ratio — это и давало «съехавшую»
+   картинку и наложение текста на арт.) */
+html[data-content-cover] #drawer-hero {
+  aspect-ratio: auto !important;
+  height: 170px !important;
+  min-height: 170px !important;
+  /* background-image НЕ трогаем: градиент ставит applyDrawerHero() инлайном
+     (с !important здесь инлайновый стиль не сработал бы — шапка оставалась пустой) */
+  /* v0.92 (ТЗ п.1): width:100% + отрицательные margin давали ЗАЗОР 20px справа
+     (полоска вдоль шапки) — компенсируем паддинг дровера явно. */
+  width: calc(100% + 20px) !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+  margin-left: -10px !important;
+  margin-right: -10px !important;
+  background-size: cover !important;
+  background-position: center center !important;
+}
+
+/* обложки/превью в сетках — тоже contain (не «fill»/100% 100%) */
+.ct-tile img.ct-thumb, .st-pack img.ct-thumb { object-fit: contain; }
+
+/* «Магазин стикеров» (их activity_sticker + fragment_sticker) */
+.ct-badge.free { background: rgba(0, 0, 0, .55); color: #fff; }
+.st-pack { display: flex; flex-direction: column; }
+.st-pack .st-get { margin: 0 8px 8px; }
+.st-empty {
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  padding: 28px 16px; text-align: center; color: var(--text-dim);
+}
+.st-empty-ico { font-size: 30px; line-height: 1; }
+.st-empty-t { font-weight: 600; color: var(--text); font-size: 15px; }
+.st-empty-s { font-size: 13px; line-height: 1.5; max-width: 270px; }
+.st-empty .btn { margin-top: 6px; }
+
+/* v0.54 (правка ТЗ): НИ ОДНО превью каталога не должно быть растянуто/обрезано.
+   Явный контракт для тестов: contain, без cover и без 100% 100%. */
+.ct-grid .ct-thumb,
+.ct-font-sample,
+.ct-photo { object-fit: contain; }
+
+/* Применённая обложка — картинка видна ЦЕЛИКОМ: ничего не наезжает и не затеняет её.
+   (обычная лента с фейдом и наложением -34px живёт на своём месте, когда обложки нет) */
+/* v0.71 (правка Алексея 27.09): записи ленты чуть НАКЛАДЫВАЮТСЯ на обложку:
+   блок поднимается на --feed-cover-overlap, поэтому контент начинается в зоне
+   фейда (картинка там уже растворяется в фон). */
+html[data-content-cover] .feed {
+  --feed-overlap: 34px;
+  --feed-cover-overlap: 105px;   /* v0.75: записи ОПУЩЕНЫ на 20% высоты фона (≈71px) от значения 0.74 (176px) */
+  margin-top: calc(-1 * (var(--feed-overlap) + var(--feed-cover-overlap))) !important;
+}
+/* v0.91: низ шапки всегда растворяется в фон меню (арт остаётся при любом скине) */
+html[data-content-cover] #drawer-hero::after {
+  background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, var(--card) 100%) !important;
+}
+
+/* ================== v0.55: «Темы» — максимально просто (скриншот их приложения) ==================
+   Правка Алексея 26.09 07:26: на экране только табы-категории (Горячий · Тёмный · Светлый · Цвет)
+   и сетка ПОРТРЕТНЫХ превью тем; у бесплатных — бейдж «Свободный», у премиум — «PRO».
+   Убраны вкладки «Фоны»/«Шрифты»/«Фото · фильтры», футер диагностики (источник догрузки, кеш,
+   плейсхолдеры, статусы), кнопка «Сбросить» и все пояснительные подписи. */
+.ct-tabs { gap: 6px; padding: 8px 14px; scrollbar-width: none; }
+.ct-tabs::-webkit-scrollbar { display: none; }
+.ct-tab { min-height: 48px; padding: 0 16px; font-size: 14px; font-weight: 500; display: inline-flex; align-items: center; }
+.ct-tab.active { background: var(--accent-2); color: var(--on-primary); border-color: transparent; }
+
+/* сетка превью тем: 3 колонки, карточки портретные; картинка — contain (без растяжения/обрезки) */
+.ct-grid.skins, .ct-grid.colors { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ct-tile.portrait { aspect-ratio: 36 / 65; }   /* п.1 (v0.62): соотношение экрана, как в их theme_page_item.xml */
+.ct-thumb.fill { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--bg-soft); }
+.ct-tile .ct-badge { font-size: 9px; font-weight: 700; letter-spacing: 0.2px; }
+
+/* ================== v0.55: «Все стикеры» — СПИСОК строками (их вид) ==================
+   Правка Алексея 26.09 07:26 (скриншот): не сетка, а строки: слева превью пака,
+   затем название и размер пака, справа бейдж «Свободный»/«PRO» и действие. */
+.st-list { display: flex; flex-direction: column; }
+.st-row {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 64px; padding: 8px 14px;
+  border-bottom: 1px solid var(--card-border); cursor: pointer;
+}
+.st-row:active { background: var(--bg-soft); }
+.st-row-ico { width: 40px; height: 40px; flex: 0 0 auto; object-fit: contain; border-radius: 8px; background: var(--bg-soft); }
+.st-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.st-row-name { font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.st-row-size { font-size: 12px; color: var(--text-dim); }
+.st-row-act { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+.st-row .ct-badge.st-row-badge { position: static; }
+.st-dl {
+  width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--card-border);
+  background: var(--card); color: var(--accent-2); font-size: 16px; line-height: 1; cursor: pointer;
+}
+
+/* ================== v0.62 (п.7): строка пака со СТИКЕРАМИ (их stickerpack_item.xml) ================== */
+.st-row { display: block; padding: 8px 14px; }
+.st-row-head { display: flex; align-items: center; gap: 10px; }
+.st-row-name { font-size: 16px; font-weight: 600; }
+.st-row-size { font-size: 12px; color: var(--text-dim); }
+.st-row .ct-badge.st-row-badge { position: static; }
+.ct-badge.done { background: rgba(34, 160, 107, 0.9); color: #fff; }
+.st-strip { display: flex; align-items: center; gap: 6px; height: 66px; margin-top: 6px; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+.st-strip::-webkit-scrollbar { height: 0; }
+.st-th {
+  width: 48px; height: 48px; flex: 0 0 auto; object-fit: contain;
+  border-radius: 8px; background: var(--bg-soft); cursor: pointer;
+}
+.st-th:active { transform: scale(0.94); }
+
+/* ================== v0.83 (п.2 ТЗ): СТРАНИЦА ПАКА — все стикеры сеткой ================== */
+.st-page { padding: 4px 14px 20px; }
+.st-page-head { display: flex; align-items: center; gap: 10px; padding: 6px 0 10px; position: sticky; top: 0; z-index: 2; background: var(--bg); }
+.st-page-back {
+  width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--card-border);
+  background: var(--card); color: var(--text); font: inherit; font-size: 16px; line-height: 1; cursor: pointer;
+}
+.st-page-back:active { transform: scale(0.92); }
+/* v0.86 (фикс): бейдж «Свободный»/«PRO» в шапке страницы пака — СТАТИЧНЫЙ, как в строке пака.
+   Иначе базовый .ct-badge {position:absolute; top:6px; left:6px} ложился ровно на кнопку «←»:
+   визуально перекрывал её и блокировал клик (content_smoke падал на «со страницы пака вернуться
+   к списку паков»). */
+.st-page-head .ct-badge.st-row-badge { position: static; }
+.st-page-title { font-size: 16px; font-weight: 700; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-page-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 8px; }
+.st-page-cell {
+  width: 100%; aspect-ratio: 1; border: 1px solid var(--card-border); border-radius: 12px;
+  background: var(--bg-soft); padding: 6px; cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.st-page-cell:active { transform: scale(0.94); }
+.st-page-st { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.st-page-foot { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 0 4px; }
+.st-page-note { font-size: 12px; color: var(--text-dim); text-align: center; }
+.st-page-foot .btn { width: 100%; }
+
+/* =================== v0.85: ЭКРАН «ПЕРЕЙТИ НА ПРО» ===================
+   v0.85 (ТЗ 29.09 07:01, Клёва разобрала их paywall попиксельно, ×0.609 → dp):
+   шапка ✕ слева / ⋮ справа, по центру заголовок 26 dp bold и подзаголовок 15 dp (2 строки),
+   карусель выгод (иллюстрация 3:2 ≈208 dp по центру + ОДНА строка заголовка 18 dp),
+   точки 5 dp / активная пилюля 10 dp (шаг 10 dp), ТРИ колонки тарифов (средняя выделена
+   оранжевой плашкой 23 dp и розовым корпусом), CTA-полоса 58 dp с градиентом #48CCE1→#5B94E1→#725BE7
+   (две строки), мелкий юридический текст 7 dp + строка ссылок «УСЛОВИЯ | ПОЛИТИКА | ВОССТАНОВИТЬ».
+   Цвета скрина = светлая тема; для тёмной темы те же формы с адаптированными переменными. */
+:root {
+  /* тёмная тема (наша): формы их, цвета адаптированы */
+  --pp-side-bg: var(--card);
+  --pp-hot-bg: #2b2130;
+  --pp-side-line: var(--card-border);
+  --pp-title: var(--text);
+  --pp-note: var(--text-dim);
+  --pp-hot-accent: #f6b25c;
+  --pp-plate: linear-gradient(180deg, #ffd79a, #fb9c34);
+  --pp-plate-text: #3a2408;
+  --pp-dot-off: #6f7280;
+  --pp-dot-on: #f2f4f8;
+  --pp-slide-title: var(--text);
+  --pro-frame-bg: rgba(255, 255, 255, 0.14);      /* ТЗ 08:15: рамка арта, тёмная тема */
+  --pro-frame-line: rgba(255, 255, 255, 0.14);
+}
+html.light, body.light, body.rose, body.coral {
+  /* светлая тема — значения прямо с их скрина */
+  --pp-side-bg: #f8fcff;
+  --pp-hot-bg: #fcf0f5;
+  --pp-side-line: #e6eef7;
+  --pp-title: #1c2430;
+  --pp-note: #93a0b0;
+  --pp-hot-accent: #fb9c34;
+  --pp-plate: linear-gradient(180deg, #ffe7ac, #fb9c34);
+  --pp-plate-text: #4a2f06;
+  --pp-dot-off: #a0adbe;
+  --pp-dot-on: #04050a;
+  --pp-slide-title: #5a6674;
+  --pro-frame-bg: rgba(255, 255, 255, 0.38);      /* ТЗ 08:15: рамка арта, светлая тема */
+  --pro-frame-line: rgba(255, 255, 255, 0.45);
+}
+.pro-overlay { z-index: 64; }
+.pro-body { padding: 4px 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+/* блоки не сжимаются флексом при нехватке высоты (иначе CTA/плашки «плющатся» вместо честной подгонки) */
+.pro-body > * { flex: 0 0 auto; }
+.pro-head { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 2px 0 0;
+  margin-top: var(--pro-title-drop, 0px);   /* ТЗ 08:01: ниже на 10 % высоты вьюпорта (ставит JS) */ }
+.pro-head-title {
+  font-size: 26px; font-weight: 800; color: var(--pp-title); text-align: center;
+  line-height: 1.08; letter-spacing: -0.2px;
+}
+.pro-head-sub {
+  font-size: 15px; line-height: 1.25; color: var(--pp-note); text-align: center;
+  max-width: 305px; display: block;
+}
+.pro-sec-title { font-size: 13px; font-weight: 700; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.4px; margin-top: 4px; }
+.pro-feats { display: flex; flex-direction: column; gap: 8px; }
+.pro-feat {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+  background: var(--card); border: 1px solid var(--card-border); border-radius: 14px;
+}
+.pro-feat-ico { font-size: 20px; width: 26px; text-align: center; flex: 0 0 auto; }
+.pro-feat-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pro-feat-txt b { font-size: 14px; color: var(--text); }
+.pro-feat-txt span { font-size: 12px; color: var(--text-dim); }
+
+/* --- карусель выгод: 8 слайдов по одному пункту (раскладка = PRO_SLIDES) ---
+   v0.85 (ТЗ 29.09 07:19): ЗОНА карусели тянется от шапки до НИЗА ЭКРАНА (или PRO_ART_ZONE_H),
+   картинка во всю ширину и прижата к низу зоны (align-items/justify-content: flex-end),
+   заголовок слайда и точки — поверх, внизу зоны; тарифы/CTA/юр-текст — ниже, скроллом. */
+.pro-zone {
+  position: relative; width: calc(100% + 24px); margin: 0 -12px;   /* во всю ширину экрана */
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+}
+.pro-carousel {
+  width: 100%; overflow: hidden; touch-action: pan-y;   /* горизонталь ловим сами, вертикаль — нет */
+}
+.pro-track {
+  display: flex; align-items: stretch; width: 100%;
+  transition: transform .45s cubic-bezier(.22, .61, .36, 1);
+  will-change: transform;
+}
+.pro-slide {
+  position: relative; flex: 0 0 100%; padding: 0 12px;   /* аккуратные поля: рамка = ширина контента */
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+}
+/* v0.85 (07:01): иллюстрация выгоды 3:2, по центру, БЕЗ подложки-карточки (арт «плавает»),
+   object-fit: contain — ни растянуть, ни обрезать. Пока нет `assets/ui/pro/feat-N.webp` —
+   мягкий пастельный плейсхолдер той же пропорции (вёрстка не прыгает). */
+/* v0.85 (ТЗ 29.09 08:01): полупрозрачная рамка со скруглением 20px вокруг арта; внутри неё
+   арт на четверть меньше прежнего (ширина считается от высоты, которая осталась до низа экрана);
+   рамка — по центру, во всю ширину контента (поля задаёт padding слайда). */
+.pro-art-frame {
+  /* ТЗ 08:15: ширина рамки = ширина картинки + отступы (рамка тоже уже прежней), по центру */
+  width: auto; max-width: 100%; box-sizing: border-box; padding: var(--pro-frame-pad, 16px);
+  border-radius: 20px; border: 1px solid var(--pro-frame-line);
+  background: var(--pro-frame-bg);
+  display: flex; align-items: center; justify-content: center;
+  align-self: center;
+}
+.pro-slide-art {
+  position: relative; aspect-ratio: 3 / 2; overflow: hidden;
+  width: var(--pro-art-w, 310px); max-width: 100%;
+  background: linear-gradient(140deg, hsla(var(--h, 268), 46%, 26%, 0.95), hsla(var(--h2, 310), 40%, 34%, 0.95));
+}
+body.light .pro-slide-art, body.rose .pro-slide-art, body.coral .pro-slide-art {
+  background: linear-gradient(140deg, hsla(var(--h, 268), 68%, 88%, 0.95), hsla(var(--h2, 310), 60%, 80%, 0.95));
+}
+.pro-slide-art::before {   /* мягкий блик, чтобы плейсхолдер не выглядел плоским */
+  content: ''; position: absolute; inset: 0;
+  background: radial-gradient(circle at 30% 24%, rgba(255, 255, 255, 0.22), transparent 62%);
+}
+body .pro-slide-art.has-img { background: none; }   /* файл найден — подложка убрана, арт «плавает» */
+.pro-slide-art.has-img::before { display: none; }
+.pro-slide-art.no-img .pro-feat-img { display: none; } /* файла ещё нет — картинку не показываем, слот держим */
+.pro-feat-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+/* строка подписи к слайду: ОДНА строка ПОВЕРХ картинки, внизу зоны (над точками);
+   эмодзи и подпись скрыты (данные в PRO_FEATURES остаются — вернуть = снять правила ниже) */
+.pro-slide .pro-feat {
+  margin-top: 8px; background: none; border: 0; padding: 0 14px;
+  justify-content: center; gap: 0; width: 100%;
+}
+.pro-slide .pro-feat-ico { display: none; }
+.pro-slide .pro-feat-txt { align-items: center; gap: 0; }
+.pro-slide .pro-feat-txt b {
+  font-size: 18px; font-weight: 700; color: var(--pp-slide-title); text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  /* читаемость поверх картинки: мягкий ореол цвета фона, без плашек */
+  text-shadow: 0 0 12px var(--bg), 0 0 5px var(--bg), 0 1px 2px var(--bg);
+}
+.pro-slide .pro-feat-txt span { display: none; }
+.pro-dots {
+  padding: 4px 0 10px;   /* под картинкой и подписью, внизу зоны */
+  display: flex; gap: 5px; justify-content: center; align-items: center;
+}
+.pro-dot {
+  width: 5px; height: 5px; padding: 0; border: 0; border-radius: 999px;
+  background: var(--pp-dot-off); cursor: pointer; box-shadow: 0 0 4px var(--bg);
+  transition: width .3s cubic-bezier(.22, .61, .36, 1), background-color .3s ease;
+}
+.pro-dot.on { width: 10px; background: var(--pp-dot-on); }
+@media (prefers-reduced-motion: reduce) {
+  .pro-track { transition: none; }   /* автопрокрутки нет (в JS), свайп/точки — мгновенные */
+  .pro-dot { transition: none; }
+}
+
+/* --- тарифы: ТРИ колонки (их скрин), средняя выделена --- */
+.pro-plans {
+  display: flex; align-items: stretch; gap: 8px;
+  margin-top: 18px;   /* место под оранжевую плашку средней колонки (выступает вверх) */
+}
+.pro-plan {
+  position: relative; flex: 1 1 0; min-width: 0; min-height: 168px; cursor: pointer; font: inherit;   /* ТЗ 08:01: 140 × 1.2 */
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  padding: 10px 6px; text-align: center; color: var(--pp-title);
+  background: var(--pp-side-bg); border: 1px solid var(--pp-side-line); border-radius: 7px;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+.pro-plan:last-child { order: 3; }
+.pro-plan.hot { flex: 1.22 1 0; background: var(--pp-hot-bg); }
+.pro-plan.sel { border-color: var(--pp-hot-accent); box-shadow: 0 0 0 1px var(--pp-hot-accent) inset; }
+/* оранжевая плашка средней колонки: ~23 dp, выступает над корпусом */
+.pro-plan-badge {
+  position: absolute; left: 0; right: 0; top: -19px; height: 23px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0 6px; border-radius: 8px; background: var(--pp-plate); color: var(--pp-plate-text);
+  font-size: 9px; font-weight: 800; letter-spacing: 0.2px; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.pro-plan-title { font-size: 10.5px; font-weight: 600; color: var(--pp-title); }
+.pro-plan.hot .pro-plan-title { font-size: 11px; font-weight: 800; }
+.pro-plan-price { font-size: 18px; font-weight: 800; color: var(--pp-title); letter-spacing: -0.3px; }
+.pro-plan.hot .pro-plan-price { color: var(--pp-hot-accent); }
+.pro-plan-note { font-size: 7px; line-height: 1.2; color: var(--pp-note); }
+
+/* --- CTA: полоса 58 dp с их градиентом и двумя строками --- */
+.pro-cta {
+  width: auto; height: 58px; margin: 4px 6px 0; padding: 0 14px; border: 0; cursor: pointer;
+  border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: linear-gradient(90deg, #48cce1 0%, #5b94e1 50%, #725be7 100%);
+  color: #fff; font: inherit; box-shadow: 0 8px 20px rgba(91, 148, 225, 0.28);
+}
+.pro-cta-main { font-size: 15px; font-weight: 800; color: #fff; }
+.pro-cta-sub { font-size: 11px; color: #d2ffff; }
+.pro-note { font-size: 7px; line-height: 1.5; color: var(--pp-note); text-align: center; padding: 0 4px; }
+.pro-error { font-size: 12px; color: var(--danger, #f87171); }
+.pro-links { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; }
+.pro-link {
+  background: none; border: 0; padding: 2px; cursor: pointer; font: inherit;
+  font-size: 7.5px; letter-spacing: 0.6px; color: var(--pp-note); text-transform: uppercase;
+}
+.pro-links-sep { font-size: 7.5px; color: var(--pp-note); opacity: 0.7; }
+.pro-demo {
+  display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
+  margin-top: 6px; padding: 10px; border: 1px dashed var(--card-border); border-radius: 12px;
+}
+.pro-demo-lbl { font-size: 11px; color: var(--text-dim); }
+.pro-demo-btn { font-size: 12px; padding: 6px 12px; }
+.pro-active { display: flex; flex-direction: column; gap: 10px; }
+/* v0.85: диалог активной подписки = ИХ фон dialog_vip_stay_bg (843×1386, contain) */
+.pro-active-card {
+  position: relative; width: 100%; max-width: 380px; margin: 0 auto; align-self: center;
+  aspect-ratio: 843 / 1386; overflow: hidden; border-radius: 20px;
+  border: 1px solid var(--card-border); background: var(--card);
+}
+.pro-active-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.pro-active-inner {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 6px; text-align: center; padding: 18px 16px;
+}
+.pro-active-logo { width: 96px; height: 41px; object-fit: contain; margin-bottom: 4px; }
+.pro-active-title { font-size: 18px; font-weight: 800; color: var(--text); }
+.pro-active-date { font-size: 13px; font-weight: 700; color: var(--accent-2); }
+.pro-active-desc { font-size: 12px; line-height: 1.5; color: var(--text-dim); max-width: 260px; }
+.pro-active-desc.old { opacity: 0.8; }
+.pro-active-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; max-width: 260px; margin-top: 10px; }
+.pro-active-actions .btn { width: 100%; }
+
+/* v0.85: с активным PRO снимаем замки/бейджи «PRO» на экранах контента */
+body.pro .st-row-badge.prem { background: rgba(34, 160, 107, 0.9); color: #fff; }
+body.pro .sp-empty-s { color: var(--text-dim); }
+.st-dl {
+  width: 48px; height: 48px; flex: 0 0 auto; border-radius: 50%; border: 1px solid var(--card-border);
+  background: var(--card); color: var(--accent-2); font: inherit; font-size: 18px; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.st-dl.done, .st-dl.done-static { background: rgba(34, 160, 107, 0.16); color: #22a06b; border-color: transparent; font-weight: 700; }
+.st-dl.lock { color: var(--text-dim); }
+
+/* ================== п.1 (v0.62): превью темы = мини-макет ЭКРАНА ЛЕНТЫ ==================
+   Их theme_page_item.xml: карточка 36:65 (экран), внутри — skin_main_head (картинка темы,
+   верхние углы 12–16dp), фон темы, иконки тулбара 24dp с отступом сверху, строка года 12sp,
+   две карточки записи из фигур (блок дня, квадрат, полосы текста 45%/55%, ряд из 4 фото). */
+.tprev {
+  position: absolute; inset: 0; display: flex; flex-direction: column; gap: 0.375em;
+  background: var(--skin-bg, var(--bg)); padding-bottom: 0.5em; overflow: hidden;
+  /* v0.67: база 8px — все размеры внутри в em, поэтому макет ОДИН и тот же в сетке
+     и в полноэкранной карусели (там шрифт крупнее → макет масштабируется целиком) */
+  font-size: 8px;
+}
+.tprev-head {
+  position: relative; height: 32%; border-radius: 1.5em 1.5em 0 0; overflow: hidden;
+  background: var(--bg-soft);
+}
+.tprev-cover { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tprev-icons { position: absolute; top: 9%; left: 7%; display: flex; gap: 0.75em; }
+.tprev-icons i { width: 0.875em; height: 0.875em; border-radius: 0.25em; background: rgba(255, 255, 255, 0.85); display: block; }
+.tprev-year { font-size: 1em; line-height: 1; color: var(--skin-text, var(--text)); opacity: 0.7; margin: 0 0.75em; }
+.tprev-card {
+  display: flex; align-items: center; gap: 0.5em; flex-wrap: wrap;
+  margin: 0 0.75em; padding: 0.5em; border-radius: 0.75em;
+  background: var(--skin-card, var(--card)); box-shadow: 0 0.125em 0.25em rgba(0, 0, 0, 0.12);
+}
+.tprev-day { width: 30%; height: 1.125em; border-radius: 0.375em; background: var(--skin-accent, var(--accent-1)); opacity: 0.85; }
+.tprev-sq { width: 1.125em; height: 1.125em; border-radius: 0.375em; background: var(--skin-accent-2, var(--accent-2)); opacity: 0.9; }
+.tprev-lines { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.25em; }
+.tprev-l1 { height: 0.625em; width: 45%; border-radius: 0.25em; background: var(--skin-text, var(--text)); opacity: 0.55; }
+.tprev-l2 { height: 0.5em; width: 55%; border-radius: 0.25em; background: var(--skin-text, var(--text)); opacity: 0.35; }
+.tprev-photos { display: flex; gap: 0.375em; width: 100%; margin-top: 0.375em; }
+.tprev-photos i { flex: 1; aspect-ratio: 1; border-radius: 0.375em; background: var(--skin-accent, var(--accent-1)); opacity: 0.22; display: block; }
+
+/* ====== v0.67 (заход 42): КАРУСЕЛЬ ПРЕДПРОСМОТРА ТЕМЫ (их activity_theme_gallery.xml) ======
+   Тап по теме в сетке открывает этот экран: тулбар «Предварительный просмотр темы»,
+   заголовок «Выберите тему дневника», полноэкранное превью (Banner 960×1920),
+   листание свайпом влево/вправо, индикатор страниц, внизу «ПРИМЕНИТЬ» и «Позже». */
+.pv-overlay { z-index: 3100; }
+.pv-sub {
+  text-align: center; font-size: 20px; font-weight: 700; line-height: 1.2;
+  color: var(--text); padding: 8px 14px 2px;
+}
+.pv-stage {
+  position: relative; flex: 1; min-height: 0; display: flex; overflow: hidden;
+  touch-action: pan-y;   /* горизонталь ловим сами, вертикаль/системный жест не ломаем */
+}
+.pv-track { display: flex; width: 100%; height: 100%; transition: transform .26s ease; will-change: transform; }
+.pv-page { flex: 0 0 100%; height: 100%; display: flex; align-items: center; justify-content: center; padding: 10px 8px; }
+/* рамка «экрана телефона» — их Banner 960×1920 (1:2); пропорции не ломаются никогда */
+.pv-phone {
+  position: relative; height: min(100%, calc(92vw * 2)); aspect-ratio: 1 / 2;
+  border-radius: 18px; overflow: hidden; background: var(--skin-bg, var(--bg));
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38); border: 1px solid var(--card-border);
+}
+.pv-phone .tprev { font-size: 22px; }   /* макет тот же, что в сетке — крупнее (8px → 22px) */
+.pv-page.pv-grad .tprev { background: transparent; }
+.pv-page.pv-grad .tprev-head { background: transparent; }
+.pv-nav {
+  position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; padding: 0;
+  border: 0; border-radius: 50%; background: rgba(0, 0, 0, 0.34); color: #fff;
+  font-size: 20px; line-height: 1; cursor: pointer; z-index: 2;
+}
+.pv-nav:disabled { opacity: 0.22; cursor: default; }
+.pv-nav.prev { left: 4px; }
+.pv-nav.next { right: 4px; }
+.pv-ind { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 14px 0; }
+.pv-name { font-size: 13px; font-weight: 600; color: var(--text); opacity: 0.85; }
+.pv-dots { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; max-width: 240px; }
+.pv-dot { width: 6px; height: 6px; padding: 0; border: 0; border-radius: 50%; background: var(--card-border); cursor: pointer; }
+.pv-dot.on { background: var(--accent-2); transform: scale(1.35); }
+.pv-pos { font-size: 12px; font-weight: 600; letter-spacing: 1.4px; color: var(--text); opacity: 0.6; }
+.pv-foot { display: flex; flex-direction: column; gap: 8px; padding: 12px 18px calc(14px + env(safe-area-inset-bottom, 0px)); }
+.pv-apply {
+  width: 100%; height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px;
+  font-size: 13px; font-weight: 700; letter-spacing: 0.6px;
+}
+.pv-apply .pv-vip { width: 18px; height: 18px; background: currentColor; }
+.pv-later { width: 100%; height: 46px; font-size: 13px; }
+
+/* v0.85 (ТЗ 29.09 08:01): компактный режим — включается только если обычная раскладка не влезает
+   в первый экран (низкие экраны вроде 360×740): подтягиваем отступы и скрываем демо-блок
+   (отладочный переключатель, не часть дизайна), чтобы обязательные блоки не скроллились. */
+.pro-overlay.pro-tight .pro-body { gap: 5px; padding: 3px 12px 8px; }
+.pro-overlay.pro-tight .pro-head { gap: 4px; }
+.pro-overlay.pro-tight .pro-note {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+.pro-overlay.pro-tight .pro-demo { display: none; }
+/* v0.90: в компактном режиме подпись под шагами убираем — шаги и статус остаются видны */
+.pro-overlay.pro-tight .pro-steps-cap { display: none; }
+.pro-overlay.pro-tight .pro-cta { height: 58px; }   /* высоту CTA держим по ТЗ 07:01 */
+.pro-overlay.pro-hide-demo .pro-demo { display: none; }   /* см. PRO_HIDE_DEMO в content-engine.js */
