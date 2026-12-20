@@ -88,6 +88,21 @@ def main() -> None:
     if embedded_skins != skins_config:
         errors.append("configs.js embedded config_skin differs from config_skin.json")
 
+    # Text on theme accents must use a real WCAG contrast comparison,
+    # not the old approximate luminance threshold.
+    contrast_match = re.search(
+        r"function contrastText\\(hex,[\\s\\S]*?\\n\\}",
+        engine_source,
+    )
+    if not contrast_match:
+        errors.append("cannot locate contrastText()")
+    else:
+        contrast_source = contrast_match.group(0)
+        if "Math.max(bg, lum)" not in contrast_source or "Math.min(bg, lum)" not in contrast_source:
+            errors.append("contrastText() does not compare WCAG contrast ratios")
+        if "0.04045" not in contrast_source:
+            errors.append("contrastText() is missing WCAG sRGB linearization")
+
     # Keep theme reset complete: every variable produced by skinVars() must be
     # removed by resetSkin(), otherwise stale colors survive after switching back.
     engine_path = ROOT / "apk-unpacked/assets/js/content-engine.js"
