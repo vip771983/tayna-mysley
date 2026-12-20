@@ -1843,7 +1843,8 @@
       "chVipContinueEnd": "#7668E8",
       "chVipCard": "#1B3858",
       "chVipCardText": "#FFFFFF",
-      "chVipHighlight": "#F2B84B"
+      "chVipHighlight": "#F2B84B",
+      "noCover": true
     }
   ]
 }
