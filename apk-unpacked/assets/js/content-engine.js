@@ -2147,7 +2147,8 @@ class FilterEngine {
       const tile = el('div', { class: 'ct-tile portrait', dataset: { skinId: item.identify }, title: prettifyName(item.identify) });
       const p = skinPalette(item);
       setSkinVars(tile, p);
-      const built = buildScreenMock(p, { name: item.identify });
+      const hasCover = !(item.raw && item.raw.noCover);
+      const built = buildScreenMock(p, { name: item.identify, cover: hasCover });
       tile.append(built.mock);
       // v0.85: с активным PRO бейджи PRO снимаются («Свободный»), без PRO премиум-тема
       // не применяется, а открывает экран «Перейти на Про» (ТЗ 28.09)
@@ -2162,7 +2163,7 @@ class FilterEngine {
       });
       grid.append(tile);
       // v0.68: сначала пробуем отдельный рисунок превью (36:65), если его нет — основной
-      imageForSkin(item.identify, group.identify, 'tile').then((url) => {
+      if (hasCover) imageForSkin(item.identify, group.identify, 'tile').then((url) => {
         if (!url || !built.coverImg) return;
         const img = built.coverImg;
         img.onerror = () => {
@@ -2286,7 +2287,8 @@ class FilterEngine {
     const p = skinPalette(item);
     const page = el('div', { class: 'pv-page', dataset: { skinId: id } });
     setSkinVars(page, p);
-    const built = buildScreenMock(p, { name: id });
+    const hasCover = !(item && item.raw && item.raw.noCover);
+    const built = buildScreenMock(p, { name: id, cover: hasCover });
     const phone = el('div', { class: 'pv-phone' });
     phone.append(built.mock);
     page.append(phone);
@@ -2301,6 +2303,8 @@ class FilterEngine {
     const page = st.pages[i];
     if (!page || page.dataset.imgLoaded) return;
     page.dataset.imgLoaded = '1';
+    const skin = app.engine.catalogs.skins.get(st.items[i]);
+    if (skin && skin.raw && skin.raw.noCover) return;
     imageForSkin(st.items[i], st.group, 'tile').then((url) => {
       if (!url || !page.__cover) return;
       const img = page.__cover;
