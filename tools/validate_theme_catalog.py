@@ -88,10 +88,18 @@ def main() -> None:
     if embedded_skins != skins_config:
         errors.append("configs.js embedded config_skin differs from config_skin.json")
 
+    # Read the generated engine once; both contrast and reset checks use it.
+    engine_path = ROOT / "apk-unpacked/assets/js/content-engine.js"
+    try:
+        engine_source = engine_path.read_text(encoding="utf-8")
+    except OSError as exc:
+        errors.append(f"cannot read theme engine: {exc}")
+        engine_source = ""
+
     # Text on theme accents must use a real WCAG contrast comparison,
     # not the old approximate luminance threshold.
     contrast_match = re.search(
-        r"function contrastText\(hex,[\s\S]*?\n\}",
+        r"function contrastText\\(hex,[\\s\\S]*?\\n\\}",
         engine_source,
     )
     if not contrast_match:
@@ -105,13 +113,6 @@ def main() -> None:
 
     # Keep theme reset complete: every variable produced by skinVars() must be
     # removed by resetSkin(), otherwise stale colors survive after switching back.
-    engine_path = ROOT / "apk-unpacked/assets/js/content-engine.js"
-    try:
-        engine_source = engine_path.read_text(encoding="utf-8")
-    except OSError as exc:
-        errors.append(f"cannot read theme engine: {exc}")
-        engine_source = ""
-
     skin_match = re.search(
         r"function skinVars\(p\)\s*\{[\s\S]*?return\s*\{([\s\S]*?)\n\s*\};",
         engine_source,
