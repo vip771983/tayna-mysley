@@ -1550,6 +1550,10 @@ class FilterEngine {
    *  (aspect-ratio = naturalWidth/naturalHeight). Ни cover, ни 100% 100%, ни фикс. высоты. */
   async function applyCover(identify) {
     if (!identify) { clearCover(); return null; }
+    const selected = app.engine && app.engine.catalogs.skins.get(identify);
+    // Palette-only themes deliberately have no artwork asset; do not request a
+    // non-existent remote/local image or leave a broken cover in the diary.
+    if (selected && selected.raw && selected.raw.noCover) { clearCover(); return null; }
     let url = null;
     let group = 'hot';
     try {
