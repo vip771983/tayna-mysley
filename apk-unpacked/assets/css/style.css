@@ -252,6 +252,24 @@ body.coral .nav-btn.nav-add::after { border-color: var(--fab-ring); }
    Высотой/позицией .drawer-hero управляет базовая правило ниже (border-bottom:
    none + position: relative). Здесь — только фейд низа в фон меню (--card).
    Полноэкранный фон ленты и наложение — в блоке v0.50 в конце файла. */
+/* Sapphire Night — live drawer header treatment when the skin is applied. */
+html[data-content-skin="sapphire_night"] .drawer-hero {
+  background-image:
+    radial-gradient(circle at 72% 24%, rgba(255,255,255,.92) 0 1px, transparent 2px),
+    radial-gradient(circle at 84% 42%, rgba(141,216,255,.9) 0 1.5px, transparent 2.5px),
+    radial-gradient(circle at 66% 68%, rgba(255,255,255,.7) 0 1px, transparent 2px),
+    radial-gradient(circle at 93% 17%, rgba(165,139,255,.85) 0 1.5px, transparent 2.5px),
+    radial-gradient(ellipse at 82% 45%, rgba(85,184,232,.28), transparent 42%),
+    linear-gradient(145deg, #0a1d35, #123a5c 58%, #071629) !important;
+}
+html[data-content-skin="sapphire_night"] .drawer-hero .hero-glow {
+  opacity: 1;
+  filter: hue-rotate(155deg) saturate(1.25);
+}
+html[data-content-skin="sapphire_night"] .drawer-hero .hero-sil {
+  filter: drop-shadow(0 0 8px rgba(85,184,232,.55));
+}
+
 .drawer-hero::after {
   content: "";
   position: absolute; left: 0; right: 0; bottom: 0;
