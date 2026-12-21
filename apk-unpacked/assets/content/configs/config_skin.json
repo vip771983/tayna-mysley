@@ -57,7 +57,8 @@
         "moon",
         "pinksky",
         "halloween",
-        "rabbit"
+        "rabbit",
+        "lavender_dawn"
       ]
     },
     {
@@ -116,7 +117,8 @@
         "angel",
         "autumn",
         "pinksky",
-        "rabbit"
+        "rabbit",
+        "lavender_dawn"
       ]
     }
   ],
@@ -1850,6 +1852,37 @@
       "chVipCardText": "#FFFFFF",
       "chVipHighlight": "#F2B84B",
       "noCover": true
+    },
+    {
+      "skinId": "lavender_dawn",
+      "light": true,
+      "premium": false,
+      "forNewUser": true,
+      "noCover": true,
+      "eventName": "lavender_dawn",
+      "chPrimary": "#8B70C8",
+      "chAssist": "#DDA8C8",
+      "chBg": "#F1ECFA",
+      "chCard": "#FBF8FF",
+      "chCardSelect": "#E8DFF5",
+      "chDialog": "#FFFCFF",
+      "chEditIcon": "#29233A",
+      "chEditIconSelect": "primary",
+      "chMainStart": "transparent",
+      "chMainEnd": "primary-20",
+      "chMenuIcon": "#69518F",
+      "chNewMainStart": "#E8DFF5",
+      "chNewMainCenter": "#F1ECFA",
+      "chNewMainEnd": "#F8EAF2",
+      "chSchemeText": "#FFFFFF",
+      "chText": "#29233A",
+      "chVipStart": "#E8DFF5",
+      "chVipEnd": "#FBF8FF",
+      "chVipContinueStart": "#8B70C8",
+      "chVipContinueEnd": "#C18BC2",
+      "chVipCard": "#FFFFFF",
+      "chVipCardText": "#29233A",
+      "chVipHighlight": "#C65C83"
     }
   ]
 }
