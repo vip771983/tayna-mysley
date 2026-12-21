@@ -2116,6 +2116,9 @@ class FilterEngine {
       if (opts.name === 'sapphire_night') head.dataset.skinArtwork = 'sapphire-night';
       if (opts.name === 'autumn') head.dataset.skinArtwork = 'autumn';
       if (opts.name === 'aurora') head.dataset.skinArtwork = 'aurora';
+      if (opts.name === 'moon') head.dataset.skinArtwork = 'moon';
+      if (opts.name === 'fairy') head.dataset.skinArtwork = 'fairy';
+      if (opts.name === 'ginkgo') head.dataset.skinArtwork = 'ginkgo';
     }
     if (opts.cover !== false) {
       coverImg = el('img', { class: 'ct-thumb tprev-cover', loading: 'lazy', alt: '' });
