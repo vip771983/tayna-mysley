@@ -277,6 +277,14 @@ html[data-content-skin="sapphire_night"] .drawer-hero .hero-sil {
   pointer-events: none;
 }
 
+
+html[data-content-skin="lavender_dawn"] .drawer-hero {
+  background-image: url("../content/skins/light/lavender_dawn_art.svg"), linear-gradient(145deg, #e8dff5, #f1ecfa 58%, #f8eaf2) !important;
+  background-size: cover, cover;
+  background-position: center, center;
+}
+html[data-content-skin="lavender_dawn"] .drawer-hero .hero-sil { filter: drop-shadow(0 2px 8px rgba(105,81,143,.22)); }
+
 /* v0.55: цвета — из семантических переменных (скин перебивает их инлайном) */
 body.light .fab { color: var(--on-fab); }
 body.light .nav-add { color: var(--on-fab); }
@@ -5103,7 +5111,9 @@ html[data-content-skin="fairy"] .editor-shell,
 html[data-content-skin="autumn"] .calendar-wrap,
 html[data-content-skin="autumn"] .editor-shell,
 html[data-content-skin="ginkgo"] .calendar-wrap,
-html[data-content-skin="ginkgo"] .editor-shell {
+html[data-content-skin="ginkgo"] .editor-shell,
+html[data-content-skin="lavender_dawn"] .calendar-wrap,
+html[data-content-skin="lavender_dawn"] .editor-shell {
   position: relative;
   isolation: isolate;
 }
@@ -5118,7 +5128,9 @@ html[data-content-skin="fairy"] .editor-shell::before,
 html[data-content-skin="autumn"] .calendar-wrap::before,
 html[data-content-skin="autumn"] .editor-shell::before,
 html[data-content-skin="ginkgo"] .calendar-wrap::before,
-html[data-content-skin="ginkgo"] .editor-shell::before {
+html[data-content-skin="ginkgo"] .editor-shell::before,
+html[data-content-skin="lavender_dawn"] .calendar-wrap::before,
+html[data-content-skin="lavender_dawn"] .editor-shell::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -5159,3 +5171,9 @@ html[data-content-skin="ginkgo"] .editor-shell::before {
   opacity: .12;
 }
 
+
+html[data-content-skin="lavender_dawn"] .calendar-wrap::before,
+html[data-content-skin="lavender_dawn"] .editor-shell::before {
+  background-image: url("../content/skins/light/lavender_dawn_art.svg");
+  opacity: .13;
+}
