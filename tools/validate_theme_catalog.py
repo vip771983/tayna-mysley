@@ -174,6 +174,7 @@ def main() -> None:
         "moon": ("dark/moon_art.svg", ("content.css", "style.css")),
         "fairy": ("dark/fairy_art.svg", ("content.css", "style.css")),
         "ginkgo": ("light/ginkgo_art.svg", ("content.css", "style.css")),
+        "lavender_dawn": ("light/lavender_dawn_art.svg", ("content.css", "style.css")),
     }
     for skin_id, (asset_rel, css_files) in artwork_surfaces.items():
         asset_path = ASSETS_PATH / asset_rel
