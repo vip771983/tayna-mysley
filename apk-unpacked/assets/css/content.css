@@ -630,3 +630,12 @@ body.pro .sp-empty-s { color: var(--text-dim); }
   background-size: cover, cover;
   background-position: center, center 44%;
 }
+
+/* Aurora — illustrated northern-lights preview header. */
+.tprev-head[data-skin-artwork="aurora"] {
+  background-image:
+    linear-gradient(90deg, rgba(3,11,43,.12), rgba(3,11,43,.02)),
+    url("../content/skins/dark/aurora_art.svg") !important;
+  background-size: cover, cover;
+  background-position: center, center 44%;
+}
