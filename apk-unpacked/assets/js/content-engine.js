@@ -2096,8 +2096,14 @@ class FilterEngine {
   function setSkinVars(node, p) {
     node.style.setProperty('--skin-bg', p.bg);
     node.style.setProperty('--skin-card', p.card);
+    node.style.setProperty('--skin-dialog', p.dialog);
     node.style.setProperty('--skin-accent', p.primary);
     node.style.setProperty('--skin-accent-2', p.assist);
+    node.style.setProperty('--skin-accent-alt', p.vipContinueStart || p.primary);
+    node.style.setProperty('--skin-accent-alt-2', p.vipContinueEnd || p.assist || p.primary);
+    node.style.setProperty('--skin-card-line', withAlpha(p.primary, p.light ? 0.18 : 0.28));
+    node.style.setProperty('--skin-vip', p.vipStart || p.primary);
+    node.style.setProperty('--skin-vip-end', p.vipEnd || p.card);
     node.style.setProperty('--skin-text', p.text);
   }
 
