@@ -81,14 +81,11 @@ def main() -> None:
             if not image.is_file():
                 errors.append(f"catalog tile is missing: {image.relative_to(ROOT)}")
 
-    embedded_catalog = embedded.get("catalog")
-    embedded_skins = embedded.get("configs", {}).get("config_skin")
-    if embedded_catalog != catalog:
+    if embedded.get("catalog") != catalog:
         errors.append("configs.js embedded catalog differs from catalog.json")
-    if embedded_skins != skins_config:
+    if embedded.get("configs", {}).get("config_skin") != skins_config:
         errors.append("configs.js embedded config_skin differs from config_skin.json")
 
-    # Read the generated engine once; both contrast and reset checks use it.
     engine_path = ROOT / "apk-unpacked/assets/js/content-engine.js"
     try:
         engine_source = engine_path.read_text(encoding="utf-8")
@@ -96,23 +93,20 @@ def main() -> None:
         errors.append(f"cannot read theme engine: {exc}")
         engine_source = ""
 
-    # Text on theme accents must use a real WCAG contrast comparison,
-    # not the old approximate luminance threshold.
+    # Check that the WCAG contrast implementation is present and complete.
     contrast_match = re.search(
-        r"function contrastText\\(hex,[\\s\\S]*?\\n\\}",
+        r"function contrastText\(hex,[\s\S]*?\n\}",
         engine_source,
     )
     if not contrast_match:
         errors.append("cannot locate contrastText()")
     else:
         contrast_source = contrast_match.group(0)
-        if "Math.max(bg, lum)" not in contrast_source or "Math.min(bg, lum)" not in contrast_source:
-            errors.append("contrastText() does not compare WCAG contrast ratios")
-        if "0.04045" not in contrast_source:
-            errors.append("contrastText() is missing WCAG sRGB linearization")
+        for required in ("Math.max(bg, lum)", "Math.min(bg, lum)", "0.04045"):
+            if required not in contrast_source:
+                errors.append(f"contrastText() is missing expected WCAG logic: {required}")
 
-    # Keep theme reset complete: every variable produced by skinVars() must be
-    # removed by resetSkin(), otherwise stale colors survive after switching back.
+    # Every CSS variable written by skinVars() must be cleared by resetSkin().
     skin_match = re.search(
         r"function skinVars\(p\)\s*\{[\s\S]*?return\s*\{([\s\S]*?)\n\s*\};",
         engine_source,
