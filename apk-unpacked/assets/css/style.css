@@ -5050,3 +5050,20 @@ html[data-content-skin="autumn"] .drawer-hero .hero-glow {
 html[data-content-skin="autumn"] .drawer-hero .hero-sil {
   filter: drop-shadow(0 0 8px rgba(255,176,91,.42));
 }
+
+/* Aurora — live drawer header treatment. */
+html[data-content-skin="aurora"] .drawer-hero {
+  background-image:
+    url("../content/skins/dark/aurora_art.svg"),
+    radial-gradient(ellipse at 68% 28%, rgba(73,230,198,.22), transparent 46%),
+    linear-gradient(145deg, #030b2b, #10235b 58%, #173d68) !important;
+  background-size: cover, cover, cover;
+  background-position: center, center, center;
+}
+html[data-content-skin="aurora"] .drawer-hero .hero-glow {
+  opacity: 1;
+  filter: hue-rotate(18deg) saturate(1.3);
+}
+html[data-content-skin="aurora"] .drawer-hero .hero-sil {
+  filter: drop-shadow(0 0 8px rgba(73,230,198,.5));
+}
