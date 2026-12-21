@@ -175,6 +175,7 @@ def main() -> None:
         "fairy": ("dark/fairy_art.svg", ("content.css", "style.css")),
         "ginkgo": ("light/ginkgo_art.svg", ("content.css", "style.css")),
         "lavender_dawn": ("light/lavender_dawn_art.svg", ("content.css", "style.css")),
+        "art_deco_city": ("dark/art_deco_city_art.svg", ("content.css",)),
     }
     for skin_id, (asset_rel, css_files) in artwork_surfaces.items():
         asset_path = ASSETS_PATH / asset_rel
@@ -205,21 +206,23 @@ def main() -> None:
         for selector in (".calendar-wrap::before", ".editor-shell::before"):
             if selector not in style_source:
                 errors.append(f"calendar/editor artwork selector is missing: {selector}")
-        # Lavender Dawn must have distinct, existing assets for its calendar and editor.
-        for surface, asset_name in (
-            ("calendar-wrap", "lavender_dawn_calendar.svg"),
-            ("editor-shell", "lavender_dawn_editor.svg"),
-        ):
-            asset_path = ASSETS_PATH / "light" / asset_name
-            if not asset_path.is_file():
-                errors.append(f"Lavender Dawn {surface} artwork is missing: {asset_path.relative_to(ROOT)}")
-                continue
-            try:
-                ET.parse(asset_path)
-            except ET.ParseError as exc:
-                errors.append(f"Lavender Dawn {surface} SVG is malformed: {exc}")
-            if asset_name not in style_source or 'data-content-skin="lavender_dawn"' not in style_source:
-                errors.append(f"Lavender Dawn {surface} artwork is not wired into style.css")
+        # Both authored themes must have distinct, valid calendar/editor assets.
+        for skin_id, folder in (("lavender_dawn", "light"), ("art_deco_city", "dark")):
+            for surface, suffix in (("calendar-wrap", "calendar"), ("editor-shell", "editor")):
+                asset_name = skin_id + "_" + suffix + ".svg"
+                asset_path = ASSETS_PATH / folder / asset_name
+                if not asset_path.is_file():
+                    errors.append(skin_id + " " + surface + " artwork is missing: " + str(asset_path.relative_to(ROOT)))
+                    continue
+                try:
+                    ET.parse(asset_path)
+                except ET.ParseError as exc:
+                    errors.append(skin_id + " " + surface + " SVG is malformed: " + str(exc))
+                if asset_name not in style_source or ('data-content-skin="' + skin_id + '"') not in style_source:
+                    errors.append(skin_id + " " + surface + " artwork is not wired into style.css")
+            menu_name = skin_id + "_menu.svg"
+            if menu_name not in style_source or ('data-content-skin="' + skin_id + '"') not in style_source:
+                errors.append(skin_id + " menu artwork is not wired into style.css")
     except OSError as exc:
         errors.append(f"cannot read {style_path.relative_to(ROOT)}: {exc}")
 
