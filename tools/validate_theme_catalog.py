@@ -131,6 +131,7 @@ def main() -> None:
             if required not in preview_source:
                 errors.append(f"theme preview is missing palette variable: {required}")
 
+    css_root = ROOT / "apk-unpacked/assets/css"
     content_css_path = css_root / "content.css"
     try:
         preview_css = content_css_path.read_text(encoding="utf-8")
@@ -166,7 +167,6 @@ def main() -> None:
 
     # Validate that the six authored SVG assets are wired into every intended
     # surface and that relative CSS URLs resolve inside the bundled APK.
-    css_root = ROOT / "apk-unpacked/assets/css"
     artwork_surfaces = {
         "sapphire_night": ("dark/sapphire_night_art.svg", ("content.css", "style.css")),
         "autumn": ("light/autumn_art.svg", ("content.css", "style.css")),
