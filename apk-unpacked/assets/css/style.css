@@ -5067,3 +5067,25 @@ html[data-content-skin="aurora"] .drawer-hero .hero-glow {
 html[data-content-skin="aurora"] .drawer-hero .hero-sil {
   filter: drop-shadow(0 0 8px rgba(73,230,198,.5));
 }
+
+/* Original illustrated drawer headers for palette-only themes. */
+html[data-content-skin="moon"] .drawer-hero {
+  background-image: url("../content/skins/dark/moon_art.svg"), linear-gradient(145deg, #04152d, #0b5272) !important;
+  background-size: cover, cover;
+  background-position: center, center;
+}
+html[data-content-skin="fairy"] .drawer-hero {
+  background-image: url("../content/skins/dark/fairy_art.svg"), linear-gradient(145deg, #061b18, #204d3c) !important;
+  background-size: cover, cover;
+  background-position: center, center;
+}
+html[data-content-skin="ginkgo"] .drawer-hero {
+  background-image: url("../content/skins/light/ginkgo_art.svg"), linear-gradient(145deg, #fff1c8, #e5b95e) !important;
+  background-size: cover, cover;
+  background-position: center, center;
+}
+html[data-content-skin="moon"] .drawer-hero .hero-sil,
+html[data-content-skin="fairy"] .drawer-hero .hero-sil,
+html[data-content-skin="ginkgo"] .drawer-hero .hero-sil {
+  filter: drop-shadow(0 2px 8px rgba(0,0,0,.18));
+}
