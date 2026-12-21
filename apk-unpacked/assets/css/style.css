@@ -5172,8 +5172,20 @@ html[data-content-skin="ginkgo"] .editor-shell::before {
 }
 
 
-html[data-content-skin="lavender_dawn"] .calendar-wrap::before,
+/* Lavender Dawn — dedicated botanical calendar ornament. */
+html[data-content-skin="lavender_dawn"] .calendar-wrap::before {
+  background-image: url("../content/skins/light/lavender_dawn_calendar.svg");
+  width: min(42vw, 190px);
+  height: 112px;
+  opacity: .22;
+  background-position: top right;
+}
+
+/* Lavender Dawn — open journal and lavender sprig in the writing editor. */
 html[data-content-skin="lavender_dawn"] .editor-shell::before {
-  background-image: url("../content/skins/light/lavender_dawn_art.svg");
-  opacity: .13;
+  background-image: url("../content/skins/light/lavender_dawn_editor.svg");
+  width: min(48vw, 220px);
+  height: 126px;
+  opacity: .16;
+  background-position: top right;
 }
