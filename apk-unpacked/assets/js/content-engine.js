@@ -1738,6 +1738,13 @@ class FilterEngine {
   }
 
   async function imageForSkin(identify, group, variant) {
+    // Lavender Dawn ships a complete local SVG set; use it for all image slots
+    // without requiring a remote catalogue or raster conversion.
+    if (identify === 'lavender_dawn') {
+      const file = variant === 'tile' ? 'lavender_dawn_tile.svg'
+        : (variant === 'menu' ? 'lavender_dawn_menu.svg' : 'lavender_dawn_art.svg');
+      return app.loader.baseAsset(`${CONTENT_BASE}skins/light/${file}`);
+    }
     const suffix = variant === 'tile' ? '_tile' : (variant === 'menu' ? '_menu' : '');
     const name = identify + suffix;
     if (isInBase('skins', identify)) {
