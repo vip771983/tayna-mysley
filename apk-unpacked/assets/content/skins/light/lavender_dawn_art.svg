@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" role="img" aria-label="Lavender Dawn landscape">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#DCD3F2"/><stop offset=".58" stop-color="#F1E8F4"/><stop offset="1" stop-color="#F8E8E8"/></linearGradient>
+ <linearGradient id="hill" x2="0" y2="1"><stop stop-color="#9B86C6"/><stop offset="1" stop-color="#6F659A"/></linearGradient>
+ <linearGradient id="front" x2="0" y2="1"><stop stop-color="#8E7BAF"/><stop offset="1" stop-color="#665B86"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#FFF8E8"/><stop offset="1" stop-color="#E9C9D9"/></radialGradient>
+</defs>
+<rect width="1200" height="520" fill="url(#sky)"/>
+<circle cx="850" cy="170" r="92" fill="url(#sun)" opacity=".9"/>
+<path d="M0 330Q130 210 270 285T560 260T850 285T1200 235V520H0Z" fill="#C5B6D8"/>
+<path d="M0 390Q180 280 350 355T690 330T980 360T1200 300V520H0Z" fill="url(#hill)"/>
+<path d="M0 438Q170 350 340 420T680 390T980 430T1200 375V520H0Z" fill="url(#front)"/>
+<g fill="#76618F" opacity=".8"><path d="M110 430q-18-58 0-96 18 38 0 96m-30-24q-12-36 0-61 12 25 0 61m60 0q-12-36 0-61 12 25 0 61"/><path d="M1030 420q-20-62 0-105 20 43 0 105m-34-27q-13-40 0-68 13 28 0 68m68 0q-13-40 0-68 13 28 0 68"/></g>
+<g fill="#F4EAF6" opacity=".72"><circle cx="180" cy="120" r="4"/><circle cx="330" cy="85" r="3"/><circle cx="570" cy="150" r="3"/><circle cx="1010" cy="90" r="4"/><circle cx="1100" cy="190" r="3"/></g>
+</svg>
