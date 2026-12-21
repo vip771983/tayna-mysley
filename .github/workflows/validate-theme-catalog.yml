@@ -5,6 +5,8 @@ on:
     paths:
       - "apk-unpacked/assets/content/**"
       - "apk-unpacked/assets/js/content-engine.js"
+      - "apk-unpacked/assets/css/content.css"
+      - "apk-unpacked/assets/css/style.css"
       - "tools/validate_theme_catalog.py"
       - ".github/workflows/validate-theme-catalog.yml"
   push:
