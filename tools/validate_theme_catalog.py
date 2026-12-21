@@ -221,7 +221,9 @@ def main() -> None:
                 if asset_name not in style_source or ('data-content-skin="' + skin_id + '"') not in style_source:
                     errors.append(skin_id + " " + surface + " artwork is not wired into style.css")
             menu_name = skin_id + "_menu.svg"
-            if menu_name not in style_source or ('data-content-skin="' + skin_id + '"') not in style_source:
+            if menu_name not in engine_source:
+                errors.append(skin_id + " menu artwork is not routed by content-engine.js")
+            if skin_id == "art_deco_city" and (menu_name not in style_source or ('data-content-skin="' + skin_id + '"') not in style_source):
                 errors.append(skin_id + " menu artwork is not wired into style.css")
     except OSError as exc:
         errors.append(f"cannot read {style_path.relative_to(ROOT)}: {exc}")
