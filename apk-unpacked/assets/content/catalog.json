@@ -9,6 +9,7 @@
   "base": {
     "skins": {
       "dark": [
+        "art_deco_city",
         "boat",
         "bonfire",
         "butterfly",
@@ -19,6 +20,7 @@
         "rain"
       ],
       "hot": [
+        "art_deco_city",
         "boat",
         "bonfire",
         "butterfly",
@@ -26,6 +28,7 @@
         "darkblue",
         "flowersea",
         "forest",
+        "lavender_dawn",
         "lightblue",
         "meteorcat",
         "mountain",
@@ -39,6 +42,7 @@
       "light": [
         "flowersea",
         "forest",
+        "lavender_dawn",
         "lightblue",
         "pink",
         "pinkcloud",
@@ -180,7 +184,7 @@
   "counts": {
     "configs": 6,
     "fonts": 28,
-    "skins": 16,
+    "skins": 18,
     "backgrounds": 33,
     "images": 34,
     "configSkinDescribed": 48,
