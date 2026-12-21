@@ -5194,6 +5194,12 @@ html[data-content-skin="lavender_dawn"] .editor-shell::before {
 }
 
 /* Art Deco City — geometric skyline, gold accents for calendar and editor. */
+/* v1.1: авто-контраст --hero-ink в content-engine считается от ПАЛИТРЫ скина,
+   а шапка дровера у этой темы — тёмный SVG-арт (см. ниже), поэтому авто-цвет
+   выходил тёмным (#3a2c40) на тёмном фоне (~1.5:1). Задаём светлые чернила
+   явно: #F1DFBB на #17223A ≈ 10:1. */
+html[data-content-skin="art_deco_city"] .drawer-title-name,
+html[data-content-skin="art_deco_city"] .drawer-title-sub { color: #F1DFBB; }
 html[data-content-skin="art_deco_city"] .drawer-hero {
   background-image: url("../content/skins/dark/art_deco_city_menu.svg"), linear-gradient(145deg, #111A30, #3B405B) !important;
   background-size: cover, cover;
