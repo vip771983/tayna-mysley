@@ -58,7 +58,8 @@
         "pinksky",
         "halloween",
         "rabbit",
-        "lavender_dawn"
+        "lavender_dawn",
+        "art_deco_city"
       ]
     },
     {
@@ -86,7 +87,8 @@
         "bonfire",
         "moon",
         "halloween",
-        "sapphire_night"
+        "sapphire_night",
+        "art_deco_city"
       ]
     },
     {
@@ -1886,6 +1888,40 @@
       "mainHeadImg": "lavender_dawn",
       "menuImg": "lavender_dawn_menu",
       "shareImg": "lavender_dawn_tile"
+    },
+    {
+      "skinId": "art_deco_city",
+      "light": false,
+      "premium": true,
+      "forNewUser": false,
+      "eventName": "art_deco_city",
+      "chPrimary": "#D8AD68",
+      "chAssist": "#8D79B8",
+      "chBg": "#111A30",
+      "chCard": "#1C2944",
+      "chCardSelect": "#2A3A5B",
+      "chDialog": "#24324F",
+      "chEditIcon": "#F7EBD4",
+      "chEditIconSelect": "primary",
+      "chMainStart": "transparent",
+      "chMainEnd": "black-60",
+      "chMenuIcon": "#E5C17E",
+      "chNewMainStart": "#111A30",
+      "chNewMainCenter": "#1A2945",
+      "chNewMainEnd": "#3B405B",
+      "chSchemeText": "#FFFFFF",
+      "chText": "#F7EBD4",
+      "chVipStart": "#1C2944",
+      "chVipEnd": "#111A30",
+      "chVipContinueStart": "#D8AD68",
+      "chVipContinueEnd": "#9D6C46",
+      "chVipCard": "#263451",
+      "chVipCardText": "#F7EBD4",
+      "chVipHighlight": "#E8BD76",
+      "coverName": "art_deco_city",
+      "mainHeadImg": "art_deco_city",
+      "shareImg": "art_deco_city_tile",
+      "menuImg": "art_deco_city_menu"
     }
   ]
 }
