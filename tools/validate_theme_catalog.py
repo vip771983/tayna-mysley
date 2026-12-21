@@ -115,6 +115,34 @@ def main() -> None:
             if required not in contrast_source:
                 errors.append(f"contrastText() is missing expected WCAG logic: {required}")
 
+    # Theme previews must use the full theme palette, not only the two primary colors.
+    preview_match = re.search(
+        r"function setSkinVars\\(node, p\\)\\s*\\{([\\s\\S]*?)\\n\\s*\\}",
+        engine_source,
+    )
+    if not preview_match:
+        errors.append("cannot locate setSkinVars() preview palette map")
+    else:
+        preview_source = preview_match.group(1)
+        for required in (
+            "--skin-dialog", "--skin-accent-alt", "--skin-accent-alt-2",
+            "--skin-card-line", "--skin-vip", "--skin-vip-end",
+        ):
+            if required not in preview_source:
+                errors.append(f"theme preview is missing palette variable: {required}")
+
+    content_css_path = css_root / "content.css"
+    try:
+        preview_css = content_css_path.read_text(encoding="utf-8")
+        for required in (
+            "var(--skin-accent-alt", "var(--skin-accent-alt-2",
+            "var(--skin-card-line", "var(--skin-vip",
+        ):
+            if required not in preview_css:
+                errors.append(f"theme preview CSS does not consume palette variable: {required}")
+    except OSError as exc:
+        errors.append(f"cannot read {content_css_path.relative_to(ROOT)}: {exc}")
+
     # Every CSS variable written by skinVars() must be cleared by resetSkin().
     skin_match = re.search(
         r"function skinVars\(p\)\s*\{[\s\S]*?return\s*\{([\s\S]*?)\n\s*\};",
