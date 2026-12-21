@@ -165,7 +165,7 @@ def main() -> None:
                 continue
             if asset_path.name not in css_source or skin_id not in css_source:
                 errors.append(f"{skin_id} artwork is not wired into {css_path.relative_to(ROOT)}")
-            for url in re.findall(r"url\\(\\s*['\\\"]?([^'\\\")]+\\.svg)['\\\"]?\\s*\\)", css_source):
+            for url in re.findall(r"url\(\s*['\"]?([^'\")]+\.svg)['\"]?\s*\)", css_source):
                 resolved = (css_path.parent / url).resolve()
                 if not resolved.is_file():
                     errors.append(f"CSS artwork URL is unresolved in {css_path.relative_to(ROOT)}: {url}")
