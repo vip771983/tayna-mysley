@@ -205,6 +205,21 @@ def main() -> None:
         for selector in (".calendar-wrap::before", ".editor-shell::before"):
             if selector not in style_source:
                 errors.append(f"calendar/editor artwork selector is missing: {selector}")
+        # Lavender Dawn must have distinct, existing assets for its calendar and editor.
+        for surface, asset_name in (
+            ("calendar-wrap", "lavender_dawn_calendar.svg"),
+            ("editor-shell", "lavender_dawn_editor.svg"),
+        ):
+            asset_path = ASSETS_PATH / "light" / asset_name
+            if not asset_path.is_file():
+                errors.append(f"Lavender Dawn {surface} artwork is missing: {asset_path.relative_to(ROOT)}")
+                continue
+            try:
+                ET.parse(asset_path)
+            except ET.ParseError as exc:
+                errors.append(f"Lavender Dawn {surface} SVG is malformed: {exc}")
+            if asset_name not in style_source or 'data-content-skin="lavender_dawn"' not in style_source:
+                errors.append(f"Lavender Dawn {surface} artwork is not wired into style.css")
     except OSError as exc:
         errors.append(f"cannot read {style_path.relative_to(ROOT)}: {exc}")
 
