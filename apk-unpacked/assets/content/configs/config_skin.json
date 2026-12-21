@@ -1310,7 +1310,8 @@
       "shareImg": "skin_moon_share",
       "menuImg": "skin_moon_menu",
       "newBgImg": "skin_moon_new",
-      "calendarImg": "skin_moon_calendar"
+      "calendarImg": "skin_moon_calendar",
+      "noCover": true
     },
     {
       "skinId": "aurora",
