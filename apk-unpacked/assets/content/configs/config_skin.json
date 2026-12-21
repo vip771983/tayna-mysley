@@ -1385,7 +1385,8 @@
       "shareImg": "skin_ginkgo_share",
       "menuImg": "skin_ginkgo_menu",
       "newBgImg": "skin_ginkgo_new",
-      "calendarImg": "skin_ginkgo_calendar"
+      "calendarImg": "skin_ginkgo_calendar",
+      "noCover": true
     },
     {
       "skinId": "ferriswheel",
