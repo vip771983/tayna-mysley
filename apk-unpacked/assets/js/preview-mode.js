@@ -62,9 +62,9 @@
       '<span><b>ПРЕДПРОСМОТР</b> · браузерный режим, данные хранятся только в этом браузере</span>' +
       '<button type="button" id="veda-preview-sample">Добавить примеры</button>' +
       '<button type="button" id="veda-preview-clear">Очистить записи</button>';
-    bar.style.cssText = "position:fixed;z-index:2147483000;left:0;right:0;top:0;min-height:34px;padding:5px 8px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;background:#14243b;color:#fff;font:12px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px #0004";
+    bar.style.cssText = "position:fixed;z-index:2147483000;left:0;right:0;top:0;min-height:34px;padding:5px 8px;display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;background:#14243b;color:#fff;font:12px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px #0004;pointer-events:none";
     bar.querySelectorAll("button").forEach(function (button) {
-      button.style.cssText = "border:1px solid #8da7c8;border-radius:6px;padding:4px 8px;background:#263f60;color:#fff;font:inherit;cursor:pointer";
+      button.style.cssText = "border:1px solid #8da7c8;border-radius:6px;padding:4px 8px;background:#263f60;color:#fff;font:inherit;cursor:pointer;pointer-events:auto";
     });
     document.body.appendChild(bar);
     document.body.style.paddingTop = "42px";
