@@ -5,6 +5,10 @@ const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
 const pageErrors = [];
 page.on("pageerror", error => pageErrors.push(error.message));
+const failedRequests = [];
+page.on("response", response => {
+  if (response.status() >= 400) failedRequests.push(`${response.status()} ${response.url()}`);
+});
 
 try {
   await page.goto("http://127.0.0.1:4173/?preview=1", { waitUntil: "domcontentloaded" });
@@ -44,6 +48,17 @@ try {
     return node && !node.classList.contains("hidden");
   }, null, { timeout: 10000 });
 
+  // A theme must apply from the bundled catalog and pull its artwork from the
+  // same tree that is served, otherwise the published preview looks fine while
+  // every illustration silently 404s.
+  const appliedSkin = await page.evaluate(async () => {
+    await window.MindLogContent.applySkin("art_deco_city", { silent: true });
+    return document.documentElement.getAttribute("data-content-skin");
+  });
+  assert.equal(appliedSkin, "art_deco_city", "theme should apply from the bundled catalog");
+  await page.waitForTimeout(1200);
+
+  assert.deepEqual(failedRequests, [], `every asset request should succeed: ${failedRequests.join(", ")}`);
   assert.deepEqual(pageErrors, [], "browser runtime should not throw uncaught errors");
   console.log("Browser smoke test passed: launch, editor, save, feed, calendar.");
 } finally {

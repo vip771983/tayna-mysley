@@ -30,9 +30,17 @@ jobs:
           npm init -y
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+      - name: Assemble preview site
+        run: |
+          # The app addresses its bundled files as "assets/...", so the served
+          # root must contain an assets/ folder next to index.html. Mirror the
+          # tree so both the document-relative links and runtime paths resolve.
+          mkdir -p site
+          cp -a apk-unpacked/assets/. site/
+          cp -a apk-unpacked/assets site/assets
       - name: Start browser preview server
         run: |
-          python3 -m http.server 4173 --directory apk-unpacked/assets > /tmp/veda-preview.log 2>&1 &
+          python3 -m http.server 4173 --directory site > /tmp/veda-preview.log 2>&1 &
           echo $! > /tmp/veda-preview.pid
           for i in $(seq 1 30); do
             curl -fsS "http://127.0.0.1:4173/?preview=1" >/dev/null && exit 0
@@ -61,10 +69,15 @@ jobs:
           ref: feature/theme-system-v1
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
+      - name: Assemble preview site
+        run: |
+          mkdir -p site
+          cp -a apk-unpacked/assets/. site/
+          cp -a apk-unpacked/assets site/assets
       - name: Upload complete WebView asset tree
         uses: actions/upload-pages-artifact@v3
         with:
-          path: apk-unpacked/assets
+          path: site
       - name: Publish browser preview
         id: deployment
         uses: actions/deploy-pages@v4
