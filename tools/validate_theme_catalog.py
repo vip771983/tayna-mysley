@@ -117,7 +117,7 @@ def main() -> None:
 
     # Theme previews must use the full theme palette, not only the two primary colors.
     preview_match = re.search(
-        r"function setSkinVars\\(node, p\\)\\s*\\{([\\s\\S]*?)\\n\\s*\\}",
+        r"function setSkinVars\(node, p\)\s*\{([\s\S]*?)\n\s*\}",
         engine_source,
     )
     if not preview_match:
