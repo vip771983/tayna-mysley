@@ -19,6 +19,15 @@ try {
     const node = document.querySelector("#screen-editor");
     return node && !node.classList.contains("hidden");
   });
+  // The «+» button opens the editor and, by design, also pops the mood bubble
+  // over the whole screen (v0.34) so the mood can be picked before typing.
+  // A real user taps outside the bubble to dismiss it; do the same before
+  // touching the form, otherwise the dimmed overlay swallows the save click.
+  const moodPopup = page.locator("#mood-popup");
+  await moodPopup.waitFor({ state: "visible", timeout: 10000 });
+  await page.mouse.click(8, 420);
+  await moodPopup.waitFor({ state: "hidden", timeout: 10000 });
+
   await page.locator("#topic-input").fill("Проверка браузера");
   await page.locator("#entry-editor").fill("Тестовая запись: сохранение в IndexedDB работает.");
   await page.locator("#btn-save").click();
