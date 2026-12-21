@@ -1,0 +1,70 @@
+name: Browser preview and smoke test
+
+on:
+  push:
+    branches:
+      - feature/theme-system-v1
+    paths:
+      - "apk-unpacked/assets/**"
+      - "tools/browser_smoke_test.mjs"
+      - ".github/workflows/browser-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: feature/theme-system-v1
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Chromium test runner
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Start browser preview server
+        run: |
+          python3 -m http.server 4173 --directory apk-unpacked/assets > /tmp/veda-preview.log 2>&1 &
+          echo $! > /tmp/veda-preview.pid
+          for i in $(seq 1 30); do
+            curl -fsS "http://127.0.0.1:4173/?preview=1" >/dev/null && exit 0
+            sleep 1
+          done
+          cat /tmp/veda-preview.log
+          exit 1
+      - name: Test real app shell in browser
+        run: node tools/browser_smoke_test.mjs
+
+  deploy-pages:
+    needs: browser-smoke
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: feature/theme-system-v1
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload complete WebView asset tree
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apk-unpacked/assets
+      - name: Publish browser preview
+        id: deployment
+        uses: actions/deploy-pages@v4
