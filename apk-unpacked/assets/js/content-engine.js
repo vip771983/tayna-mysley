@@ -2125,6 +2125,7 @@ class FilterEngine {
       if (opts.name === 'moon') head.dataset.skinArtwork = 'moon';
       if (opts.name === 'fairy') head.dataset.skinArtwork = 'fairy';
       if (opts.name === 'ginkgo') head.dataset.skinArtwork = 'ginkgo';
+      if (opts.name === 'lavender_dawn') head.dataset.skinArtwork = 'lavender-dawn';
     }
     if (opts.cover !== false) {
       coverImg = el('img', { class: 'ct-thumb tprev-cover', loading: 'lazy', alt: '' });
