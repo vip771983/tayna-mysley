@@ -445,7 +445,8 @@
       "shareImg": "skin_fairy_share",
       "menuImg": "skin_fairy_menu",
       "newBgImg": "skin_fairy_new",
-      "calendarImg": "skin_fairy_calendar"
+      "calendarImg": "skin_fairy_calendar",
+      "noCover": true
     },
     {
       "skinId": "rain",
