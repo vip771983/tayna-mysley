@@ -5089,3 +5089,73 @@ html[data-content-skin="fairy"] .drawer-hero .hero-sil,
 html[data-content-skin="ginkgo"] .drawer-hero .hero-sil {
   filter: drop-shadow(0 2px 8px rgba(0,0,0,.18));
 }
+
+/* Theme artwork accents for the calendar and writing surface.
+   Decorative only: kept behind content and excluded from pointer interaction. */
+html[data-content-skin="sapphire_night"] .calendar-wrap,
+html[data-content-skin="sapphire_night"] .editor-shell,
+html[data-content-skin="aurora"] .calendar-wrap,
+html[data-content-skin="aurora"] .editor-shell,
+html[data-content-skin="moon"] .calendar-wrap,
+html[data-content-skin="moon"] .editor-shell,
+html[data-content-skin="fairy"] .calendar-wrap,
+html[data-content-skin="fairy"] .editor-shell,
+html[data-content-skin="autumn"] .calendar-wrap,
+html[data-content-skin="autumn"] .editor-shell,
+html[data-content-skin="ginkgo"] .calendar-wrap,
+html[data-content-skin="ginkgo"] .editor-shell {
+  position: relative;
+  isolation: isolate;
+}
+html[data-content-skin="sapphire_night"] .calendar-wrap::before,
+html[data-content-skin="sapphire_night"] .editor-shell::before,
+html[data-content-skin="aurora"] .calendar-wrap::before,
+html[data-content-skin="aurora"] .editor-shell::before,
+html[data-content-skin="moon"] .calendar-wrap::before,
+html[data-content-skin="moon"] .editor-shell::before,
+html[data-content-skin="fairy"] .calendar-wrap::before,
+html[data-content-skin="fairy"] .editor-shell::before,
+html[data-content-skin="autumn"] .calendar-wrap::before,
+html[data-content-skin="autumn"] .editor-shell::before,
+html[data-content-skin="ginkgo"] .calendar-wrap::before,
+html[data-content-skin="ginkgo"] .editor-shell::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  top: 0;
+  right: 0;
+  width: min(46vw, 230px);
+  height: 118px;
+  background-repeat: no-repeat;
+  background-position: top right;
+  background-size: contain;
+  opacity: .14;
+}
+html[data-content-skin="sapphire_night"] .calendar-wrap::before,
+html[data-content-skin="sapphire_night"] .editor-shell::before {
+  background-image: url("../content/skins/dark/sapphire_night_art.svg");
+}
+html[data-content-skin="autumn"] .calendar-wrap::before,
+html[data-content-skin="autumn"] .editor-shell::before {
+  background-image: url("../content/skins/light/autumn_art.svg");
+  opacity: .12;
+}
+html[data-content-skin="aurora"] .calendar-wrap::before,
+html[data-content-skin="aurora"] .editor-shell::before {
+  background-image: url("../content/skins/dark/aurora_art.svg");
+}
+html[data-content-skin="moon"] .calendar-wrap::before,
+html[data-content-skin="moon"] .editor-shell::before {
+  background-image: url("../content/skins/dark/moon_art.svg");
+}
+html[data-content-skin="fairy"] .calendar-wrap::before,
+html[data-content-skin="fairy"] .editor-shell::before {
+  background-image: url("../content/skins/dark/fairy_art.svg");
+}
+html[data-content-skin="ginkgo"] .calendar-wrap::before,
+html[data-content-skin="ginkgo"] .editor-shell::before {
+  background-image: url("../content/skins/light/ginkgo_art.svg");
+  opacity: .12;
+}
+
