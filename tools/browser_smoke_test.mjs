@@ -7,11 +7,11 @@ const pageErrors = [];
 page.on("pageerror", error => pageErrors.push(error.message));
 
 try {
-  await page.goto("http://127.0.0.1:4173/?preview=1", { waitUntil: "networkidle" });
+  await page.goto("http://127.0.0.1:4173/?preview=1", { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-main");
     return node && !node.classList.contains("hidden");
-  }, { timeout: 20000 });
+  }, null, { timeout: 20000 });
 
   assert.equal(await page.locator("#veda-preview-toolbar").count(), 1, "preview toolbar should be visible");
   await page.locator("#btn-nav-add").click();
@@ -33,7 +33,7 @@ try {
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-calendar");
     return node && !node.classList.contains("hidden");
-  }, { timeout: 10000 });
+  }, null, { timeout: 10000 });
 
   assert.deepEqual(pageErrors, [], "browser runtime should not throw uncaught errors");
   console.log("Browser smoke test passed: launch, editor, save, feed, calendar.");
