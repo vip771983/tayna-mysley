@@ -1858,7 +1858,6 @@
       "light": true,
       "premium": false,
       "forNewUser": true,
-      "noCover": true,
       "eventName": "lavender_dawn",
       "chPrimary": "#8B70C8",
       "chAssist": "#DDA8C8",
@@ -1882,7 +1881,11 @@
       "chVipContinueEnd": "#C18BC2",
       "chVipCard": "#FFFFFF",
       "chVipCardText": "#29233A",
-      "chVipHighlight": "#C65C83"
+      "chVipHighlight": "#C65C83",
+      "coverName": "lavender_dawn",
+      "mainHeadImg": "lavender_dawn",
+      "menuImg": "lavender_dawn_menu",
+      "shareImg": "lavender_dawn_tile"
     }
   ]
 }
