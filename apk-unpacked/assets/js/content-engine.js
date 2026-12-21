@@ -1745,6 +1745,11 @@ class FilterEngine {
         : (variant === 'menu' ? 'lavender_dawn_menu.svg' : 'lavender_dawn_art.svg');
       return app.loader.baseAsset(`${CONTENT_BASE}skins/light/${file}`);
     }
+    if (identify === 'art_deco_city') {
+      const file = variant === 'tile' ? 'art_deco_city_tile.svg'
+        : (variant === 'menu' ? 'art_deco_city_menu.svg' : 'art_deco_city_art.svg');
+      return app.loader.baseAsset(`${CONTENT_BASE}skins/dark/${file}`);
+    }
     const suffix = variant === 'tile' ? '_tile' : (variant === 'menu' ? '_menu' : '');
     const name = identify + suffix;
     if (isInBase('skins', identify)) {
