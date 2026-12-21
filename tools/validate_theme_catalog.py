@@ -179,7 +179,9 @@ def main() -> None:
         "moon": ("dark/moon_art.svg", ("content.css", "style.css")),
         "fairy": ("dark/fairy_art.svg", ("content.css", "style.css")),
         "ginkgo": ("light/ginkgo_art.svg", ("content.css", "style.css")),
-        "lavender_dawn": ("light/lavender_dawn_art.svg", ("content.css", "style.css")),
+        # feed artwork is routed by content-engine and styled in content.css;
+        # style.css now uses the dedicated menu/calendar/editor compositions.
+        "lavender_dawn": ("light/lavender_dawn_art.svg", ("content.css",)),
         "art_deco_city": ("dark/art_deco_city_art.svg", ("content.css",)),
     }
     for skin_id, (asset_rel, css_files) in artwork_surfaces.items():
