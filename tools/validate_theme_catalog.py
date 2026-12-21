@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -133,6 +134,50 @@ def main() -> None:
         missing_reset = sorted(produced - reset)
         if missing_reset:
             errors.append("skin variables not cleared by resetSkin(): " + ", ".join(missing_reset))
+
+
+    # Validate that the six authored SVG assets are wired into every intended
+    # surface and that relative CSS URLs resolve inside the bundled APK.
+    css_root = ROOT / "apk-unpacked/assets/css"
+    artwork_surfaces = {
+        "sapphire_night": ("dark/sapphire_night_art.svg", ("content.css", "style.css")),
+        "autumn": ("light/autumn_art.svg", ("content.css", "style.css")),
+        "aurora": ("dark/aurora_art.svg", ("content.css", "style.css")),
+        "moon": ("dark/moon_art.svg", ("content.css", "style.css")),
+        "fairy": ("dark/fairy_art.svg", ("content.css", "style.css")),
+        "ginkgo": ("light/ginkgo_art.svg", ("content.css", "style.css")),
+    }
+    for skin_id, (asset_rel, css_files) in artwork_surfaces.items():
+        asset_path = ASSETS_PATH / asset_rel
+        if not asset_path.is_file():
+            errors.append(f"artwork asset is missing: {asset_path.relative_to(ROOT)}")
+            continue
+        try:
+            ET.parse(asset_path)
+        except ET.ParseError as exc:
+            errors.append(f"artwork SVG is malformed ({asset_path.relative_to(ROOT)}): {exc}")
+        for css_name in css_files:
+            css_path = css_root / css_name
+            try:
+                css_source = css_path.read_text(encoding="utf-8")
+            except OSError as exc:
+                errors.append(f"cannot read {css_path.relative_to(ROOT)}: {exc}")
+                continue
+            if asset_path.name not in css_source or skin_id not in css_source:
+                errors.append(f"{skin_id} artwork is not wired into {css_path.relative_to(ROOT)}")
+            for url in re.findall(r"url\\(\\s*['\\\"]?([^'\\\")]+\\.svg)['\\\"]?\\s*\\)", css_source):
+                resolved = (css_path.parent / url).resolve()
+                if not resolved.is_file():
+                    errors.append(f"CSS artwork URL is unresolved in {css_path.relative_to(ROOT)}: {url}")
+
+    style_path = css_root / "style.css"
+    try:
+        style_source = style_path.read_text(encoding="utf-8")
+        for selector in (".calendar-wrap::before", ".editor-shell::before"):
+            if selector not in style_source:
+                errors.append(f"calendar/editor artwork selector is missing: {selector}")
+    except OSError as exc:
+        errors.append(f"cannot read {style_path.relative_to(ROOT)}: {exc}")
 
     actual_images = sum(1 for path in ASSETS_PATH.glob("*/*.webp") if path.is_file())
     declared_images = catalog.get("counts", {}).get("skinFiles")
