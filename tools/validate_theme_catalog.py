@@ -53,6 +53,14 @@ def main() -> None:
         errors.append("duplicate skinId values: " + ", ".join(duplicates))
 
     known = set(ids)
+    # A noCover theme must still have deliberate artwork for its visual header.
+    for item in described:
+        if item.get("noCover"):
+            skin_id = item.get("skinId", "")
+            artwork = list(ASSETS_PATH.glob(f"*/{skin_id}_art.svg"))
+            if not artwork:
+                errors.append(f"noCover theme {skin_id} has no matching SVG artwork")
+
     show_groups = skins_config.get("showList", [])
     for group in show_groups:
         group_id = group.get("identify", "<unnamed>")
