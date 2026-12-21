@@ -5189,3 +5189,24 @@ html[data-content-skin="lavender_dawn"] .editor-shell::before {
   opacity: .16;
   background-position: top right;
 }
+
+/* Art Deco City — geometric skyline, gold accents for calendar and editor. */
+html[data-content-skin="art_deco_city"] .drawer-hero {
+  background-image: url("../content/skins/dark/art_deco_city_menu.svg"), linear-gradient(145deg, #111A30, #3B405B) !important;
+  background-size: cover, cover;
+  background-position: center;
+}
+html[data-content-skin="art_deco_city"] .calendar-wrap,
+html[data-content-skin="art_deco_city"] .editor-shell { position: relative; isolation: isolate; }
+html[data-content-skin="art_deco_city"] .calendar-wrap::before,
+html[data-content-skin="art_deco_city"] .editor-shell::before {
+  content: ""; position: absolute; z-index: -1; pointer-events: none; top: 0; right: 0;
+  width: min(46vw, 220px); height: 120px; background-repeat: no-repeat;
+  background-position: top right; background-size: contain; opacity: .16;
+}
+html[data-content-skin="art_deco_city"] .calendar-wrap::before {
+  background-image: url("../content/skins/dark/art_deco_city_calendar.svg"); opacity: .2;
+}
+html[data-content-skin="art_deco_city"] .editor-shell::before {
+  background-image: url("../content/skins/dark/art_deco_city_editor.svg");
+}
