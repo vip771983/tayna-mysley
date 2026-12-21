@@ -8,6 +8,7 @@ on:
       - "apk-unpacked/assets/css/content.css"
       - "apk-unpacked/assets/css/style.css"
       - "tools/validate_theme_catalog.py"
+      - "tools/audit_theme_contrast.py"
       - ".github/workflows/validate-theme-catalog.yml"
   push:
     branches:
@@ -32,3 +33,5 @@ jobs:
         uses: actions/checkout@v4
       - name: Validate theme catalog and WebView registry
         run: python3 tools/validate_theme_catalog.py
+      - name: Audit theme palette contrast
+        run: python3 tools/audit_theme_contrast.py
