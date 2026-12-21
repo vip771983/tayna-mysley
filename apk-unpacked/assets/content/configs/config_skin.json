@@ -1317,6 +1317,7 @@
       "light": false,
       "premium": true,
       "forNewUser": false,
+      "noCover": true,
       "eventName": "aurora",
       "chPrimary": "#284FD4",
       "chAssist": "primary",
