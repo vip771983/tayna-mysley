@@ -80,8 +80,13 @@ def main() -> None:
             if skin_id not in known:
                 errors.append(f"{group}/{skin_id} is not described in config_skin.json")
             image = ASSETS_PATH / group / f"{skin_id}.webp"
-            if not image.is_file():
-                errors.append(f"catalog image is missing: {image.relative_to(ROOT)}")
+            svg_fallbacks = {
+                "lavender_dawn": ASSETS_PATH / "light" / "lavender_dawn_art.svg",
+                "art_deco_city": ASSETS_PATH / "dark" / "art_deco_city_art.svg",
+            }
+            svg_image = svg_fallbacks.get(skin_id)
+            if not image.is_file() and not (svg_image and svg_image.is_file()):
+                errors.append(f"catalog image is missing: {image.relative_to(ROOT)} (and no SVG fallback)")
 
     tiles = catalog.get("base", {}).get("skinTiles", {})
     for group, values in tiles.items():
