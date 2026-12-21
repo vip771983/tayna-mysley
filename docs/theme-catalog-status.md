@@ -139,3 +139,13 @@ python3 tools/validate_theme_catalog.py
 - `dda9cdd3f2d7eec573d6d8db7ddc9a8dfb8c1132` — проверки валидатора.
 
 На момент записи отдельный Actions run для последнего commit SHA ещё не найден. Не считать валидацию CI подтверждённой до появления результата. Визуальная проверка APK/WebView также ещё не выполнена.
+
+
+### Проверка APK и локального загрузчика — 2026-12-21
+
+Для commit handoff `f13d5c13119ef409d0b33646a442d46119042955`:
+- Build preview APK run `50877995885` — success; APK собран, подписан временным тестовым ключом, подпись проверена, artifact загружен (`tayna-mysley-preview-sapphire-night`, ID `17471437315`).
+- Validate theme catalog run `50878002504` — success; проверки каталога/WebView registry и контраста завершились успешно.
+- Подтверждён локальный метод `HybridLoader.baseAsset()`; он не обращается к сети и использует `appUrl()` для корректного пути Android WebView.
+
+Это не является визуальным тестом приложения на устройстве. Проверка экранов и offline режима остаётся обязательной.
