@@ -639,3 +639,22 @@ body.pro .sp-empty-s { color: var(--text-dim); }
   background-size: cover, cover;
   background-position: center, center 44%;
 }
+
+/* Moon — quiet moonlit lake header. */
+.tprev-head[data-skin-artwork="moon"] {
+  background-image: linear-gradient(90deg, rgba(4,21,45,.12), transparent), url("../content/skins/dark/moon_art.svg") !important;
+  background-size: cover, cover;
+  background-position: center, center;
+}
+/* Fairy — enchanted forest header. */
+.tprev-head[data-skin-artwork="fairy"] {
+  background-image: linear-gradient(90deg, rgba(6,27,24,.12), transparent), url("../content/skins/dark/fairy_art.svg") !important;
+  background-size: cover, cover;
+  background-position: center, center;
+}
+/* Ginkgo — warm golden botanical header. */
+.tprev-head[data-skin-artwork="ginkgo"] {
+  background-image: linear-gradient(90deg, rgba(255,241,200,.08), transparent), url("../content/skins/light/ginkgo_art.svg") !important;
+  background-size: cover, cover;
+  background-position: center, center;
+}
