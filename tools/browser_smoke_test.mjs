@@ -226,6 +226,62 @@ try {
   const remaining = await page.evaluate(() => window.VedaApp.entriesCount());
   assert.equal(remaining, 0, "deleted entry should be removed from IndexedDB");
 
+  // Side-menu QA #3: "On this day" must show an empty state, then only
+  // past entries with today's month/day, and open the selected diary entry.
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-onthisday").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#screen-onthisday").waitFor({ state: "visible", timeout: 10000 });
+  assert.match(await page.locator("#otd-list").innerText(), /Пока пусто/,
+    "On this day should explain the empty state when there are no matching entries");
+  await page.locator("#btn-otd-back").click();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
+
+  const onThisDayFixtures = await page.evaluate(async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const pastDate = String(Number(today.slice(0, 4)) - 1) + today.slice(4);
+    const unrelatedDate = pastDate.slice(0, 8) + String((Number(pastDate.slice(8, 10)) % 28) + 1).padStart(2, "0");
+    const futureDate = String(Number(today.slice(0, 4)) + 1) + today.slice(4);
+    await window.VDB.Entries.save({
+      date: pastDate, created_at: Date.now() - 86400000,
+      topic: "Запись в этот день", text: "Тестовая запись за прошлый год."
+    });
+    await window.VDB.Entries.save({
+      date: unrelatedDate, created_at: Date.now() - 2 * 86400000,
+      topic: "Другая дата", text: "Не должна попасть в список."
+    });
+    await window.VDB.Entries.save({
+      date: futureDate, created_at: Date.now(),
+      topic: "Будущая дата", text: "Не должна попасть в список."
+    });
+    return { today, pastDate, unrelatedDate, futureDate };
+  });
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-onthisday").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#screen-onthisday").waitFor({ state: "visible", timeout: 10000 });
+  const onThisDayRows = page.locator("#otd-list .otd-row");
+  assert.equal(await onThisDayRows.count(), 1,
+    "On this day should include only past entries matching today's month and day");
+  assert.equal(await onThisDayRows.first().locator(".otd-topic").innerText(), "Запись в этот день",
+    "matching past entry should be shown with its topic");
+  assert.equal(await page.locator("#otd-list .otd-year").first().innerText(),
+    onThisDayFixtures.pastDate.slice(0, 4),
+    "matching entry should be grouped under its original year");
+  await onThisDayRows.first().click();
+  await page.locator("#screen-detail").waitFor({ state: "visible", timeout: 10000 });
+  assert.match(await page.locator("#detail-page").innerText(), /Тестовая запись за прошлый год/,
+    "selecting an On this day row should open the correct diary entry");
+  await page.locator("#btn-detail-back").click();
+  await page.locator("#screen-onthisday").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#btn-otd-back").click();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
+  await page.evaluate(() => window.VDB.Entries.clear());
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 0,
+    "On this day fixtures must be removed from the disposable preview database");
+
   await page.locator("#btn-nav-cal").click();
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-calendar");
