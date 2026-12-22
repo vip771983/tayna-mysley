@@ -457,7 +457,7 @@ try {
   assert.equal(await page.locator(".drawer-group-label").count(), 3,
     "burger menu should contain the three agreed groups");
   assert.deepEqual(await page.locator(".drawer-group-label").allInnerTexts(),
-    ["📔 Дневник", "🎨 Оформление", "✨ Прочее"],
+    ["📔 ДНЕВНИК", "🎨 ОФОРМЛЕНИЕ", "✨ ПРОЧЕЕ"],
     "burger menu groups should keep the agreed order and names");
   await page.locator("#dr-templates").click();
   await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
