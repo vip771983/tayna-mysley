@@ -583,6 +583,14 @@ try {
   await page.waitForFunction(() =>
     document.documentElement.getAttribute("data-content-skin") === "lavender_dawn",
     null, { timeout: 15000 });
+  // The head bootstrap restores CSS before the async content engine finishes
+  // loading IndexedDB and its theme catalog. Wait for the runtime state itself,
+  // not just the early CSS mirror, before asserting startup restoration.
+  await page.waitForFunction(() =>
+    window.MindLogContent &&
+    window.MindLogContent.debug().started &&
+    window.MindLogContent.state.skin === "lavender_dawn",
+    null, { timeout: 15000 });
   assert.equal(await page.evaluate(() => window.MindLogContent.state.skin), "lavender_dawn",
     "the selected theme should be restored after reload");
   await page.evaluate(() => window.MindLogContent.resetSkin());
