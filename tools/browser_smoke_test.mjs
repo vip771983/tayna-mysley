@@ -109,7 +109,8 @@ try {
   await page.getByText(/Восстановлено записей:/).waitFor({ state: "visible", timeout: 10000 });
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
     "restore should repopulate the test database");
-  await page.evaluate(() => window.VedaApp.closeBackupScreen?.());
+  await page.locator('[data-backup-act="done"]').click();
+  await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
   await page.evaluate(id => window.VedaApp.openEditor(id), entryId);
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-editor");
