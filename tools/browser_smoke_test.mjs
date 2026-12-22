@@ -227,6 +227,54 @@ try {
       "pro_code_server_ok", "pro_end"]) await window.VDB.Settings.del(key);
   });
 
+  // Startup migration must also reject the legacy local fake-purchase flag.
+  await page.evaluate(async () => {
+    const future = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    await window.VDB.Settings.set("pro", true);
+    await window.VDB.Settings.set("pro_until", future);
+    await window.VDB.Settings.set("pro_plan", "forever");
+    await window.VDB.Settings.set("pro_trial", false);
+    await window.VDB.Settings.set("pro_trial_start", "");
+    await window.VDB.Settings.set("pro_forever", true);
+    await window.VDB.Settings.set("pro_receipt", {
+      plan: "forever", until: null, forever: true, trial: false, trialStart: null
+    });
+    await window.VDB.Settings.del("pro_source");
+    await window.VDB.Settings.del("pro_code_server_ok");
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#screen-main");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 20000 });
+  assert.equal(await page.evaluate(() => window.MindLogContent.proState().pro), false,
+    "app startup must reject a legacy local fake-purchase flag");
+
+  // A valid trial remains active on startup after the migration guard.
+  await page.evaluate(async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const future = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    await window.VDB.Settings.set("pro", true);
+    await window.VDB.Settings.set("pro_until", future);
+    await window.VDB.Settings.set("pro_plan", "annual");
+    await window.VDB.Settings.set("pro_trial", true);
+    await window.VDB.Settings.set("pro_trial_start", today);
+    await window.VDB.Settings.set("pro_forever", false);
+    await window.VDB.Settings.set("pro_receipt", {
+      plan: "annual", until: future, forever: false, trial: true, trialStart: today
+    });
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#screen-main");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 20000 });
+  assert.equal(await page.evaluate(() => {
+    const state = window.MindLogContent.proState();
+    return state.pro && state.trial;
+  }), true, "valid trial must remain active on app startup");
+  await page.evaluate(() => window.MindLogContent.setPro(false, { silent: true }));
+
   assert.deepEqual(failedRequests, [], `every asset request should succeed: ${failedRequests.join(", ")}`);
   assert.deepEqual(pageErrors, [], "browser runtime should not throw uncaught errors");
   console.log("Browser smoke test passed: launch, mood selection, create, reload persistence, edit, delete, feed, calendar, theme.");
