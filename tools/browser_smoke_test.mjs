@@ -569,6 +569,14 @@ try {
   await page.locator("#ct-close").click();
   await page.locator("#content-overlay").waitFor({ state: "hidden", timeout: 10000 });
 
+  // Applying a theme persists to IndexedDB asynchronously. Wait for the durable
+  // settings write before reloading so this assertion tests startup restoration,
+  // not a race between navigation and the pending storage transaction.
+  await page.waitForFunction(async () => {
+    const saved = await window.VDB.Settings.get("content_state_v1");
+    return saved && saved.skin === "lavender_dawn";
+  }, null, { timeout: 10000 });
+
   // Verify that the selected theme is restored by the app startup path.
   await page.reload();
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 15000 });
