@@ -54,6 +54,13 @@ try {
   assert.equal(await page.locator("#cal-day-title").isVisible(), true,
     "selecting a calendar day should display its day details");
 
+  // Return to the feed before continuing the existing entry lifecycle test.
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-feed").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
+
   await page.locator("#btn-nav-add").click();
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-editor");
