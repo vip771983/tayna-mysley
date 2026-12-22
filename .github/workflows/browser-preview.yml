@@ -26,11 +26,20 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install Chromium test runner
+      - name: Install Playwright test runner
         run: |
           npm init -y
           npm install --no-save playwright
-          npx playwright install --with-deps chromium
+      - name: Detect Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}-chromium
+      - name: Install Chromium system dependencies and browser
+        run: npx playwright install --with-deps chromium
       - name: Assemble preview site
         run: |
           # The app addresses its bundled files as "assets/...", so the served
