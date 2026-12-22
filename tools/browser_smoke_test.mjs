@@ -161,14 +161,14 @@ try {
     name: "foreign.json", mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify({ unrelated: true }), "utf8")
   });
-  await expect(page.locator("#backup-status")).toContainText("не найдено записей");
+  await page.waitForFunction(() => /не найдено записей/.test(document.querySelector("#backup-status")?.textContent || ""));
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 2,
     "foreign JSON must not change local entries");
   await page.locator("#backup-do-import").click();
   await page.locator("#backup-file").setInputFiles({
     name: "broken.json", mimeType: "application/json", buffer: Buffer.from("{broken", "utf8")
   });
-  await expect(page.locator("#backup-status")).toContainText("Не удалось прочитать файл");
+  await page.waitForFunction(() => /Не удалось прочитать файл/.test(document.querySelector("#backup-status")?.textContent || ""));
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 2,
     "malformed JSON must not change local entries");
   await page.evaluate(async records => {
