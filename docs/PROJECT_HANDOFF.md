@@ -443,7 +443,8 @@
 
 ### 16.2 Проверки
 
-- **Browser preview and smoke test**, run `51154725350` (#47): job `browser-smoke` — success; новый сценарий восстановления PRO прошёл. Job `deploy-pages` на момент обновления документа ещё выполнялся.
+- **Browser preview and smoke test**, run `51154725350` (#47): job `browser-smoke` — success; новый сценарий восстановления PRO прошёл. Job `deploy-pages` — success.
+- Повторный запуск на финальном тестовом коммите `df87588`, run `51154745725` (#48): `browser-smoke` — success, `deploy-pages` — success. Оба job завершены успешно.
 - **Build preview APK**, run `51154745856` (#122): completed / success. Artifact `tayna-mysley-preview-sapphire-night`, ID `17588006798`, размер 28 414 623 байта.
 - APK скачан и распакован для проверки. Внутри `assets/js/content-engine.js` присутствуют все три новые защиты: проверка прав при старте, проверка receipt при восстановлении и неперсистентный dev toggle.
 - Физическая установка на Android и проверка системного WebView не выполнялись.
