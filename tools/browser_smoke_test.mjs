@@ -291,6 +291,78 @@ try {
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 0,
     "On this day fixtures must be removed from the disposable preview database");
 
+  // Side-menu QA #4: create, search, open, rename, persist, and delete tags.
+  await page.evaluate(async () => {
+    await window.VDB.Entries.save({
+      date: new Date().toISOString().slice(0, 10), created_at: Date.now(),
+      topic: "Запись с тегом", text: "Содержимое для проверки фильтра тегов.",
+      tags: ["qa_old"]
+    });
+    await window.VDB.Entries.save({
+      date: new Date().toISOString().slice(0, 10), created_at: Date.now() - 1000,
+      topic: "Запись без нужного тега", text: "Другая запись.", tags: ["qa_other"]
+    });
+  });
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-tags").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#screen-tags").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator('#tags-list [data-tag="qa_old"]').waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#tags-search-input").fill("qa_old");
+  assert.equal(await page.locator("#tags-list [data-tag]").count(), 1,
+    "tag search should filter the list by the entered name");
+  await page.locator("#tags-list [data-tag='qa_old']").click();
+  await page.locator("#screen-tag").waitFor({ state: "visible", timeout: 10000 });
+  assert.match(await page.locator("#tag-entries").innerText(), /Запись с тегом/,
+    "opening a tag should show entries assigned to it");
+  assert.doesNotMatch(await page.locator("#tag-entries").innerText(), /Запись без нужного тега/,
+    "tag detail must not show unrelated entries");
+  page.once("dialog", dialog => dialog.accept("qa_renamed"));
+  await page.locator("#btn-tag-rename").click();
+  await page.waitForFunction(() => document.querySelector("#tag-title")?.textContent === "#qa_renamed",
+    null, { timeout: 10000 });
+  const renamedFixture = await page.evaluate(async () => {
+    const rows = await window.VDB.Entries.all();
+    return rows.find(e => e.topic === "Запись с тегом")?.tags || [];
+  });
+  assert.deepEqual(renamedFixture, ["qa_renamed"],
+    "renaming a tag must update its linked diary entries");
+  await page.locator("#btn-tag-back").click();
+  await page.waitForFunction(() => !document.querySelector("#screen-tag")?.classList.contains("nav-in"), null,
+    { timeout: 10000 }).catch(() => {});
+  await page.locator("#screen-tags").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#tags-search-input").fill("qa_renamed");
+  await page.locator('#tags-list [data-tag="qa_renamed"]').waitFor({ state: "visible", timeout: 10000 });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#screen-main");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 20000 });
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-tags").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#screen-tags").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator('#tags-list [data-tag="qa_renamed"]').waitFor({ state: "visible", timeout: 10000 });
+  await page.locator('#tags-list [data-tag="qa_renamed"]').click();
+  await page.locator("#screen-tag").waitFor({ state: "visible", timeout: 10000 });
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#btn-tag-del").click();
+  await page.locator("#screen-tags").waitFor({ state: "visible", timeout: 10000 });
+  const tagsAfterDelete = await page.evaluate(async () => {
+    const rows = await window.VDB.Entries.all();
+    return rows.find(e => e.topic === "Запись с тегом")?.tags || [];
+  });
+  assert.deepEqual(tagsAfterDelete, [],
+    "deleting a tag must remove it from all associated entries");
+  assert.equal(await page.locator('#tags-list [data-tag="qa_renamed"]').count(), 0,
+    "deleted tag must disappear from the tag catalog");
+  await page.locator("#btn-tags-back").click();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
+  await page.evaluate(() => window.VDB.Entries.clear());
+  await page.evaluate(() => window.VDB.Settings.del("custom_tags"));
+
   await page.locator("#btn-nav-cal").click();
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-calendar");
