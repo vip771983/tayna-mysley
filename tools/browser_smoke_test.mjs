@@ -156,6 +156,9 @@ try {
 
   // A foreign JSON file and malformed JSON must be rejected without changing entries.
   await page.locator('[data-backup-act="done"]').click();
+  await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
+  await page.evaluate(() => window.VedaApp.openBackupScreen());
+  await page.locator("#backup-popup").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#backup-do-import").click();
   await page.locator("#backup-file").setInputFiles({
     name: "foreign.json", mimeType: "application/json",
