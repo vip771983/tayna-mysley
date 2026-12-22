@@ -2653,7 +2653,7 @@ class FilterEngine {
             let got = 0;
             btn.textContent = '0/' + ids.length;
             for (const sid of ids) {
-              try { const u = await app.loader.remoteAsset(`assets/stickers/${pack.identify}/${sid}.webp`); if (u) got++; } catch (e) { /* нет арта — считаем попытку */ }
+              try { const u = await stickerAsset(pack.identify, sid); if (u) got++; } catch (e) { /* нет арта — считаем попытку */ }
               btn.textContent = (Number(btn.textContent.split('/')[0]) + 1) + '/' + ids.length;
             }
             delete btn.dataset.busy;
