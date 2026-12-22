@@ -310,6 +310,10 @@ try {
   await page.locator("#screen-tags").waitFor({ state: "visible", timeout: 10000 });
   await page.locator('#tags-list [data-tag="qa_old"]').waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#tags-search-input").fill("qa_old");
+  await page.waitForFunction(() => document.querySelector("#tags-all-title")?.textContent === "Найдено тегов: 1",
+    null, { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelectorAll("#tags-list [data-tag]").length === 1,
+    null, { timeout: 10000 });
   assert.equal(await page.locator("#tags-list [data-tag]").count(), 1,
     "tag search should filter the list by the entered name");
   await page.locator("#tags-list [data-tag='qa_old']").click();
