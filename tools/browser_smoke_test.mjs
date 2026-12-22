@@ -633,7 +633,7 @@ try {
   assert.equal(await page.locator("#st-body .st-page-grid .st-page-cell").count(), 36,
     "the Basic pack detail page should show all 36 stickers");
   await page.locator("#st-body .st-page-grid .st-page-cell").first().click();
-  await page.locator("#toast").filter({ hasText: "Стикер вставляется в записи" }).waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#content-toast").filter({ hasText: "Стикер вставляется в записи" }).waitFor({ state: "visible", timeout: 10000 });
   assert.equal(await page.locator("#screen-editor").isVisible(), false,
     "tapping a sticker in the mall must not insert it directly into an entry");
   await page.locator("#st-page-back").click();
