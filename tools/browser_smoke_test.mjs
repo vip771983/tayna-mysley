@@ -649,7 +649,7 @@ try {
     null, { timeout: 10000 });
 
   await page.locator('#st-body .st-row[data-pack-id="emotion"] .st-dl').click();
-  await page.locator("#toast").filter({ hasText: "Пак «Базовые» загружен" }).waitFor({ state: "visible", timeout: 15000 });
+  await page.locator("#content-toast").filter({ hasText: "Пак «Базовые» загружен" }).waitFor({ state: "visible", timeout: 15000 });
   await page.waitForFunction(() =>
     document.querySelector('#st-body .st-row[data-pack-id="emotion"] .st-row-badge')?.textContent.trim() === "Готово",
     null, { timeout: 10000 });
