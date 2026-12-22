@@ -1,5 +1,5 @@
 name: Browser preview and smoke test
-# Keep the preview workflow path-triggered for browser smoke validation. QA trigger revision: 5.
+# Keep the preview workflow path-triggered for browser smoke validation. QA trigger revision: 6.
 
 on:
   push:
