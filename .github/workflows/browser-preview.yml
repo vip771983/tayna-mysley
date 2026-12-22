@@ -1,4 +1,5 @@
 name: Browser preview and smoke test
+# Keep the preview workflow path-triggered for browser smoke validation.
 
 on:
   push:
