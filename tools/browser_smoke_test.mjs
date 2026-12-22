@@ -124,6 +124,60 @@ try {
   assert.match(await page.locator("#entry-editor").innerText(), /редактирование подтверждено/,
     "restored entry content should match the exported content");
 
+  // Merge adds new records but skips duplicate IDs without overwriting local content.
+  await page.evaluate(() => window.VedaApp.openBackupScreen());
+  await page.locator("#backup-popup").waitFor({ state: "visible", timeout: 10000 });
+  const mergePayload = {
+    app: "veda-diary", kind: "mindlog-backup", version: 1,
+    entries: [
+      { id: entryId, text: "ДУБЛЬ: не должен перезаписать запись", created_at: Date.now() },
+      { text: "Импортированная запись для проверки режима Дополнить", created_at: Date.now() }
+    ]
+  };
+  await page.locator("#backup-file").setInputFiles({
+    name: "smoke-merge.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(mergePayload), "utf8")
+  });
+  await page.locator('[data-backup-act="merge"]').waitFor({ state: "visible", timeout: 10000 });
+  await page.locator('[data-backup-act="merge"]').click();
+  await page.getByText(/Добавлено записей:/).waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 2,
+    "merge should add only the previously unseen record");
+  const mergeState = await page.evaluate(async id => {
+    const rows = await window.VDB.Entries.all();
+    return {
+      original: rows.find(row => Number(row.id) === Number(id))?.text || "",
+      added: rows.some(row => /Импортированная запись для проверки режима Дополнить/.test(row.text || ""))
+    };
+  }, entryId);
+  assert.match(mergeState.original, /редактирование подтверждено/,
+    "merge must not overwrite an existing record with a duplicate ID");
+  assert.equal(mergeState.added, true, "merge should retain a new record");
+
+  // A foreign JSON file and malformed JSON must be rejected without changing entries.
+  await page.locator('[data-backup-act="done"]').click();
+  await page.locator("#backup-do-import").click();
+  await page.locator("#backup-file").setInputFiles({
+    name: "foreign.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ unrelated: true }), "utf8")
+  });
+  await expect(page.locator("#backup-status")).toContainText("не найдено записей");
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 2,
+    "foreign JSON must not change local entries");
+  await page.locator("#backup-do-import").click();
+  await page.locator("#backup-file").setInputFiles({
+    name: "broken.json", mimeType: "application/json", buffer: Buffer.from("{broken", "utf8")
+  });
+  await expect(page.locator("#backup-status")).toContainText("Не удалось прочитать файл");
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 2,
+    "malformed JSON must not change local entries");
+  await page.evaluate(async records => {
+    await window.VDB.Entries.clear();
+    await window.VDB.Entries.saveMany(records);
+  }, backupJson.entries);
+  await page.locator("#backup-close").click();
+  await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
+
   page.once("dialog", dialog => dialog.accept());
   await page.locator("#btn-delete").click();
   await page.locator("#toast").filter({ hasText: "Удалено" }).waitFor({ state: "visible", timeout: 10000 });
