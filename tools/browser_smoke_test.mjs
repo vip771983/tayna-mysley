@@ -228,6 +228,12 @@ try {
 
   // Side-menu QA #3: "On this day" must show an empty state, then only
   // past entries with today's month/day, and open the selected diary entry.
+  // The preceding deletion flow can leave the account screen as the active
+  // navigation origin; return to the feed using that screen's own back control.
+  if (await page.locator("#screen-account").isVisible()) {
+    await page.locator("#btn-account-back").click();
+    await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
+  }
   await page.locator("#btn-burger").click();
   await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#dr-onthisday").click();
@@ -236,6 +242,9 @@ try {
   assert.match(await page.locator("#otd-list").innerText(), /Пока пусто/,
     "On this day should explain the empty state when there are no matching entries");
   await page.locator("#btn-otd-back").click();
+  if (await page.locator("#screen-account").isVisible()) {
+    await page.locator("#btn-account-back").click();
+  }
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
 
   const onThisDayFixtures = await page.evaluate(async () => {
@@ -277,6 +286,9 @@ try {
   await page.locator("#btn-detail-back").click();
   await page.locator("#screen-onthisday").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#btn-otd-back").click();
+  if (await page.locator("#screen-account").isVisible()) {
+    await page.locator("#btn-account-back").click();
+  }
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
   await page.evaluate(() => window.VDB.Entries.clear());
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 0,
