@@ -43,6 +43,48 @@ try {
   });
   await page.getByText("Проверка браузера", { exact: false }).first().waitFor({ timeout: 10000 });
 
+  // Verify persistence across a full page reload, then edit and delete the
+  // same record through the application's normal editor controls.
+  const entryId = await page.evaluate(() => window.VedaApp.lastEntryId());
+  assert.ok(entryId, "saved entry should have an IndexedDB id");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#screen-main");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 20000 });
+
+  await page.evaluate(id => window.VedaApp.openEditor(id), entryId);
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#screen-editor");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 10000 });
+  assert.match(await page.locator("#entry-editor").innerText(), /сохранение в IndexedDB работает/,
+    "entry content should survive reload");
+
+  await page.locator("#entry-editor").fill("Тестовая запись: редактирование подтверждено.");
+  await page.locator("#btn-save").click();
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#screen-main");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 10000 });
+
+  await page.evaluate(id => window.VedaApp.openEditor(id), entryId);
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#screen-editor");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 10000 });
+  assert.match(await page.locator("#entry-editor").innerText(), /редактирование подтверждено/,
+    "edited content should be persisted");
+
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator("#btn-delete").click();
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#screen-main");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 10000 });
+  const remaining = await page.evaluate(() => window.VedaApp.entriesCount());
+  assert.equal(remaining, 0, "deleted entry should be removed from IndexedDB");
+
   await page.locator("#btn-nav-cal").click();
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-calendar");
@@ -58,7 +100,7 @@ try {
 
   assert.deepEqual(failedRequests, [], `every asset request should succeed: ${failedRequests.join(", ")}`);
   assert.deepEqual(pageErrors, [], "browser runtime should not throw uncaught errors");
-  console.log("Browser smoke test passed: launch, editor, mood selection, save, feed, calendar, theme.");
+  console.log("Browser smoke test passed: launch, mood selection, create, reload persistence, edit, delete, feed, calendar, theme.");
 } finally {
   await browser.close();
 }
