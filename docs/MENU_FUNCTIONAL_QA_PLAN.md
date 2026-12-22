@@ -38,3 +38,4 @@
 ## Журнал
 - 2026-12-22: инвентаризация сверена с `NAV_ITEMS` и `runNavItem()` в `apk-unpacked/assets/js/app.js`.
 - 2026-12-22: пункт 1 «Лента» — PASS для навигации из бокового меню (workflow `51161359438`, browser-smoke success).
+- 2026-12-22: пункт 2 «Календарь» — PASS по перечисленным сценариям (workflow `51162604678`, browser-smoke success; commit `1140cb1239402a11f72e03fdc299904e08b82911`).
