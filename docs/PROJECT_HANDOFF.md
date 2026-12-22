@@ -464,4 +464,4 @@
 - Коммит `a2ecdb2` заставляет Playwright ждать завершения инициализации приложения после каждого reload, используя событие `mindlog-content-ready`.
 - **Browser preview and smoke test**, run `51155487040` (#50): job `browser-smoke` — success. Пройдены проверки: fake receipt отклоняется при восстановлении и при старте, trial восстанавливается вручную и автоматически, серверно подтверждённый код восстанавливается, dev toggle не записывает постоянный доступ.
 - **Build preview APK**, run `51155487012` (#126): completed / success. Artifact ID `17587704702`, размер 28 414 619 байт; APK скачан, содержимое проверено, содержит актуальную защиту PRO.
-- На момент обновления документа job `deploy-pages` run `51155487040` ещё выполнялся; browser smoke уже завершён успешно.
+- Job `deploy-pages` run `51155487040` (#50) также завершился **success**: browser preview опубликован, оба job workflow прошли.
