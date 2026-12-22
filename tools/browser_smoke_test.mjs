@@ -599,6 +599,90 @@ try {
     null, { timeout: 10000 });
   console.log("PASS: theme categories, catalog counts, Free/Premium gating, preview, apply, and persistence verified");
 
+  // Side-menu QA #8: sticker mall, pack detail, download state, and persistence.
+  const previousDownloadedPacks = await page.evaluate(async () => {
+    const value = await window.VDB.Settings.get("downloaded_packs");
+    return Array.isArray(value) ? value : null;
+  });
+  await page.evaluate(() => window.VDB.Settings.set("downloaded_packs", []));
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-stickers").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#sticker-overlay").waitFor({ state: "visible", timeout: 10000 });
+  assert.deepEqual(await page.locator("#st-tabs .ct-tab").allInnerTexts(),
+    ["Все стикеры", "Мой стикер"],
+    "sticker mall should expose the two agreed tabs");
+  await page.waitForFunction(() => document.querySelectorAll("#st-body .st-row").length === 6,
+    null, { timeout: 15000 });
+  assert.deepEqual(await page.locator("#st-body .st-row .st-row-name").allInnerTexts(),
+    ["Базовые", "Пиксельные", "Уютный дом", "Зверята", "Путешествия и море", "Природа и времена года"],
+    "sticker mall should show the six bundled packs in catalog order");
+  await page.waitForFunction(() => {
+    const imgs = Array.from(document.querySelectorAll("#st-body .st-row .st-th:first-child"));
+    return imgs.length === 6 && imgs.every(img => img.complete && img.naturalWidth > 0);
+  }, null, { timeout: 15000 });
+
+  const basePack = page.locator('#st-body .st-row[data-pack-id="emotion"]');
+  assert.equal((await basePack.locator(".st-row-badge").innerText()).trim(), "Свободный",
+    "the bundled Emotion pack should be available without PRO");
+  await basePack.click();
+  await page.locator("#st-page-title").waitFor({ state: "visible", timeout: 10000 });
+  assert.equal((await page.locator(".st-page-title").innerText()).trim(), "Базовые",
+    "opening a pack should show its detail page");
+  assert.equal(await page.locator("#st-body .st-page-grid .st-page-cell").count(), 36,
+    "the Basic pack detail page should show all 36 stickers");
+  await page.locator("#st-body .st-page-grid .st-page-cell").first().click();
+  await page.locator("#toast").filter({ hasText: "Стикер вставляется в записи" }).waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.locator("#screen-editor").isVisible(), false,
+    "tapping a sticker in the mall must not insert it directly into an entry");
+  await page.locator("#st-page-back").click();
+  await page.waitForFunction(() => document.querySelectorAll("#st-body .st-row").length === 6,
+    null, { timeout: 10000 });
+
+  await page.locator('#st-tabs .ct-tab[data-tab="mine"]').click();
+  await page.locator("#st-go-mall").waitFor({ state: "visible", timeout: 10000 });
+  assert.match(await page.locator("#st-body").innerText(), /Пока ничего не скачано/,
+    "My Sticker should show the empty state before a pack is added");
+  await page.locator("#st-go-mall").click();
+  await page.waitForFunction(() => document.querySelectorAll("#st-body .st-row").length === 6,
+    null, { timeout: 10000 });
+
+  await page.locator('#st-body .st-row[data-pack-id="emotion"] .st-dl').click();
+  await page.locator("#toast").filter({ hasText: "Пак «Базовые» загружен" }).waitFor({ state: "visible", timeout: 15000 });
+  await page.waitForFunction(() =>
+    document.querySelector('#st-body .st-row[data-pack-id="emotion"] .st-row-badge')?.textContent.trim() === "Готово",
+    null, { timeout: 10000 });
+  assert.deepEqual(await page.evaluate(() => window.VDB.Settings.get("downloaded_packs")),
+    ["emotion"], "adding a sticker pack should persist its id in Settings");
+
+  await page.locator('#st-tabs .ct-tab[data-tab="mine"]').click();
+  await page.locator('#st-body .st-row[data-pack-id="emotion"]').waitFor({ state: "visible", timeout: 10000 });
+  assert.equal((await page.locator('#st-body .st-row[data-pack-id="emotion"] .st-row-badge').innerText()).trim(),
+    "Готово", "downloaded pack should appear in My Sticker");
+
+  // Confirm that the added pack survives a cold app restart.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__mindlogContentReady === true, null, { timeout: 20000 });
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 15000 });
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-stickers").click();
+  await page.locator("#sticker-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator('#st-tabs .ct-tab[data-tab="mine"]').click();
+  await page.locator('#st-body .st-row[data-pack-id="emotion"]').waitFor({ state: "visible", timeout: 10000 });
+  assert.equal((await page.locator('#st-body .st-row[data-pack-id="emotion"] .st-row-badge').innerText()).trim(),
+    "Готово", "My Sticker should restore the downloaded pack after reload");
+
+  // Restore the pre-test setting so the smoke test leaves no sticker state behind.
+  await page.evaluate(async previous => {
+    if (previous) await window.VDB.Settings.set("downloaded_packs", previous);
+    else await window.VDB.Settings.del("downloaded_packs");
+  }, previousDownloadedPacks);
+  await page.locator("#st-close").click();
+  await page.locator("#sticker-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  console.log("PASS: sticker mall tabs, six bundled packs, pack details, download, My Sticker, and reload persistence verified");
+
   await page.locator("#btn-nav-cal").click();
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-calendar");
