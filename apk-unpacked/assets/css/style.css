@@ -428,13 +428,6 @@ body { overflow-x: hidden; }
   justify-content: center;
   background: var(--card);
 }
-.btn-tg {
-  background: linear-gradient(135deg, #2AABEE, #229ED9);
-  color: #fff;
-  border: 0;
-}
-.btn-tg .oauth-ico { background: rgba(255,255,255,0.22); color: #fff; }
-.tg-hint { margin: 12px 0 0; text-align: center; }
 .oauth-ico {
   display: inline-flex;
   align-items: center;

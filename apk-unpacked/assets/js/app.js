@@ -1077,53 +1077,6 @@ function emojiImgHtml(emoji, cls) {
     toast("Вы вышли");
   }
 
-  // ---------------------------------------------------------------- Telegram «по кнопке»
-  let tgPollTimer = null;
-
-  async function telegramStart() {
-    authError(null);
-    const btn = $("btn-tg-start");
-    btn.disabled = true;
-    try {
-      const res = await API.telegramStart();
-      const url = res.url || "";
-      if (window.VedaBridge && window.VedaBridge.openUrl) {
-        window.VedaBridge.openUrl(url);
-      } else {
-        window.open(url, "_blank", "noopener");
-      }
-      pollTelegramStatus(res.state, 0);
-    } catch (e) {
-      authError("Не удалось начать вход: " + (e.message || e));
-      btn.disabled = false;
-    }
-  }
-
-  async function pollTelegramStatus(state, attempt) {
-    clearTimeout(tgPollTimer);
-    if (!state) return;
-    if (attempt >= 120) {
-      $("btn-tg-start").disabled = false;
-      authError("Время ожидания истекло. Попробуйте ещё раз.");
-      return;
-    }
-    try {
-      const res = await API.telegramStatus(state);
-      if (res && res.status === "ready") {
-        $("btn-tg-start").disabled = false;
-        authError(null);
-        await setToken(res.token);
-        toast("Вход выполнен");
-        return;
-      }
-    } catch (e) {
-      $("btn-tg-start").disabled = false;
-      if (String(e.message || "").includes("already used")) return;
-      if (attempt % 6 === 0) authError("Ожидаем подтверждение в Telegram…");
-    }
-    tgPollTimer = setTimeout(() => pollTelegramStatus(state, attempt + 1), 1000);
-  }
-
   // ---------------------------------------------------------------- OAuth (Яндекс)
   async function oauthStart(provider) {
     authError(null);
@@ -7833,7 +7786,6 @@ function emojiImgHtml(emoji, cls) {
   }
 
   function bind() {
-    $("btn-tg-start").addEventListener("click", telegramStart);
     $("btn-yandex").addEventListener("click", () => oauthStart("yandex"));
 
     // v0.91: 5 табов нижней навигации (панель живёт в body — видна на всех экранах, кроме редактора/замка)

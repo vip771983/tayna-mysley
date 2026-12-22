@@ -38,8 +38,6 @@
   api.supportReport = async function () {
     return { ok: true, id: "LOCAL-PREVIEW", delivered: { email: false, telegram: false }, preview: true };
   };
-  api.telegramStart = async function () { throw new Error("В браузерном предпросмотре авторизация Telegram отключена."); };
-  api.telegramStatus = async function () { throw new Error("В браузерном предпросмотре авторизация Telegram отключена."); };
   api.oauthStart = async function () { return { url: "mock://browser-preview" }; };
   api.proRedeem = async function () { throw new Error("Покупки и промокоды отключены в предпросмотре."); };
   api.proOrderCreate = async function () { throw new Error("Платежи отключены в предпросмотре."); };
