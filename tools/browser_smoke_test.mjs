@@ -65,7 +65,7 @@ try {
   await page.locator("#btn-save").click();
   // Screen navigation starts before the async IndexedDB write finishes.
   // Wait for the app's post-write confirmation before reopening the record.
-  await page.getByText("Сохранено", { exact: true }).waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#toast").filter({ hasText: "Сохранено" }).waitFor({ state: "visible", timeout: 10000 });
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-main");
     return node && !node.classList.contains("hidden");
@@ -81,6 +81,7 @@ try {
 
   page.once("dialog", dialog => dialog.accept());
   await page.locator("#btn-delete").click();
+  await page.locator("#toast").filter({ hasText: "Удалено" }).waitFor({ state: "visible", timeout: 10000 });
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-main");
     return node && !node.classList.contains("hidden");
