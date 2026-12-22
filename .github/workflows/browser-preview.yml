@@ -59,6 +59,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
+      actions: read
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -78,6 +79,25 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      - name: Wait for Pages artifact to become available
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in $(seq 1 12); do
+            count="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | length')"
+            if [ "$count" = "1" ]; then
+              echo "Exactly one github-pages artifact is available."
+              exit 0
+            fi
+            if [ "$count" -gt 1 ]; then
+              echo "Expected one github-pages artifact, found $count."
+              exit 1
+            fi
+            echo "Pages artifact not visible yet (attempt $attempt/12); waiting."
+            sleep 5
+          done
+          echo "github-pages artifact did not become available."
+          exit 1
       - name: Publish browser preview
         id: deployment
         uses: actions/deploy-pages@v4
