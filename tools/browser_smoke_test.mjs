@@ -54,11 +54,9 @@ try {
   assert.equal(await page.locator("#cal-day-title").isVisible(), true,
     "selecting a calendar day should display its day details");
 
-  // Return to the feed before continuing the existing entry lifecycle test.
-  await page.locator("#btn-burger").click();
-  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
-  await page.locator("#dr-feed").click();
-  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  // Return through Calendar's own back control; the calendar screen intentionally
+  // covers the global burger button while it is active.
+  await page.locator("#btn-cal-back").click();
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
 
   await page.locator("#btn-nav-add").click();
