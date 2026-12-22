@@ -252,6 +252,38 @@ try {
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
     "wrong PIN must not modify encrypted diary entries");
 
+  // The secret answer is an independent recovery route for an encrypted backup.
+  await page.locator("#backup-pass").fill("incorrect recovery answer");
+  await page.locator('[data-backup-act="decrypt"]').click();
+  await page.waitForFunction(() => /Не подошёл пин\/код/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
+    "wrong recovery answer must not modify encrypted diary entries");
+
+  await page.locator("#backup-pass").fill("smoke recovery answer");
+  await page.locator('[data-backup-act="decrypt"]').click();
+  await page.locator('[data-backup-act="replace"]').waitFor({ state: "visible", timeout: 15000 });
+  await page.locator('[data-backup-act="replace"]').click();
+  await page.getByText(/Восстановлено записей:/).waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
+    "correct secret answer should decrypt and restore the backup");
+  const restoredByAnswer = await page.evaluate(async () => {
+    const rows = await window.VDB.Entries.all();
+    return rows[0]?.text || "";
+  });
+  assert.match(restoredByAnswer, /редактирование подтверждено/,
+    "secret-answer restore should preserve the encrypted entry content");
+  await page.locator('[data-backup-act="done"]').click();
+  await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
+
+  // Re-open the same encrypted backup to separately verify the PIN path.
+  await page.evaluate(() => window.VedaApp.openBackupScreen());
+  await page.locator("#backup-popup").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#backup-file").setInputFiles({
+    name: "smoke-encrypted-pin.json", mimeType: "application/json",
+    buffer: Buffer.from(encryptedText, "utf8")
+  });
+  await page.locator("#backup-pass").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#backup-pass").fill("4826");
   await page.locator('[data-backup-act="decrypt"]').click();
   await page.locator('[data-backup-act="replace"]').waitFor({ state: "visible", timeout: 15000 });
