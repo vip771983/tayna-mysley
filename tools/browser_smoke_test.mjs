@@ -303,6 +303,30 @@ try {
   await page.locator('[data-backup-act="done"]').click();
   await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
 
+  // Verify the actual lock screen across a cold page reload: wrong PIN is
+  // rejected, the correct PIN unlocks the encrypted diary and preserves data.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
+  await page.locator("#lock-pin").fill("0000");
+  await page.locator("#lock-submit").click();
+  await page.locator("#lock-error").waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await page.locator("#lock-overlay").evaluate(el => !el.classList.contains("hidden")), true,
+    "wrong PIN must keep the diary locked");
+  await page.locator("#lock-pin").fill("4826");
+  await page.locator("#lock-submit").click();
+  await page.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#screen-main");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 15000 });
+  await page.evaluate(id => window.VedaApp.openEditor(id), entryId);
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#screen-editor");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 10000 });
+  assert.match(await page.locator("#entry-editor").innerText(), /редактирование подтверждено/,
+    "correct PIN must unlock and preserve encrypted entry content");
+
   // Remove the test lock so the remaining startup and PRO checks run unlocked.
   await page.evaluate(() => window.VedaApp.openLock());
   await page.locator("#lock-popup").waitFor({ state: "visible", timeout: 10000 });
