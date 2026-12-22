@@ -24,6 +24,19 @@ try {
   }, null, { timeout: 20000 });
 
   assert.equal(await page.locator("#veda-preview-toolbar").count(), 1, "preview toolbar should be visible");
+
+  // Side-menu QA #1: the Feed item must close the drawer and return to the feed.
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-feed").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#screen-main");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 10000 });
+  assert.equal(await page.locator("#screen-main").isVisible(), true,
+    "drawer Feed item should return to the main feed");
+
   await page.locator("#btn-nav-add").click();
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-editor");
