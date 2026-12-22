@@ -349,6 +349,7 @@ try {
   await page.locator("#screen-tag").waitFor({ state: "visible", timeout: 10000 });
   page.once("dialog", dialog => dialog.accept());
   await page.locator("#btn-tag-del").click();
+  await page.locator("#toast").filter({ hasText: "Тег «qa_renamed» удалён" }).waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#screen-tags").waitFor({ state: "visible", timeout: 10000 });
   const tagsAfterDelete = await page.evaluate(async () => {
     const rows = await window.VDB.Entries.all();
