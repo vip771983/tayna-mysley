@@ -142,6 +142,18 @@ try {
   assert.equal(appliedSkin, "art_deco_city", "theme should apply from the bundled catalog");
   await page.waitForTimeout(1200);
 
+  // A local placeholder must never grant paid PRO without a confirmed order.
+  await page.evaluate(() => window.MindLogContent.openPro());
+  await page.locator("#pro-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.evaluate(() => window.MindLogContent.proBillPurchase("forever"));
+  const proAfterUnconfirmedPurchase = await page.evaluate(() => window.MindLogContent.proState().pro);
+  assert.equal(proAfterUnconfirmedPurchase, false,
+    "an unconfirmed purchase must not unlock PRO");
+  assert.match(await page.locator("#pro-body").innerText(), /Оплата внутри приложения пока не подключена/,
+    "the PRO screen should explain the real bot/code purchase path");
+  assert.doesNotMatch(await page.locator("#pro-body").innerText(), /Подписка продлевается автоматически.*RuStore/,
+    "the PRO screen must not promise unavailable RuStore billing");
+
   assert.deepEqual(failedRequests, [], `every asset request should succeed: ${failedRequests.join(", ")}`);
   assert.deepEqual(pageErrors, [], "browser runtime should not throw uncaught errors");
   console.log("Browser smoke test passed: launch, mood selection, create, reload persistence, edit, delete, feed, calendar, theme.");
