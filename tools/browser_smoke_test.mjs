@@ -1,5 +1,6 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
@@ -78,6 +79,44 @@ try {
   }, null, { timeout: 10000 });
   assert.match(await page.locator("#entry-editor").innerText(), /редактирование подтверждено/,
     "edited content should be persisted");
+
+  // Exercise backup export and restore in this disposable browser profile.
+  // The smoke test has no user profile or production data attached.
+  await page.evaluate(() => window.VedaApp.openBackupScreen());
+  await page.locator("#backup-popup").waitFor({ state: "visible", timeout: 10000 });
+  const [backupDownload] = await Promise.all([
+    page.waitForEvent("download", { timeout: 10000 }),
+    page.locator("#backup-do-export").click()
+  ]);
+  const backupPath = await backupDownload.path();
+  assert.ok(backupPath, "backup export should produce a downloadable file");
+  const backupText = await readFile(backupPath, "utf8");
+  const backupJson = JSON.parse(backupText);
+  assert.equal(backupJson.kind, "mindlog-backup", "export should use the diary backup format");
+  assert.equal(backupJson.entries.length, 1, "export should contain the test entry");
+
+  // Clear only the ephemeral IndexedDB profile, then restore from the file.
+  await page.evaluate(() => window.VDB.Entries.clear());
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 0,
+    "test database should be empty before restore");
+  await page.locator("#backup-file").setInputFiles({
+    name: "smoke-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(backupText, "utf8")
+  });
+  await page.locator('[data-backup-act="replace"]').waitFor({ state: "visible", timeout: 10000 });
+  await page.locator('[data-backup-act="replace"]').click();
+  await page.getByText(/Восстановлено записей:/).waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
+    "restore should repopulate the test database");
+  await page.evaluate(() => window.VedaApp.closeBackupScreen?.());
+  await page.evaluate(id => window.VedaApp.openEditor(id), entryId);
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#screen-editor");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 10000 });
+  assert.match(await page.locator("#entry-editor").innerText(), /редактирование подтверждено/,
+    "restored entry content should match the exported content");
 
   page.once("dialog", dialog => dialog.accept());
   await page.locator("#btn-delete").click();
