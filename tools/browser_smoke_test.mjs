@@ -506,6 +506,9 @@ try {
   await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
   console.log("PASS: burger menu groups, item presence, template list, template selection, quote, and achievements verified");
 
+  // Template selection shows a toast; wait for it to leave the hit area before
+  // clicking the calendar navigation control.
+  await page.locator("#toast").waitFor({ state: "hidden", timeout: 10000 });
   await page.locator("#btn-nav-cal").click();
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-calendar");
