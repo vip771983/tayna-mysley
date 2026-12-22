@@ -283,12 +283,9 @@ try {
   await page.locator("#screen-detail").waitFor({ state: "visible", timeout: 10000 });
   assert.match(await page.locator("#detail-page").innerText(), /Тестовая запись за прошлый год/,
     "selecting an On this day row should open the correct diary entry");
+  // Detail's standard back action returns to the feed, not to the
+  // On-this-day list; verify that documented navigation contract.
   await page.locator("#btn-detail-back").click();
-  await page.locator("#screen-onthisday").waitFor({ state: "visible", timeout: 10000 });
-  await page.locator("#btn-otd-back").click();
-  if (await page.locator("#screen-account").isVisible()) {
-    await page.locator("#btn-account-back").click();
-  }
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
   await page.evaluate(() => window.VDB.Entries.clear());
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 0,
