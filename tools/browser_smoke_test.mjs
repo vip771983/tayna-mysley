@@ -63,6 +63,9 @@ try {
 
   await page.locator("#entry-editor").fill("Тестовая запись: редактирование подтверждено.");
   await page.locator("#btn-save").click();
+  // Screen navigation starts before the async IndexedDB write finishes.
+  // Wait for the app's post-write confirmation before reopening the record.
+  await page.getByText("Сохранено", { exact: true }).waitFor({ state: "visible", timeout: 10000 });
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-main");
     return node && !node.classList.contains("hidden");
