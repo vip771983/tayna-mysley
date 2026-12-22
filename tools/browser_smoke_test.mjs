@@ -204,6 +204,83 @@ try {
   assert.equal(appliedSkin, "art_deco_city", "theme should apply from the bundled catalog");
   await page.waitForTimeout(1200);
 
+  // Encrypted backup: create a disposable PIN lock, export ciphertext, reject
+  // a wrong PIN without changing data, then decrypt and restore with the right PIN.
+  await page.evaluate(async records => {
+    await window.VDB.Entries.clear();
+    await window.VDB.Entries.saveMany(records);
+  }, backupJson.entries);
+  await page.evaluate(() => window.VedaApp.openLock());
+  await page.locator("#lock-popup").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#lock-pop-pin").fill("4826");
+  await page.locator('[data-lock-act="create_next"]').click();
+  await page.locator("#lock-pop-pin").fill("4826");
+  await page.locator('[data-lock-act="create_done"]').click();
+  await page.locator("#lock-pop-answer").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#lock-pop-answer").fill("smoke recovery answer");
+  await page.locator('[data-lock-act="create_qa_done"]').click();
+  await page.locator("#lock-popup").waitFor({ state: "hidden", timeout: 15000 });
+  assert.equal(await page.evaluate(() => window.VDB.CryptoBox.has()), true,
+    "PIN setup should enable encrypted storage");
+
+  await page.evaluate(() => window.VedaApp.openBackupScreen());
+  await page.locator("#backup-popup").waitFor({ state: "visible", timeout: 10000 });
+  const [encryptedDownload] = await Promise.all([
+    page.waitForEvent("download", { timeout: 10000 }),
+    page.locator("#backup-do-export").click()
+  ]);
+  const encryptedPath = await encryptedDownload.path();
+  assert.ok(encryptedPath, "encrypted backup export should produce a file");
+  const encryptedText = await readFile(encryptedPath, "utf8");
+  const encryptedJson = JSON.parse(encryptedText);
+  assert.equal(encryptedJson.kind, "mindlog-backup-encrypted",
+    "locked diary export must use encrypted backup format");
+  assert.equal(encryptedJson.alg, "AES-GCM-256",
+    "encrypted backup must declare AES-GCM-256");
+  assert.ok(encryptedJson.wrappers?.pin, "encrypted backup must contain a PIN-wrapped key");
+  assert.ok(encryptedJson.ct && encryptedJson.iv, "encrypted backup must contain ciphertext and IV");
+
+  await page.locator("#backup-file").setInputFiles({
+    name: "smoke-encrypted.json", mimeType: "application/json",
+    buffer: Buffer.from(encryptedText, "utf8")
+  });
+  await page.locator("#backup-pass").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#backup-pass").fill("0000");
+  await page.locator('[data-backup-act="decrypt"]').click();
+  await page.waitForFunction(() => /Не подошёл пин\/код/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
+    "wrong PIN must not modify encrypted diary entries");
+
+  await page.locator("#backup-pass").fill("4826");
+  await page.locator('[data-backup-act="decrypt"]').click();
+  await page.locator('[data-backup-act="replace"]').waitFor({ state: "visible", timeout: 15000 });
+  await page.evaluate(() => window.VDB.Entries.clear());
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 0,
+    "encrypted restore test database should be empty before applying decrypted data");
+  await page.locator('[data-backup-act="replace"]').click();
+  await page.getByText(/Восстановлено записей:/).waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
+    "correct PIN should decrypt and restore the backup");
+  const restoredEncryptedText = await page.evaluate(async () => {
+    const rows = await window.VDB.Entries.all();
+    return rows[0]?.text || "";
+  });
+  assert.match(restoredEncryptedText, /редактирование подтверждено/,
+    "encrypted restore should preserve the original entry content");
+  await page.locator('[data-backup-act="done"]').click();
+  await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
+
+  // Remove the test lock so the remaining startup and PRO checks run unlocked.
+  await page.evaluate(() => window.VedaApp.openLock());
+  await page.locator("#lock-popup").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator('[data-lock-act="disable"]').click();
+  await page.locator("#lock-pop-pin").fill("4826");
+  await page.locator('[data-lock-act="disable_do"]').click();
+  await page.locator("#lock-popup").waitFor({ state: "hidden", timeout: 15000 });
+  assert.equal(await page.evaluate(() => window.VDB.CryptoBox.has()), false,
+    "test must remove encryption before subsequent startup tests");
+
   // A local placeholder must never grant paid PRO without a confirmed order.
   await page.evaluate(() => window.MindLogContent.openPro());
   await page.locator("#pro-overlay").waitFor({ state: "visible", timeout: 10000 });
