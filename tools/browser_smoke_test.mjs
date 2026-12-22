@@ -155,7 +155,6 @@ try {
     "the PRO screen must not promise unavailable RuStore billing");
 
   // A legacy local receipt from the old fake checkout must not restore paid PRO.
-  const settings = page.evaluateHandle(() => window.VDB.Settings);
   await page.evaluate(async () => {
     const future = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
     await window.VDB.Settings.set("pro", false);
