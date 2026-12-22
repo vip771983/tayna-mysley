@@ -4,6 +4,11 @@ import { readFile } from "node:fs/promises";
 
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+await page.addInitScript(() => {
+  window.addEventListener("mindlog-content-ready", () => {
+    window.__mindlogContentReady = true;
+  }, { once: true });
+});
 const pageErrors = [];
 page.on("pageerror", error => pageErrors.push(error.message));
 const failedRequests = [];
@@ -243,10 +248,11 @@ try {
     await window.VDB.Settings.del("pro_code_server_ok");
   });
   await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__mindlogContentReady === true, null, { timeout: 20000 });
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-main");
     return node && !node.classList.contains("hidden");
-  }, null, { timeout: 20000 });
+  }, null, { timeout: 10000 });
   assert.equal(await page.evaluate(() => window.MindLogContent.proState().pro), false,
     "app startup must reject a legacy local fake-purchase flag");
 
@@ -265,10 +271,11 @@ try {
     });
   });
   await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__mindlogContentReady === true, null, { timeout: 20000 });
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-main");
     return node && !node.classList.contains("hidden");
-  }, null, { timeout: 20000 });
+  }, null, { timeout: 10000 });
   assert.equal(await page.evaluate(() => {
     const state = window.MindLogContent.proState();
     return state.pro && state.trial;
