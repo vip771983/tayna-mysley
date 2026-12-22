@@ -354,7 +354,9 @@ try {
   await page.evaluate(() => window.VDB.Entries.clear());
   await page.locator("#btn-stats-back").click();
   await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
-  await page.locator("#btn-burger").waitFor({ state: "visible", timeout: 10000 });
+  // Account is a full-screen layer above the global burger; return to feed first.
+  await page.locator("#btn-account-back").click();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
 
   // Side-menu QA #6: create, search, open, rename, persist, and delete tags.
   await page.evaluate(async () => {
@@ -456,10 +458,26 @@ try {
   await page.locator("#dr-templates").click();
   await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
   await page.locator("#screen-templates").waitFor({ state: "visible", timeout: 10000 });
-  assert.ok(await page.locator("#tpl-list .tpl-card").count() > 0,
-    "Templates menu item should open a populated templates screen");
+  assert.equal(await page.locator("#tpl-list .tpl-card").count(), 8,
+    "Templates screen should render all eight available templates");
+  assert.equal((await page.locator("#tpl-list .tpl-card").first().locator(".tpl-name").innerText()).trim(),
+    "Благодарность", "first template should retain its expected title");
   await page.locator("#btn-tpl-back").click();
   await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#btn-account-back").click();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
+
+  // Reopen Templates and verify that selecting a card opens a prefilled editor.
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-templates").click();
+  await page.locator("#screen-templates").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#tpl-list .tpl-card").first().click();
+  await page.locator("#screen-editor").waitFor({ state: "visible", timeout: 10000 });
+  assert.match(await page.locator("#entry-editor").innerText(), /За что я благодарен\(а\) сегодня\?/,
+    "selecting the Gratitude template should prefill its prompt in the editor");
+  await page.locator("#btn-editor-back").click();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
 
   await page.locator("#btn-burger").click();
   await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
@@ -470,6 +488,8 @@ try {
     "Quote of the day menu item should render quote text");
   await page.locator("#btn-quote-back").click();
   await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#btn-account-back").click();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
 
   await page.locator("#btn-burger").click();
   await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
@@ -480,7 +500,7 @@ try {
     "Achievements menu item should render the achievement catalog");
   await page.locator("#btn-ach-back").click();
   await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
-  console.log("PASS: burger menu groups, item presence, templates, quote, and achievements verified");
+  console.log("PASS: burger menu groups, item presence, template list, template selection, quote, and achievements verified");
 
   await page.locator("#btn-nav-cal").click();
   await page.waitForFunction(() => {
