@@ -316,9 +316,9 @@ try {
   await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
   await page.locator("#screen-stats").waitFor({ state: "visible", timeout: 10000 });
   const readStatsSummary = () => page.locator("#stats-summary").innerText();
-  await page.waitForFunction(() => /Записей:\\s*2/.test(document.querySelector("#stats-summary")?.innerText || ""),
+  await page.waitForFunction(() => /Записей:\s*2/.test(document.querySelector("#stats-summary")?.innerText || ""),
     null, { timeout: 10000 });
-  assert.match(await readStatsSummary(), /Записей:\\s*2.*Активных дней:\\s*1/,
+  assert.match(await readStatsSummary(), /Записей:\s*2.*Активных дней:\s*1/,
     "7-day statistics should count two entries on one active day");
   const readMoodCounts = async () => page.locator("#stats-chart .stats-col .stats-count").allInnerTexts();
   let moodCounts = await readMoodCounts();
@@ -326,25 +326,25 @@ try {
   assert.equal(Number(moodCounts[1]), 1, "7-day chart should count one mood2 entry");
 
   await page.locator('#stats-seg [data-days="30"]').click();
-  await page.waitForFunction(() => /Записей:\\s*3/.test(document.querySelector("#stats-summary")?.innerText || ""),
+  await page.waitForFunction(() => /Записей:\s*3/.test(document.querySelector("#stats-summary")?.innerText || ""),
     null, { timeout: 10000 });
-  assert.match(await readStatsSummary(), /Активных дней:\\s*2/,
+  assert.match(await readStatsSummary(), /Активных дней:\s*2/,
     "30-day statistics should include the entry from ten days ago");
   moodCounts = await readMoodCounts();
   assert.equal(Number(moodCounts[2]), 1, "30-day chart should count one mood3 entry");
 
   await page.locator('#stats-seg [data-days="180"]').click();
-  await page.waitForFunction(() => /Записей:\\s*4/.test(document.querySelector("#stats-summary")?.innerText || ""),
+  await page.waitForFunction(() => /Записей:\s*4/.test(document.querySelector("#stats-summary")?.innerText || ""),
     null, { timeout: 10000 });
-  assert.match(await readStatsSummary(), /Активных дней:\\s*3/,
+  assert.match(await readStatsSummary(), /Активных дней:\s*3/,
     "180-day statistics should include the entry from forty days ago");
   moodCounts = await readMoodCounts();
   assert.equal(Number(moodCounts[1]), 2, "180-day chart should count both mood2 entries");
 
   await page.locator('#stats-seg [data-days="365"]').click();
-  await page.waitForFunction(() => /Записей:\\s*5/.test(document.querySelector("#stats-summary")?.innerText || ""),
+  await page.waitForFunction(() => /Записей:\s*5/.test(document.querySelector("#stats-summary")?.innerText || ""),
     null, { timeout: 10000 });
-  assert.match(await readStatsSummary(), /Активных дней:\\s*4/,
+  assert.match(await readStatsSummary(), /Активных дней:\s*4/,
     "365-day statistics should include all five entries across four active days");
   moodCounts = await readMoodCounts();
   assert.equal(Number(moodCounts[3]), 1, "365-day chart should count one mood4 entry");
@@ -436,6 +436,51 @@ try {
   }, null, { timeout: 10000 });
   await page.evaluate(() => window.VDB.Entries.clear());
   await page.evaluate(() => window.VDB.Settings.del("custom_tags"));
+
+  // Side-menu QA #7: verify the complete agreed burger menu tree and its screen routes.
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  const expectedMenuItems = [
+    "#dr-feed", "#dr-calendar", "#dr-onthisday", "#dr-tags", "#dr-stats",
+    "#dr-theme", "#dr-stickers", "#dr-templates", "#dr-quote", "#dr-achieve",
+    "#dr-ai", "#dr-donate", "#dr-share", "#dr-help", "#dr-settings"
+  ];
+  for (const selector of expectedMenuItems) {
+    await page.locator(selector).waitFor({ state: "visible", timeout: 10000 });
+  }
+  assert.equal(await page.locator(".drawer-group-label").count(), 3,
+    "burger menu should contain the three agreed groups");
+  assert.deepEqual(await page.locator(".drawer-group-label").allInnerTexts(),
+    ["📔 Дневник", "🎨 Оформление", "✨ Прочее"],
+    "burger menu groups should keep the agreed order and names");
+  await page.locator("#dr-templates").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#screen-templates").waitFor({ state: "visible", timeout: 10000 });
+  assert.ok(await page.locator("#tpl-list .tpl-card").count() > 0,
+    "Templates menu item should open a populated templates screen");
+  await page.locator("#btn-tpl-back").click();
+  await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
+
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-quote").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#screen-quote").waitFor({ state: "visible", timeout: 10000 });
+  assert.ok((await page.locator("#quote-text").innerText()).trim().length > 0,
+    "Quote of the day menu item should render quote text");
+  await page.locator("#btn-quote-back").click();
+  await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
+
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-achieve").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#screen-achieve").waitFor({ state: "visible", timeout: 10000 });
+  assert.ok(await page.locator("#achieve-grid .ach-card").count() >= 10,
+    "Achievements menu item should render the achievement catalog");
+  await page.locator("#btn-ach-back").click();
+  await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
+  console.log("PASS: burger menu groups, item presence, templates, quote, and achievements verified");
 
   await page.locator("#btn-nav-cal").click();
   await page.waitForFunction(() => {
