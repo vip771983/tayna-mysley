@@ -3116,15 +3116,15 @@ class FilterEngine {
   /** Главная строка CTA: триал доступен только один раз. */
   function proCtaText() {
     const trialUsed = !!(app.dom.proTrialStart);
-    return trialUsed ? 'Оформить подписку ›' : 'Начать пробный период ›';
+    return trialUsed ? 'Получить код PRO ›' : 'Начать пробный период ›';
   }
-  /** Подпись под CTA — от тарифа и статуса. */
+  /** Подпись под CTA — без обещания неподключённой оплаты. */
   function proCtaSub(plan) {
     const trialUsed = !!(app.dom.proTrialStart);
-    if (!trialUsed) return `${PRO_TRIAL_DAYS} дня бесплатного пробного периода, затем ` + proPlanSub(plan).replace(/^затем /, '');
-    if (proStatus === 'trial_ended') return 'Пробный период закончился — оформите подписку';
-    if (proStatus === 'sub_ended') return 'Подписка закончилась — оформите заново';
-    return proPlanSub(plan);
+    if (!trialUsed) return `${PRO_TRIAL_DAYS} дня бесплатного пробного периода, затем оформление выбранного тарифа через бота и активация кода.`;
+    if (proStatus === 'trial_ended') return 'Пробный период закончился — получите код в боте и активируйте его здесь';
+    if (proStatus === 'sub_ended') return 'Доступ закончился — получите новый код в боте';
+    return 'После пробного периода получите код выбранного тарифа в боте.';
   }
 
   function buildProOverlay() {
@@ -3519,9 +3519,7 @@ class FilterEngine {
     }
 
     body.append(el('div', { class: 'pro-note' },
-      'Оплата через RuStore. Подписка продлевается автоматически, отменить можно в любой момент в RuStore → «Подписки». '
-      + `Пробный период ${PRO_TRIAL_DAYS} дня, списание — по выбранному тарифу. `
-      + '(TODO: биллинг RuStore в 0.85 не подключён — оплата имитируется локально.)'));
+      `Пробный период — ${PRO_TRIAL_DAYS} дня. Для оформления выбранного тарифа получите заказ в боте, завершите оплату там и активируйте выданный код на этом экране. Встроенная оплата RuStore пока не подключена.`));
 
     body.append(el('div', { class: 'pro-links' }, [
       el('button', { class: 'pro-link', id: 'pro-terms', onclick: () => toast('Условия использования — откроются на сайте (TODO)') }, 'Условия'),
@@ -3578,24 +3576,14 @@ class FilterEngine {
     return proStatus;
   }
 
-  /** Точка подключения биллинга RuStore. TODO: подключить RuStore Pay SDK (BillingClient),
-   *  пробный период — через их `purchaseWithTrial`. Пока (ТЗ 08:40, п.3) локально имитируем успех:
-   *  месячный/годовой → PRO до +30/+365 дней, «навсегда» → бессрочно. Рекламных/платёжных SDK нет. */
+  /** Защита от фиктивной покупки: PRO выдаётся только после подтверждения заказа сервером
+   *  (proOrderCheck) или валидного промокода. Платёжный SDK пока не подключён. */
   async function proBillPurchase(planId) {
     const plan = PRO_PLANS.find((p) => p.id === planId) || PRO_PLANS.find((p) => p.id === proPlanId) || PRO_PLANS[0];
-    proError = '';
-    // --- TODO(RuStore): здесь вызов оплаты, ответ — это «успех»
-    const forever = plan.id === 'forever';
-    await setPro(true, {
-      plan: plan.id, trial: false, forever,
-      until: forever ? null : proAddDays(PRO_PLAN_DAYS[plan.id] || 365),
-      autorenew: !forever, silent: true,
-    });
-    await proRecompute({ silent: true });
-    settingsSet(PRO_PLAN_SETTING, plan.id);
     proPlanId = plan.id;
-    toast(forever ? 'Оплата прошла (имитация): PRO навсегда' : `Оплата прошла (имитация): ${plan.title} — PRO на ${PRO_PLAN_DAYS[plan.id]} дн.`);
-    renderPro(app.dom.proBody);
+    proError = 'Оплата внутри приложения пока не подключена. Получите код выбранного тарифа через бота и активируйте его здесь.';
+    toast('Покупка пока доступна через бота и промокод');
+    if (app.dom.proBody) renderPro(app.dom.proBody);
     return proStatus;
   }
 
@@ -3612,10 +3600,10 @@ class FilterEngine {
     return proState();
   }
 
-  /** CTA: пока триал не использован — старт триала, иначе покупка выбранного тарифа. */
+  /** CTA: сначала пробный период, после него — реальный заказ через бота. */
   async function proCtaAction() {
     if (!app.dom.proTrialStart) return startProTrial();
-    return proBillPurchase(proPlanId);
+    return proGetCode();
   }
 
   /** «Восстановить»: поднимаем состояние из сохранённых ключей (ТЗ 08:40, п.5). */
