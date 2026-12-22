@@ -506,20 +506,88 @@ try {
   await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
   console.log("PASS: burger menu groups, item presence, template list, template selection, quote, and achievements verified");
 
-  // Template selection shows a toast; wait for it to leave the hit area before
-  // clicking the calendar navigation control.
+  // Return from the account layer before opening the next top-level section.
+  await page.locator("#btn-account-back").click();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#toast").waitFor({ state: "hidden", timeout: 10000 });
+
+  // Themes: category tabs, catalog grids, Free/Premium badges, preview and apply.
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-theme").click();
+  await page.locator("#content-overlay").waitFor({ state: "visible", timeout: 10000 });
+  assert.deepEqual(await page.locator("#ct-tabs .ct-tab").allInnerTexts(),
+    ["Горячий", "Тёмный", "Светлый", "Цвет"],
+    "Themes should expose the four agreed categories in order");
+
+  await page.locator('#ct-tabs .ct-tab[data-tab="hot"]').click();
+  await page.waitForFunction(() => document.querySelectorAll("#ct-body .ct-tile[data-skin-id]").length === 48,
+    null, { timeout: 10000 });
+  await page.locator('#ct-tabs .ct-tab[data-tab="dark"]').click();
+  await page.waitForFunction(() => document.querySelectorAll("#ct-body .ct-tile[data-skin-id]").length === 23,
+    null, { timeout: 10000 });
+  const premiumTheme = page.locator('#ct-body .ct-tile[data-skin-id="art_deco_city"]');
+  await premiumTheme.waitFor({ state: "visible", timeout: 10000 });
+  assert.equal((await premiumTheme.locator(".ct-badge").innerText()).trim(), "PRO",
+    "Art Deco City should be marked as Premium for a Free account");
+  assert.equal(await page.evaluate(() => window.MindLogContent.isPro()), false,
+    "theme access test should run without enabling paid access");
+  await premiumTheme.click();
+  await page.locator("#pro-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#pro-close").click();
+  await page.locator("#pro-overlay").waitFor({ state: "hidden", timeout: 10000 });
+
+  await page.locator('#ct-tabs .ct-tab[data-tab="light"]').click();
+  await page.waitForFunction(() => document.querySelectorAll("#ct-body .ct-tile[data-skin-id]").length === 26,
+    null, { timeout: 10000 });
+  await page.locator('#ct-tabs .ct-tab[data-tab="color"]').click();
+  await page.waitForFunction(() => document.querySelectorAll("#ct-body .ct-tile[data-bg-id]").length > 0,
+    null, { timeout: 10000 });
+
+  // Apply the free Lavender Dawn theme through the actual preview UI.
+  await page.locator('#ct-tabs .ct-tab[data-tab="hot"]').click();
+  const freeTheme = page.locator('#ct-body .ct-tile[data-skin-id="lavender_dawn"]');
+  await freeTheme.waitFor({ state: "visible", timeout: 10000 });
+  assert.equal((await freeTheme.locator(".ct-badge").innerText()).trim(), "Свободный",
+    "Lavender Dawn should be marked as free");
+  assert.ok(await freeTheme.evaluate(node => !!node.style.getPropertyValue("--skin-bg")),
+    "theme tile should receive its palette variables");
+  await freeTheme.click();
+  await page.locator("#ct-preview").waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.MindLogContent.previewState().id), "lavender_dawn",
+    "selecting a free theme should open its preview without applying it immediately");
+  await page.locator("#pv-apply").click();
+  await page.waitForFunction(() =>
+    document.documentElement.getAttribute("data-content-skin") === "lavender_dawn",
+    null, { timeout: 10000 });
+  const persistedTheme = await page.evaluate(() => {
+    const value = JSON.parse(localStorage.getItem("mindlog_skin_boot") || "null");
+    return value && value.identify;
+  });
+  assert.equal(persistedTheme, "lavender_dawn",
+    "applying a theme should persist its startup snapshot");
+  await page.locator("#ct-close").click();
+  await page.locator("#content-overlay").waitFor({ state: "hidden", timeout: 10000 });
+
+  // Verify that the selected theme is restored by the app startup path.
+  await page.reload();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 15000 });
+  await page.waitForFunction(() =>
+    document.documentElement.getAttribute("data-content-skin") === "lavender_dawn",
+    null, { timeout: 15000 });
+  assert.equal(await page.evaluate(() => window.MindLogContent.state.skin), "lavender_dawn",
+    "the selected theme should be restored after reload");
+  await page.evaluate(() => window.MindLogContent.resetSkin());
+  await page.waitForFunction(() =>
+    !document.documentElement.hasAttribute("data-content-skin"),
+    null, { timeout: 10000 });
+  console.log("PASS: theme categories, catalog counts, Free/Premium gating, preview, apply, and persistence verified");
+
   await page.locator("#btn-nav-cal").click();
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-calendar");
     return node && !node.classList.contains("hidden");
   }, null, { timeout: 10000 });
-
-  const appliedSkin = await page.evaluate(async () => {
-    await window.MindLogContent.applySkin("art_deco_city", { silent: true });
-    return document.documentElement.getAttribute("data-content-skin");
-  });
-  assert.equal(appliedSkin, "art_deco_city", "theme should apply from the bundled catalog");
   await page.waitForTimeout(1200);
 
   // Encrypted backup: create a disposable PIN lock, export ciphertext, reject
