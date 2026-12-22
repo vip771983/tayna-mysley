@@ -23,13 +23,14 @@ try {
     const node = document.querySelector("#screen-editor");
     return node && !node.classList.contains("hidden");
   });
-  // The «+» button opens the editor and, by design, also pops the mood bubble
-  // over the whole screen (v0.34) so the mood can be picked before typing.
-  // A real user taps outside the bubble to dismiss it; do the same before
-  // touching the form, otherwise the dimmed overlay swallows the save click.
+
+  // New-entry flow intentionally opens the mood picker. Exercise its real
+  // selection path instead of clicking an arbitrary screen coordinate.
   const moodPopup = page.locator("#mood-popup");
   await moodPopup.waitFor({ state: "visible", timeout: 10000 });
-  await page.mouse.click(8, 420);
+  const firstMood = moodPopup.locator(".m-opt").first();
+  await firstMood.waitFor({ state: "visible", timeout: 10000 });
+  await firstMood.click();
   await moodPopup.waitFor({ state: "hidden", timeout: 10000 });
 
   await page.locator("#topic-input").fill("Проверка браузера");
@@ -48,9 +49,6 @@ try {
     return node && !node.classList.contains("hidden");
   }, null, { timeout: 10000 });
 
-  // A theme must apply from the bundled catalog and pull its artwork from the
-  // same tree that is served, otherwise the published preview looks fine while
-  // every illustration silently 404s.
   const appliedSkin = await page.evaluate(async () => {
     await window.MindLogContent.applySkin("art_deco_city", { silent: true });
     return document.documentElement.getAttribute("data-content-skin");
@@ -60,7 +58,7 @@ try {
 
   assert.deepEqual(failedRequests, [], `every asset request should succeed: ${failedRequests.join(", ")}`);
   assert.deepEqual(pageErrors, [], "browser runtime should not throw uncaught errors");
-  console.log("Browser smoke test passed: launch, editor, save, feed, calendar.");
+  console.log("Browser smoke test passed: launch, editor, mood selection, save, feed, calendar, theme.");
 } finally {
   await browser.close();
 }
