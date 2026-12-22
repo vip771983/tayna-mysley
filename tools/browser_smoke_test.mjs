@@ -365,6 +365,10 @@ try {
     "deleted tag must disappear from the tag catalog");
   await page.locator("#btn-tags-back").click();
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#toast").waitFor({ state: "hidden", timeout: 10000 });
+  await page.waitForFunction(() => {
+    return !Array.from(document.querySelectorAll(".screen")).some(node => node.classList.contains("nav-in"));
+  }, null, { timeout: 10000 });
   await page.evaluate(() => window.VDB.Entries.clear());
   await page.evaluate(() => window.VDB.Settings.del("custom_tags"));
 
