@@ -154,6 +154,80 @@ try {
   assert.doesNotMatch(await page.locator("#pro-body").innerText(), /Подписка продлевается автоматически.*RuStore/,
     "the PRO screen must not promise unavailable RuStore billing");
 
+  // A legacy local receipt from the old fake checkout must not restore paid PRO.
+  const settings = page.evaluateHandle(() => window.VDB.Settings);
+  await page.evaluate(async () => {
+    const future = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    await window.VDB.Settings.set("pro", false);
+    await window.VDB.Settings.set("pro_until", future);
+    await window.VDB.Settings.set("pro_plan", "annual");
+    await window.VDB.Settings.set("pro_trial", false);
+    await window.VDB.Settings.set("pro_trial_start", "");
+    await window.VDB.Settings.set("pro_forever", true);
+    await window.VDB.Settings.set("pro_receipt", {
+      plan: "forever", until: null, forever: true, trial: false, trialStart: null
+    });
+    await window.VDB.Settings.del("pro_source");
+    await window.VDB.Settings.del("pro_code_server_ok");
+  });
+  await page.evaluate(() => window.MindLogContent.proRestore());
+  assert.equal(await page.evaluate(() => window.MindLogContent.proState().pro), false,
+    "legacy local fake-purchase receipt must not restore PRO");
+
+  // A valid trial receipt remains recoverable without a payment source.
+  await page.evaluate(async () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const future = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+    await window.VDB.Settings.set("pro", false);
+    await window.VDB.Settings.set("pro_until", future);
+    await window.VDB.Settings.set("pro_plan", "annual");
+    await window.VDB.Settings.set("pro_trial", true);
+    await window.VDB.Settings.set("pro_trial_start", today);
+    await window.VDB.Settings.set("pro_forever", false);
+    await window.VDB.Settings.set("pro_receipt", {
+      plan: "annual", until: future, forever: false, trial: true, trialStart: today
+    });
+    await window.VDB.Settings.del("pro_source");
+  });
+  await page.evaluate(() => window.MindLogContent.proRestore());
+  assert.equal(await page.evaluate(() => {
+    const state = window.MindLogContent.proState();
+    return state.pro && state.trial;
+  }), true, "valid trial receipt should still restore");
+
+  // Server-confirmed code entitlements remain recoverable.
+  await page.evaluate(async () => {
+    const future = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
+    await window.VDB.Settings.set("pro", false);
+    await window.VDB.Settings.set("pro_until", future);
+    await window.VDB.Settings.set("pro_plan", "annual");
+    await window.VDB.Settings.set("pro_trial", false);
+    await window.VDB.Settings.set("pro_trial_start", "");
+    await window.VDB.Settings.set("pro_forever", false);
+    await window.VDB.Settings.set("pro_receipt", {
+      plan: "annual", until: future, forever: false, trial: false, trialStart: null
+    });
+    await window.VDB.Settings.set("pro_source", "code");
+    await window.VDB.Settings.set("pro_code_server_ok", true);
+  });
+  await page.evaluate(() => window.MindLogContent.proRestore());
+  assert.equal(await page.evaluate(() => window.MindLogContent.proState().pro), true,
+    "server-confirmed code receipt should restore PRO");
+
+  // The hidden developer toggle is memory-only and must not persist a paid entitlement.
+  await page.evaluate(() => window.MindLogContent.setPro(false, { silent: true }));
+  await page.evaluate(() => window.MindLogContent.proDemoToggle());
+  assert.equal(await page.evaluate(() => window.MindLogContent.proState().pro), true,
+    "developer toggle should enable a temporary visual preview");
+  assert.equal(await page.evaluate(() => window.VDB.Settings.get("pro")), false,
+    "developer toggle must not persist a PRO entitlement");
+  await page.evaluate(() => window.MindLogContent.proDemoToggle());
+  await page.evaluate(async () => {
+    for (const key of ["pro", "pro_until", "pro_plan", "pro_trial", "pro_trial_start",
+      "pro_forever", "pro_autorenew", "pro_receipt", "pro_source", "pro_code_at",
+      "pro_code_server_ok", "pro_end"]) await window.VDB.Settings.del(key);
+  });
+
   assert.deepEqual(failedRequests, [], `every asset request should succeed: ${failedRequests.join(", ")}`);
   assert.deepEqual(pageErrors, [], "browser runtime should not throw uncaught errors");
   console.log("Browser smoke test passed: launch, mood selection, create, reload persistence, edit, delete, feed, calendar, theme.");
