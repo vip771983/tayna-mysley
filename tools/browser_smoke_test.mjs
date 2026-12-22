@@ -37,6 +37,23 @@ try {
   assert.equal(await page.locator("#screen-main").isVisible(), true,
     "drawer Feed item should return to the main feed");
 
+  // Side-menu QA #2: open Calendar, navigate months, and select a day.
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-calendar").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#screen-calendar").waitFor({ state: "visible", timeout: 10000 });
+  const calendarTitleBefore = await page.locator("#cal-title").innerText();
+  await page.locator("#cal-next").click();
+  const calendarTitleAfter = await page.locator("#cal-title").innerText();
+  assert.notEqual(calendarTitleAfter, calendarTitleBefore,
+    "Calendar next-month control should change the displayed month");
+  await page.locator("#cal-grid .cal-day:not(.other)").first().click();
+  await page.locator("#cal-day-title").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#btn-cal-write").waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.locator("#cal-day-title").isVisible(), true,
+    "selecting a calendar day should display its day details");
+
   await page.locator("#btn-nav-add").click();
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-editor");
