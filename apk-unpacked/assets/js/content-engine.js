@@ -1436,8 +1436,24 @@ class FilterEngine {
     // v0.85: флаг PRO из IndexedDB (демо-биллинг) → класс на <body> снимает замки/бейджи PRO
     const proSaved = !!(await settingsGet(PRO_SETTING));
     await proLoad();                       // v0.85: план/триал/бессрочность/автопродление из IndexedDB
-    if (proSaved) { app.state.pro = true; try { document.body.classList.add('pro'); document.documentElement.dataset.pro = '1'; } catch (e) { /* ignore */ } }
-    await proRecompute({ silent: true });   // истёкшие триал/подписка выключаются сразу при старте
+    // Не доверяем локальному флагу PRO: старые версии могли записать его после имитации покупки.
+    // Разрешаем только действующий trial или активацию по коду с серверным подтверждением/в офлайн-грейсе.
+    const proSource = await settingsGet(PRO_SOURCE_SETTING);
+    const codeServerOk = !!(await settingsGet(PRO_CODE_SERVER_SETTING));
+    const codeGraceLeft = proSource === 'code' ? await proCodeGraceLeft() : 0;
+    const validTrial = !!(app.dom.proTrial && app.dom.proTrialStart && app.dom.proExpires
+      && proDaysLeft(app.dom.proExpires) > 0);
+    const validCode = proSource === 'code' && (codeServerOk || (codeGraceLeft !== null && codeGraceLeft > 0))
+      && (app.dom.proForever || (app.dom.proExpires && proDaysLeft(app.dom.proExpires) > 0));
+    if (proSaved && (validTrial || validCode)) {
+      app.state.pro = true;
+      try { document.body.classList.add('pro'); document.documentElement.dataset.pro = '1'; } catch (e) { /* ignore */ }
+    } else {
+      app.state.pro = false;
+      try { document.body.classList.remove('pro'); document.documentElement.dataset.pro = '0'; } catch (e) { /* ignore */ }
+      if (proSaved) await settingsSet(PRO_SETTING, false);
+    }
+    await proRecompute({ silent: true });   // истёкшие/неподтверждённые доступы не активируются при старте
     if (saved.skin && app.engine.catalogs.skins && app.engine.catalogs.skins.byId && app.engine.catalogs.skins.byId.has(saved.skin)) { applySkin(saved.skin, { silent: true }); }
     if (saved.background) applyBackground(saved.background, { silent: true });
     if (saved.font) applyFont(saved.font, { silent: true });
@@ -3589,13 +3605,14 @@ class FilterEngine {
 
   /** ТЗ 08:40, п.8: тестовое включение/выключение PRO одной ссылкой (без роста высоты экрана). */
   async function proDemoToggle() {
-    if (proIsPro()) {
-      await proTurnOff({});
-      toast('Демо: PRO выключен');
-    } else {
-      await proBillPurchase(proPlanId);   // имитация оплаты выбранного тарифа
-      toast('Демо: PRO включён (' + proStatusText().title.toLowerCase() + ')');
-    }
+    // Только визуальный dev-переключатель: не пишет PRO_SETTING/receipt и не меняет право доступа.
+    const enabled = !proIsPro();
+    app.state.pro = enabled;
+    try {
+      document.body.classList.toggle('pro', enabled);
+      document.documentElement.dataset.pro = enabled ? '1' : '0';
+    } catch (e) { /* ignore */ }
+    toast(enabled ? 'Демо: PRO включён до перезагрузки' : 'Демо: PRO выключен');
     renderPro(app.dom.proBody);
     return proState();
   }
@@ -3610,15 +3627,25 @@ class FilterEngine {
   async function proRestore() {
     await proLoad();
     let st = proState();
-    // если локально PRO выключен, но «чек» покупки есть и ещё действует — восстанавливаем (ТЗ 08:40, п.5)
+    // Локальный receipt не доказывает оплату: в старых версиях он создавался и при fake purchase.
+    // Восстанавливаем trial по его датам, а платный доступ — только по подтверждённому коду.
     if (!st.pro) {
       let rec = null;
       try { const raw = await settingsGet(PRO_RECEIPT_SETTING); rec = raw ? (typeof raw === 'string' ? JSON.parse(raw) : raw) : null; } catch (e) { rec = null; }
-      if (rec && (rec.forever || (rec.until && proDaysLeft(rec.until) > 0))) {
-        await setPro(true, { plan: rec.plan, until: rec.until, forever: !!rec.forever, trial: !!rec.trial,
-                             trialStart: rec.trialStart, autorenew: rec.autorenew !== false, silent: true });
+      const source = await settingsGet(PRO_SOURCE_SETTING);
+      const serverOk = !!(await settingsGet(PRO_CODE_SERVER_SETTING));
+      const graceLeft = source === 'code' ? await proCodeGraceLeft() : 0;
+      const receiptActive = !!(rec && (rec.forever || (rec.until && proDaysLeft(rec.until) > 0)));
+      const trialReceipt = receiptActive && !!rec.trial && !!rec.trialStart
+        && !!rec.until && proDaysLeft(rec.until) > 0;
+      const verifiedCodeReceipt = receiptActive && source === 'code'
+        && (serverOk || (graceLeft !== null && graceLeft > 0));
+      if (trialReceipt || verifiedCodeReceipt) {
+        await setPro(true, { plan: rec.plan, until: rec.until, forever: !!rec.forever,
+          trial: !!trialReceipt, trialStart: trialReceipt ? rec.trialStart : null,
+          autorenew: false, silent: true });
         st = proState();
-        toast('Покупка восстановлена');
+        toast(trialReceipt ? 'Пробный период восстановлен' : 'PRO по коду восстановлен');
       }
     }
     const hadState = st.pro || st.trialStart || st.plan || st.until || st.forever;
