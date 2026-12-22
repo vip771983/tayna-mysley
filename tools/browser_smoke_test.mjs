@@ -430,10 +430,16 @@ try {
     "deleting a tag must remove it from all associated entries");
   assert.equal(await page.locator('#tags-list [data-tag="qa_renamed"]').count(), 0,
     "deleted tag must disappear from the tag catalog");
+  // Deleting a tag closes the detail layer with a 300ms slide-out.
+  // Let that transition finish before closing the parent Tags screen; otherwise
+  // the navigation animation controller can cancel the in-flight child timer.
+  await page.locator("#screen-tag").waitFor({ state: "hidden", timeout: 10000 });
   await page.locator("#btn-tags-back").click();
+  await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#screen-tags").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#btn-account-back").click();
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#toast").waitFor({ state: "hidden", timeout: 10000 });
-  await page.locator("#screen-tags").waitFor({ state: "hidden", timeout: 10000 });
   await page.evaluate(() => window.VDB.Entries.clear());
   await page.evaluate(() => window.VDB.Settings.del("custom_tags"));
 
