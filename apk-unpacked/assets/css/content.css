@@ -291,7 +291,7 @@ html.light, body.light, body.rose, body.coral {
   --pro-frame-bg: rgba(255, 255, 255, 0.38);      /* ТЗ 08:15: рамка арта, светлая тема */
   --pro-frame-line: rgba(255, 255, 255, 0.45);
 }
-.pro-overlay { z-index: 64; }
+.pro-overlay { z-index: 3200; } /* PRO must sit above the theme/store overlays (z-index: 3000). */
 .pro-body { padding: 4px 12px 16px; display: flex; flex-direction: column; gap: 8px; }
 /* блоки не сжимаются флексом при нехватке высоты (иначе CTA/плашки «плющатся» вместо честной подгонки) */
 .pro-body > * { flex: 0 0 auto; }
