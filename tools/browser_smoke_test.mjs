@@ -627,7 +627,7 @@ try {
   assert.equal((await basePack.locator(".st-row-badge").innerText()).trim(), "Свободный",
     "the bundled Emotion pack should be available without PRO");
   await basePack.click();
-  await page.locator("#st-page-title").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator(".st-page-title").waitFor({ state: "visible", timeout: 10000 });
   assert.equal((await page.locator(".st-page-title").innerText()).trim(), "Базовые",
     "opening a pack should show its detail page");
   assert.equal(await page.locator("#st-body .st-page-grid .st-page-cell").count(), 36,
