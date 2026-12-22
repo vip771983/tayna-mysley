@@ -291,7 +291,72 @@ try {
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 0,
     "On this day fixtures must be removed from the disposable preview database");
 
-  // Side-menu QA #4: create, search, open, rename, persist, and delete tags.
+  // Side-menu QA #5: verify statistics totals, active days, mood buckets, and all periods.
+  const statsFixtures = await page.evaluate(async () => {
+    const now = Date.now();
+    const offsets = [0, 60 * 60 * 1000, 10 * 86400000, 40 * 86400000, 200 * 86400000];
+    const moods = ["mood1", "mood2", "mood3", "mood2", "mood4"];
+    const fixtures = offsets.map((offset, index) => {
+      const created_at = now - offset;
+      return {
+        date: new Date(created_at).toISOString().slice(0, 10),
+        created_at,
+        topic: "QA статистика " + (index + 1),
+        text: "Тестовая запись для расчёта статистики.",
+        mood: moods[index]
+      };
+    });
+    await window.VDB.Entries.clear();
+    for (const entry of fixtures) await window.VDB.Entries.save(entry);
+    return fixtures;
+  });
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-stats").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#screen-stats").waitFor({ state: "visible", timeout: 10000 });
+  const readStatsSummary = () => page.locator("#stats-summary").innerText();
+  await page.waitForFunction(() => /Записей:\\s*2/.test(document.querySelector("#stats-summary")?.innerText || ""),
+    null, { timeout: 10000 });
+  assert.match(await readStatsSummary(), /Записей:\\s*2.*Активных дней:\\s*1/,
+    "7-day statistics should count two entries on one active day");
+  const readMoodCounts = async () => page.locator("#stats-chart .stats-col .stats-count").allInnerTexts();
+  let moodCounts = await readMoodCounts();
+  assert.equal(Number(moodCounts[0]), 1, "7-day chart should count one mood1 entry");
+  assert.equal(Number(moodCounts[1]), 1, "7-day chart should count one mood2 entry");
+
+  await page.locator('#stats-seg [data-days="30"]').click();
+  await page.waitForFunction(() => /Записей:\\s*3/.test(document.querySelector("#stats-summary")?.innerText || ""),
+    null, { timeout: 10000 });
+  assert.match(await readStatsSummary(), /Активных дней:\\s*2/,
+    "30-day statistics should include the entry from ten days ago");
+  moodCounts = await readMoodCounts();
+  assert.equal(Number(moodCounts[2]), 1, "30-day chart should count one mood3 entry");
+
+  await page.locator('#stats-seg [data-days="180"]').click();
+  await page.waitForFunction(() => /Записей:\\s*4/.test(document.querySelector("#stats-summary")?.innerText || ""),
+    null, { timeout: 10000 });
+  assert.match(await readStatsSummary(), /Активных дней:\\s*3/,
+    "180-day statistics should include the entry from forty days ago");
+  moodCounts = await readMoodCounts();
+  assert.equal(Number(moodCounts[1]), 2, "180-day chart should count both mood2 entries");
+
+  await page.locator('#stats-seg [data-days="365"]').click();
+  await page.waitForFunction(() => /Записей:\\s*5/.test(document.querySelector("#stats-summary")?.innerText || ""),
+    null, { timeout: 10000 });
+  assert.match(await readStatsSummary(), /Активных дней:\\s*4/,
+    "365-day statistics should include all five entries across four active days");
+  moodCounts = await readMoodCounts();
+  assert.equal(Number(moodCounts[3]), 1, "365-day chart should count one mood4 entry");
+  assert.equal(await page.locator('#stats-seg [data-days="365"]').evaluate(el => el.classList.contains("active")), true,
+    "selected statistics period should be marked active");
+  console.log("PASS: statistics periods, totals, active days, and mood chart verified");
+  await page.evaluate(() => window.VDB.Entries.clear());
+  await page.locator("#btn-stats-back").click();
+  await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#btn-burger").waitFor({ state: "visible", timeout: 10000 });
+
+  // Side-menu QA #6: create, search, open, rename, persist, and delete tags.
   await page.evaluate(async () => {
     await window.VDB.Entries.save({
       date: new Date().toISOString().slice(0, 10), created_at: Date.now(),
