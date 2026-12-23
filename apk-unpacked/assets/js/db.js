@@ -386,6 +386,41 @@
       await tx(ENTRIES_STORE, "readwrite", (s) => { stored.forEach((r) => s.put(r)); });
       return stored.length;
     },
+    // Полная замена набора записей одной транзакцией. Сначала готовим и (если нужно)
+    // шифруем весь набор в памяти; затем clear + put выполняются атомарно. Если
+    // подготовка или запись завершается ошибкой, прежний набор остаётся в IndexedDB.
+    async replaceAll(records) {
+      await guardLockedWrite();
+      const stored = [];
+      for (const rec of records || []) {
+        stored.push(_key ? await sealRecord(Object.assign({}, rec), _key) : Object.assign({}, rec));
+      }
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction(ENTRIES_STORE, "readwrite");
+        const s = t.objectStore(ENTRIES_STORE);
+        let settled = false;
+        const fail = (err) => {
+          if (settled) return;
+          settled = true;
+          reject(err || new Error("Не удалось заменить записи"));
+        };
+        t.oncomplete = () => {
+          if (settled) return;
+          settled = true;
+          resolve(stored.length);
+        };
+        t.onerror = () => fail(t.error);
+        t.onabort = () => fail(t.error);
+        try {
+          s.clear();
+          stored.forEach((r) => s.put(r));
+        } catch (e) {
+          try { t.abort(); } catch (_) { /* transaction may already be inactive */ }
+          fail(e);
+        }
+      });
+    },
 
     // --- миграция (готовим заранее, пишем одной транзакцией entries+settings) ---
     async buildSealed(key) {
