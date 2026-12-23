@@ -6775,12 +6775,34 @@ function emojiImgHtml(emoji, cls) {
     if (st) st.textContent = backupLastLabel(Date.now());
   }
 
+  // Поддерживаем текущий формат v1 и legacy-файлы без version (включая старый raw array).
+  // Не пытаемся «на глаз» импортировать неизвестные будущие версии или чужие приложения.
+  function backupFormatError(data) {
+    if (Array.isArray(data)) return "";
+    if (!data || typeof data !== "object") return "Некорректная структура файла резервной копии.";
+    if (data.app && data.app !== "veda-diary") return "Файл создан другим приложением — импорт отменён.";
+    const kind = data.kind || "";
+    if (kind && kind !== "mindlog-backup" && kind !== "mindlog-backup-encrypted") {
+      return "Неизвестный формат резервной копии.";
+    }
+    if (data.version !== undefined && data.version !== null && data.version !== 1) {
+      return "Версия резервной копии " + String(data.version) + " не поддерживается. Обновите приложение или выберите копию версии 1.";
+    }
+    if (kind === "mindlog-backup-encrypted") {
+      if (data.alg !== "AES-GCM-256") return "Неизвестный алгоритм шифрования резервной копии.";
+      if (typeof data.iv !== "string" || typeof data.ct !== "string") return "Зашифрованная копия повреждена: отсутствуют данные шифрования.";
+      if (!data.wrappers && !data.direct) return "В зашифрованной копии отсутствует способ восстановления ключа.";
+    }
+    return "";
+  }
+
   function backupValidate(data) {
-    if (!data || typeof data !== "object") return null;
-    if (Array.isArray(data)) return { entries: data };
-    if (!Array.isArray(data.entries)) return null; // в т.ч. чужой JSON — «не найдено записей»
+    const formatError = backupFormatError(data);
+    if (formatError) return { entries: [], error: formatError };
+    if (Array.isArray(data)) return { entries: data, sourceVersion: 0 };
+    if (!Array.isArray(data.entries)) return null;
     const entries = data.entries.filter((e) => e && typeof e === "object" && (typeof e.text === "string" || Array.isArray(e.blocks)));
-    return { entries: entries };
+    return { entries: entries, sourceVersion: data.version === undefined ? 0 : data.version };
   }
 
   function readFileAsText(file) {
@@ -6806,6 +6828,11 @@ function emojiImgHtml(emoji, cls) {
     try {
       const text = await readFileAsText(file);
       const data = JSON.parse(text);
+      const formatError = backupFormatError(data);
+      if (formatError) {
+        backupStatus(formatError, "backup-err");
+        return;
+      }
       // v0.53: зашифрованный конверт → нужен пин/код
       if (data && data.kind === "mindlog-backup-encrypted") {
         backupPendingEnc = data;
@@ -6823,6 +6850,10 @@ function emojiImgHtml(emoji, cls) {
         return;
       }
       const clean = backupValidate(data);
+      if (clean && clean.error) {
+        backupStatus(clean.error, "backup-err");
+        return;
+      }
       if (!clean || !clean.entries.length) {
         backupStatus("В файле не найдено записей или это не файл «Тайна мыслей».", "backup-err");
         return;
@@ -6871,6 +6902,10 @@ function emojiImgHtml(emoji, cls) {
       return;
     }
     const clean = backupValidate(obj);
+    if (clean && clean.error) {
+      backupStatus(clean.error, "backup-err");
+      return;
+    }
     if (!clean || !clean.entries.length) {
       backupStatus("В расшифрованном файле нет записей.", "backup-err");
       return;
