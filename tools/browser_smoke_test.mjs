@@ -1445,6 +1445,53 @@ try {
   assert.equal(Number(autoBackupFailure.lastAt), 0,
     "backup_last_at must remain unchanged when native save is not confirmed");
 
+  // Achievements: lock and successful backup facts must use real settings,
+  // and a granted achievement must remain granted after source data changes.
+  const achievementState = await page.evaluate(async () => {
+    const old = {
+      lockCrypto: await window.VDB.Settings.get("lock_crypto"),
+      lockPin: await window.VDB.Settings.get("lock_pin"),
+      backupLastAt: await window.VDB.Settings.get("backup_last_at"),
+      unlocked: await window.VDB.Settings.get("achievements_unlocked")
+    };
+    await window.VDB.Settings.set("lock_crypto", { qa: true });
+    await window.VDB.Settings.set("backup_last_at", Date.now());
+    await window.VDB.Settings.set("achievements_unlocked", []);
+    return old;
+  });
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-achieve").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#screen-achieve").waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.locator('.ach-card.active[data-id="8"]').count(), 1,
+    "configured lock should unlock achievement 8");
+  assert.equal(await page.locator('.ach-card.active[data-id="9"]').count(), 1,
+    "confirmed backup timestamp should unlock achievement 9");
+  const persistedUnlocks = await page.evaluate(async () => {
+    await window.VDB.Settings.set("lock_crypto", null);
+    await window.VDB.Settings.set("backup_last_at", 0);
+    await window.VDB.Settings.set("achievements_unlocked", await window.VDB.Settings.get("achievements_unlocked"));
+    return window.VDB.Settings.get("achievements_unlocked");
+  });
+  await page.locator("#btn-ach-back").click();
+  await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-achieve").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#screen-achieve").waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.locator('.ach-card.active[data-id="8"]').count(), 1,
+    "unlocked achievement should remain granted after lock state changes");
+  assert.equal(await page.locator('.ach-card.active[data-id="9"]').count(), 1,
+    "unlocked achievement should remain granted after backup timestamp changes");
+  await page.evaluate(async (old) => {
+    await window.VDB.Settings.set("lock_crypto", old.lockCrypto);
+    await window.VDB.Settings.set("lock_pin", old.lockPin);
+    await window.VDB.Settings.set("backup_last_at", old.backupLastAt);
+    await window.VDB.Settings.set("achievements_unlocked", old.unlocked);
+  }, achievementState);
+
   assert.deepEqual(failedRequests, [], `every asset request should succeed: ${failedRequests.join(", ")}`);
   assert.deepEqual(pageErrors, [], "browser runtime should not throw uncaught errors");
   console.log("Browser smoke test passed: launch, mood selection, create, reload persistence, edit, delete, feed, calendar, theme.");
