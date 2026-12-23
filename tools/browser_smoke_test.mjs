@@ -904,6 +904,18 @@ try {
   await page.evaluate(async records => {
     await window.VDB.Entries.clear();
     await window.VDB.Entries.saveMany(records);
+    const rows = await window.VDB.Entries.all();
+    const row = rows[0];
+    await window.VDB.Entries.save({
+      ...row,
+      blocks: [
+        { type: "photo", src: "data:image/png;base64,AAECAwQ=" },
+        { type: "voice", src: "data:audio/webm;base64,BwgJCgs=" },
+        { type: "drawing", src: "data:image/png;base64,DA0ODw==" }
+      ],
+      photos: ["data:image/png;base64,AAECAwQ="],
+      voice: "data:audio/webm;base64,BwgJCgs="
+    });
   }, backupJson.entries);
   await page.evaluate(() => window.VedaApp.openLock());
   await page.locator("#lock-popup").waitFor({ state: "visible", timeout: 10000 });
@@ -938,6 +950,77 @@ try {
     "encrypted backup must declare AES-GCM-256");
   assert.ok(encryptedJson.wrappers?.pin, "encrypted backup must contain a PIN-wrapped key");
   assert.ok(encryptedJson.ct && encryptedJson.iv, "encrypted backup must contain ciphertext and IV");
+
+  // Restore the encrypted file in a genuinely fresh browser context: no prior
+  // IndexedDB, no local PIN, no CryptoBox state, and no data from the exporting profile.
+  const cleanContext = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const cleanPage = await cleanContext.newPage();
+  const cleanErrors = [];
+  const cleanFailedRequests = [];
+  cleanPage.on("pageerror", error => cleanErrors.push(error.message));
+  cleanPage.on("response", response => {
+    if (response.status() >= 400) cleanFailedRequests.push(`${response.status()} ${response.url()}`);
+  });
+  try {
+    await cleanPage.goto("http://127.0.0.1:4173/?preview=1", { waitUntil: "domcontentloaded" });
+    await cleanPage.waitForFunction(() => {
+      const node = document.querySelector("#screen-main");
+      return node && !node.classList.contains("hidden");
+    }, null, { timeout: 20000 });
+    assert.equal(await cleanPage.evaluate(() => window.VedaApp.entriesCount()), 0,
+      "fresh profile must start with an empty diary");
+    assert.equal(await cleanPage.evaluate(() => window.VDB.CryptoBox.has()), false,
+      "fresh profile must not have a pre-existing PIN or encrypted storage");
+    await cleanPage.evaluate(() => window.VedaApp.openBackupScreen());
+    await cleanPage.locator("#backup-popup").waitFor({ state: "visible", timeout: 10000 });
+    await cleanPage.locator("#backup-file").setInputFiles({
+      name: "fresh-profile-encrypted-backup.json", mimeType: "application/json",
+      buffer: Buffer.from(encryptedText, "utf8")
+    });
+    await cleanPage.locator("#backup-pass").waitFor({ state: "visible", timeout: 10000 });
+    await cleanPage.locator("#backup-pass").fill("4826");
+    await cleanPage.locator('[data-backup-act="decrypt"]').click();
+    await cleanPage.locator('[data-backup-act="replace"]').waitFor({ state: "visible", timeout: 15000 });
+    await cleanPage.locator('[data-backup-act="replace"]').click();
+    await cleanPage.getByText(/Восстановлено записей:/).waitFor({ state: "visible", timeout: 15000 });
+    assert.equal(await cleanPage.evaluate(() => window.VedaApp.entriesCount()), 1,
+      "fresh profile should restore the encrypted backup");
+    const freshRestored = await cleanPage.evaluate(async () => {
+      const rows = await window.VDB.Entries.all();
+      return rows[0] || null;
+    });
+    assert.match(freshRestored?.text || "", /редактирование подтверждено/,
+      "fresh-profile restore should preserve entry text");
+    assert.deepEqual(freshRestored?.blocks, [
+      { type: "photo", src: "data:image/png;base64,AAECAwQ=" },
+      { type: "voice", src: "data:audio/webm;base64,BwgJCgs=" },
+      { type: "drawing", src: "data:image/png;base64,DA0ODw==" }
+    ], "fresh-profile encrypted restore should preserve photo, voice and drawing blocks");
+    assert.deepEqual(freshRestored?.photos, ["data:image/png;base64,AAECAwQ="],
+      "fresh-profile encrypted restore should preserve photo payloads");
+    assert.equal(freshRestored?.voice, "data:audio/webm;base64,BwgJCgs=",
+      "fresh-profile encrypted restore should preserve voice payload");
+    await cleanPage.locator('[data-backup-act="done"]').click();
+    await cleanPage.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
+    await cleanPage.reload({ waitUntil: "domcontentloaded" });
+    await cleanPage.waitForFunction(() => {
+      const node = document.querySelector("#screen-main");
+      return node && !node.classList.contains("hidden");
+    }, null, { timeout: 20000 });
+    assert.equal(await cleanPage.evaluate(() => window.VedaApp.entriesCount()), 1,
+      "fresh-profile restored entry should persist after reload");
+    const freshAfterReload = await cleanPage.evaluate(async () => {
+      const rows = await window.VDB.Entries.all();
+      return rows[0] || null;
+    });
+    assert.deepEqual(freshAfterReload?.blocks, freshRestored.blocks,
+      "media blocks should remain intact after fresh-profile reload");
+    assert.deepEqual(cleanFailedRequests, [], "fresh-profile restore should load without failed requests");
+    assert.deepEqual(cleanErrors, [], "fresh-profile restore should not throw browser errors");
+    console.log("PASS: encrypted backup restored in a fresh profile without prior PIN, including media and reload persistence");
+  } finally {
+    await cleanContext.close();
+  }
 
   // A modified ciphertext must fail authenticated decryption and leave entries untouched.
   const tamperedJson = { ...encryptedJson,
