@@ -683,6 +683,107 @@ try {
   await page.locator("#sticker-overlay").waitFor({ state: "hidden", timeout: 10000 });
   console.log("PASS: sticker mall tabs, six bundled packs, pack details, download, My Sticker, and reload persistence verified");
 
+  // Side-menu QA #10: the remaining "Прочее" items and their primary flows.
+  // AI assistant: menu opens with the full set of local actions and closes cleanly.
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-ai").click();
+  await page.locator("#ai-tools-overlay").waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await page.locator("#ai-actions .ai-act").count(), 14,
+    "AI assistant should expose all 14 configured actions");
+  assert.ok((await page.locator("#ai-quota-line").innerText()).trim().length > 0,
+    "AI assistant should display the current quota/status line");
+  await page.locator("#ai-tools-close").click();
+  await page.locator("#ai-tools-overlay").waitFor({ state: "hidden", timeout: 10000 });
+
+  // Donate: without a configured URL, show the explicit not-yet-configured message.
+  const previousAppConfig = await page.evaluate(() => window.VedaAppConfig || null);
+  await page.evaluate(() => { window.VedaAppConfig = {}; });
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-donate").click();
+  await page.locator("#toast").filter({ hasText: "Ссылка на поддержку появится в следующем обновлении" })
+    .waitFor({ state: "visible", timeout: 10000 });
+  await page.evaluate(previous => {
+    if (previous) window.VedaAppConfig = previous;
+    else delete window.VedaAppConfig;
+  }, previousAppConfig);
+
+  // Share: intercept the native bridge in this disposable browser profile so no
+  // external share sheet or real recipient is involved.
+  await page.evaluate(() => {
+    window.__qaPreviousBridge = window.VedaBridge;
+    window.__qaSharePayload = null;
+    window.VedaBridge = {
+      shareText: (body, title) => { window.__qaSharePayload = { body, title }; }
+    };
+  });
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-share").click();
+  await page.waitForFunction(() => !!window.__qaSharePayload, null, { timeout: 10000 });
+  const sharedPayload = await page.evaluate(() => window.__qaSharePayload);
+  assert.equal(sharedPayload.title, "Тайна мыслей — дневник",
+    "Share should pass the expected application title to the platform bridge");
+  assert.match(sharedPayload.body, /Все записи хранятся только на устройстве/,
+    "Share should pass the privacy description");
+  await page.evaluate(() => {
+    if (window.__qaPreviousBridge === undefined) delete window.VedaBridge;
+    else window.VedaBridge = window.__qaPreviousBridge;
+    delete window.__qaPreviousBridge;
+    delete window.__qaSharePayload;
+  });
+
+  // Help center: render sections, open the report form, verify its fields, return.
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-help").click();
+  await page.locator("#help-overlay").waitFor({ state: "visible", timeout: 10000 });
+  assert.ok(await page.locator("#help-body .help-sec").count() >= 5,
+    "Help Center should render its help sections");
+  await page.locator("#help-report-send").click();
+  await page.locator("#help-form").waitFor({ state: "visible", timeout: 10000 });
+  for (const field of ["#hf-did", "#hf-expected", "#hf-happened", "#hf-steps", "#hf-contact"]) {
+    await page.locator(field).waitFor({ state: "visible", timeout: 10000 });
+  }
+  assert.equal(await page.locator("#hf-log").isChecked(), true,
+    "bug report should include diagnostic log by default");
+  await page.locator("#help-form-cancel").click();
+  await page.locator("#help-form").waitFor({ state: "hidden", timeout: 10000 });
+  assert.ok(await page.locator("#help-chips .help-chip").count() >= 5,
+    "Help Center should return to its section list");
+  await page.locator("#btn-help-back").click();
+  await page.locator("#help-overlay").waitFor({ state: "hidden", timeout: 10000 });
+
+  // Settings: verify all seven accordions and the About dialog navigation.
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-settings").click();
+  await page.locator("#settings-overlay").waitFor({ state: "visible", timeout: 15000 });
+  const settingsSections = ["account", "reminders", "look", "security", "data", "pro", "about"];
+  assert.deepEqual(await page.locator("#settings-overlay .set-sec").evaluateAll(nodes =>
+    nodes.map(node => node.dataset.setSec)), settingsSections,
+    "Settings should contain the seven agreed sections in order");
+  for (const section of settingsSections) {
+    const body = page.locator("#set-body-" + section);
+    assert.equal(await body.isVisible(), false,
+      "Settings section should start collapsed: " + section);
+    await page.locator('[data-set-toggle="' + section + '"]').click();
+    await body.waitFor({ state: "visible", timeout: 10000 });
+    await page.locator('[data-set-toggle="' + section + '"]').click();
+    await body.waitFor({ state: "hidden", timeout: 10000 });
+  }
+  await page.locator('[data-set-toggle="about"]').click();
+  await page.locator("#set-about").click();
+  await page.locator("#about-overlay").waitFor({ state: "visible", timeout: 10000 });
+  assert.match(await page.locator("#about-overlay").innerText(), /Тайна мыслей — дневник/,
+    "About dialog should display the application name");
+  await page.locator("#btn-about-close").click();
+  await page.locator("#about-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#btn-settings-back").click();
+  await page.locator("#settings-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  console.log("PASS: remaining menu items AI, Donate, Share, Help Center, and Settings verified");
+
   await page.locator("#btn-nav-cal").click();
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-calendar");
