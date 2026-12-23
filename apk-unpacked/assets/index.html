@@ -702,6 +702,20 @@
       </div>
       <div class="stats-summary" id="stats-summary">—</div>
       <div class="stats-chart" id="stats-chart"></div>
+      <section class="stats-calendar-card" aria-label="Календарь активности">
+        <div class="stats-calendar-head">
+          <div class="stats-calendar-heading">Активность по дням</div>
+          <div class="stats-calendar-nav">
+            <button type="button" id="stats-calendar-prev" aria-label="Предыдущий месяц">‹</button>
+            <span id="stats-calendar-title"></span>
+            <button type="button" id="stats-calendar-next" aria-label="Следующий месяц">›</button>
+          </div>
+        </div>
+        <div class="stats-calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+        <div class="stats-calendar-grid" id="stats-calendar-grid"></div>
+        <div class="stats-calendar-legend"><span>Нет записей</span><i></i><i></i><i></i><i></i><span>Больше записей</span></div>
+        <div class="stats-day-entries" id="stats-day-entries"><div class="stats-day-empty">Выберите день, чтобы посмотреть записи.</div></div>
+      </section>
     </main>
   </section>
 
