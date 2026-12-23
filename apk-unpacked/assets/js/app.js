@@ -284,7 +284,7 @@ function emojiImgHtml(emoji, cls) {
   // templates) над account. Открытие: выезд справа (translateX 100%→0),
   // закрытие: уезд вправо. Android-back = history.back → popstate.
   // v0.57: + profile; v0.86: + tags; v0.89: + quote / onthisday (тоже поверх «Моё»)
-  const NAV_SUB = ["stats", "achieve", "templates", "profile", "tags", "quote", "onthisday"];
+  const NAV_SUB = ["stats", "achieve", "templates", "profile", "tags", "quote", "question", "onthisday"];
 
   // ===============================================================================
   // v0.92 (СТРУКТУРА СОГЛАСОВАНА АЛЕКСЕЕМ, 09.10): ЕДИНОЕ ДЕРЕВО МЕНЮ
