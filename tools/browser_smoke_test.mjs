@@ -300,6 +300,13 @@ try {
   await page.locator('[data-backup-act="done"]').click();
   await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
 
+  // Remove only the media fixture so the following delete-entry test starts
+  // from its original one-record baseline.
+  await page.evaluate(async records => {
+    await window.VDB.Entries.clear();
+    await window.VDB.Entries.saveMany(records);
+  }, backupJson.entries);
+
   page.once("dialog", dialog => dialog.accept());
   await page.locator("#btn-delete").click();
   await page.locator("#toast").filter({ hasText: "Удалено" }).waitFor({ state: "visible", timeout: 10000 });
