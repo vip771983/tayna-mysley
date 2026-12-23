@@ -1914,27 +1914,47 @@ function emojiImgHtml(emoji, cls) {
     navOpen("stats");
   }
 
-  async function renderStats(days) {
+  // Статистика использует дату самой записи (e.date), а created_at — только fallback
+  // для старых записей без date. Периоды считаются календарными днями, включая сегодня.
+  function statsEntryDayKey(e) {
+    if (!e) return null;
+    if (typeof e.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.date)) return e.date;
+    const stamp = Number(e.created_at);
+    return Number.isFinite(stamp) && stamp > 0 ? dateKey(new Date(stamp)) : null;
+  }
+
+  async function renderStats(period) {
+    const selected = String(period);
     document.querySelectorAll("#stats-seg .seg-btn").forEach((b) => {
-      b.classList.toggle("active", Number(b.dataset.days) === days);
+      b.classList.toggle("active", b.dataset.days === selected);
     });
     const entries = await Entries.all();
-    const cutoff = Date.now() - days * 86400000;
-    const counts = {};        // mood1..mood9 (картинки Алексея) → count
-    const otherCounts = {};   // эмодзи из групп «Стиля настроения» → count
+    const today = dateKey(new Date());
+    let cutoffKey = null;
+    if (selected !== "all") {
+      const days = Number(selected);
+      if (!Number.isInteger(days) || days < 1) return;
+      const start = new Date();
+      start.setHours(12, 0, 0, 0);
+      start.setDate(start.getDate() - (days - 1));
+      cutoffKey = dateKey(start);
+    }
+    const counts = {};        // mood1..mood9 → count
+    const otherCounts = {};   // emoji moods → count
     const daySet = new Set();
+    let total = 0;
     for (let i = 1; i <= 9; i++) counts["mood" + i] = 0;
     entries.forEach((e) => {
-      if (!e || !e.created_at || e.created_at < cutoff) return;
-      const k = entryDayKey(e);
-      if (k) daySet.add(k);
+      const k = statsEntryDayKey(e);
+      if (!k || k > today || (cutoffKey && k < cutoffKey)) return;
+      total++;
+      daySet.add(k);
       const m = e.mood;
       if (!m || typeof m !== "string") return;
       if (/^mood\d+$/.test(m)) { if (counts[m] !== undefined) counts[m]++; }
       else otherCounts[m] = (otherCounts[m] || 0) + 1;
     });
 
-    const total = entries.reduce((s, e) => s + (e && e.created_at && e.created_at >= cutoff ? 1 : 0), 0);
     let top = null, topN = 0;
     for (let i = 1; i <= 9; i++) { if (counts["mood" + i] > topN) { topN = counts["mood" + i]; top = "mood" + i; } }
     Object.keys(otherCounts).forEach((m) => { if (otherCounts[m] > topN) { topN = otherCounts[m]; top = m; } });
@@ -8142,7 +8162,7 @@ function emojiImgHtml(emoji, cls) {
     if ($("btn-cal-otd")) $("btn-cal-otd").addEventListener("click", () => openOnThisDay());
     if ($("feed-otd")) $("feed-otd").addEventListener("click", () => openOnThisDay());
     document.querySelectorAll("#stats-seg .seg-btn").forEach((b) => {
-      b.addEventListener("click", () => renderStats(Number(b.dataset.days)));
+      b.addEventListener("click", () => renderStats(b.dataset.days === "all" ? "all" : Number(b.dataset.days)));
     });
     initEditorTools();   // v0.63: нижняя панель редактора (их editor_media_action_list) + панель стикеров
     initTextTools();     // заход 41б (v0.65): полоса редактирования текста (их text_select_layout)
