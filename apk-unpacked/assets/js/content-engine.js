@@ -3105,13 +3105,7 @@ class FilterEngine {
       return proStatus;
     }
     if (left > 0) { proStatus = 'sub'; return proStatus; }
-    if (st.autorenew && st.plan && PRO_PLAN_DAYS[st.plan]) {
-      // TODO(RuStore): здесь будет ответ биллинга о продлении; локально имитируем следующий период
-      app.dom.proExpires = proAddDays(PRO_PLAN_DAYS[st.plan], new Date(st.until + 'T00:00:00').getTime());
-      await settingsSet(PRO_UNTIL_SETTING, app.dom.proExpires);
-      proStatus = 'sub';
-      return proStatus;
-    }
+    // Не продлеваем доступ локально: следующий период должен подтвердить платёжный сервис.
     await proTurnOff({ reason: 'sub_ended', silent: opts.silent });
     return proStatus;
   }
@@ -3667,10 +3661,12 @@ class FilterEngine {
   }
 
   /** «Отключить автопродление»: доступ сохраняется до конца оплаченного периода (ТЗ 08:40, п.4). */
-  async function proOffAutoRenew() {
-    app.dom.proAutorenew = false;
-    await settingsSet(PRO_AUTORENEW_SETTING, false);
-    toast('Автопродление отключено — доступ сохранится до ' + (proDateText(app.dom.proExpires) || 'конца периода'));
+  async function proToggleAutoRenew() {
+    app.dom.proAutorenew = app.dom.proAutorenew === false;
+    await settingsSet(PRO_AUTORENEW_SETTING, app.dom.proAutorenew);
+    toast(app.dom.proAutorenew
+      ? 'Настройка автопродления включена. Автоматические списания появятся после подключения платёжного сервиса.'
+      : 'Автопродление отключено — доступ сохранится до ' + (proDateText(app.dom.proExpires) || 'конца периода'));
     renderPro(app.dom.proBody);
     return proState();
   }
@@ -3696,7 +3692,7 @@ class FilterEngine {
       : (st.trial
         ? `Дальше — ${plan ? plan.title.toLowerCase() : 'подписка'} (${plan ? proPlanSub(plan).replace(/^затем /, '') : '—'}). Автопродления в триале нет.`
         : (st.autorenew
-          ? 'Автопродление включено. Отключить можно в любой момент — доступ сохранится до конца периода.'
+          ? 'Настройка автопродления включена. Автоматические списания пока не подключены; продление возможно только после подтверждения оплаты.'
           : 'Автопродление отключено — доступ сохранится до ' + (proDateText(st.until) || 'конца периода')));
     // v0.85: фон диалога — ИХ `dialog_vip_stay_bg` (843×1386, contain, без обрезки)
     const card = el('div', { class: 'pro-active-card' }, [
@@ -3713,7 +3709,7 @@ class FilterEngine {
         el('span', { class: 'pro-active-desc', id: 'pro-active-kind' }, 'Тариф: ' + kindLabel + (plan ? ' · ' + plan.title + ' (' + plan.price + ')' : '')),
         el('span', { class: 'pro-active-desc old', id: 'pro-active-auto' }, autoLine),
         el('div', { class: 'pro-active-actions' }, [
-          el('button', { class: 'btn btn-ghost', id: 'pro-off-auto', onclick: () => proOffAutoRenew() }, st.autorenew && !st.forever ? 'Отключить автопродление' : 'Автопродление отключено'),
+          el('button', { class: 'btn btn-ghost', id: 'pro-off-auto', onclick: () => proToggleAutoRenew() }, st.forever ? 'Продление не требуется' : (st.autorenew ? 'Отключить автопродление' : 'Включить автопродление')),
           el('button', { class: 'btn btn-primary-violet', id: 'pro-active-close', onclick: closePro }, 'Закрыть'),
         ]),
       ]),
@@ -4016,7 +4012,7 @@ class FilterEngine {
       if (res && res.status === 'paid') {
         const forever = !!res.forever;
         const until = forever ? null : (res.pro_until || null);
-        await setPro(true, { plan: res.plan || 'annual', until: until, forever: forever, trial: false, autorenew: false, silent: true });
+        await setPro(true, { plan: res.plan || 'annual', until: until, forever: forever, trial: false, autorenew: !forever, silent: true });
         await settingsSet(PRO_SOURCE_SETTING, 'code');
         await settingsSet(PRO_CODE_AT_SETTING, proDay(Date.now()));
         await settingsSet(PRO_CODE_SERVER_SETTING, true);
