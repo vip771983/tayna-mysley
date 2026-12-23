@@ -719,3 +719,11 @@ Workflow run **51261034305** завершён со статусом success; job
 - Build preview APK run `51435181112` — SUCCESS; Validate theme catalog run `51435194080` — SUCCESS.
 - Browser preview and smoke test run `51435181127` на `5419873` выполняется; не считать новый отчёт подтверждённым до результата job `browser-smoke`.
 - Следующий шаг после CI: проверить native auto-backup на отдельном тестовом Android-профиле и подтвердить, что timestamp обновляется только после фактического подтверждения сохранения.
+
+### 21.11 CI: изолирование Pages artifact при rerun — 2026-12-23
+
+- Browser smoke run `51435181127`, attempt 1: job `browser-smoke` — SUCCESS; deploy job завершился ошибкой не из-за приложения, а из-за уже выполнявшейся Pages deployment для предыдущего commit `294efeb`.
+- Rerun failed jobs, attempt 2, повторно прошёл `browser-smoke`, но Pages artifact оказался задублирован: оба артефакта `github-pages` остались в одном workflow run, и проверка ожидала ровно один.
+- В `.github/workflows/browser-preview.yml` имя Pages artifact теперь включает `github.run_attempt`; шаг ожидания и `deploy-pages` используют одно и то же уникальное имя. Это делает повторный запуск job идемпотентным относительно старого artifact.
+- Исправление CI: commit `e47ca42acaaab9a3978f2c16767a1d03000068e2`. Проверить новый workflow run перед тем, как считать публикацию preview восстановленной.
+- Функциональный результат smoke для отчёта импорта на commit `5419873` — SUCCESS. Отдельно требуется подтвердить Pages deployment на новом workflow commit.
