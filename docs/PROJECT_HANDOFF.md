@@ -601,8 +601,8 @@ Workflow run **51261034305** завершён со статусом success; job
 
 - Build preview APK на commit `b05bef9` — SUCCESS; artifact build workflow завершён успешно.
 - Validate theme catalog на commit `b05bef9` — SUCCESS.
-- Browser preview and smoke test для commit `b05bef9` — на момент записи ожидает завершения/результата; не отмечать атомарный сценарий как PASS до завершения job.
-- CI для последнего commit `7abdf47` ещё не подтверждён.
+- Browser preview and smoke test run `51425977122` на commit `b05bef9` — SUCCESS; job `browser-smoke` и `deploy-pages` завершились успешно. Новый негативный сценарий атомарной замены прошёл.
+- CI для последнего commit `7abdf47` запущен: Validate theme catalog — SUCCESS; Browser smoke и Build preview APK ещё выполняются на момент последней проверки.
 - Физическое Android-устройство не проверялось.
 
 ### 20.5 Что дальше
