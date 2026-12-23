@@ -3709,7 +3709,7 @@ class FilterEngine {
         el('span', { class: 'pro-active-desc', id: 'pro-active-kind' }, 'Тариф: ' + kindLabel + (plan ? ' · ' + plan.title + ' (' + plan.price + ')' : '')),
         el('span', { class: 'pro-active-desc old', id: 'pro-active-auto' }, autoLine),
         el('div', { class: 'pro-active-actions' }, [
-          el('button', { class: 'btn btn-ghost', id: 'pro-off-auto', onclick: () => proToggleAutoRenew() }, st.forever ? 'Продление не требуется' : (st.autorenew ? 'Отключить автопродление' : 'Включить автопродление')),
+          el('button', { class: 'btn btn-ghost', id: 'pro-off-auto', disabled: st.forever || st.trial, onclick: () => { if (!st.forever && !st.trial) proToggleAutoRenew(); } }, st.forever ? 'Продление не требуется' : (st.trial ? 'Автопродления в триале нет' : (st.autorenew ? 'Отключить автопродление' : 'Включить автопродление'))),
           el('button', { class: 'btn btn-primary-violet', id: 'pro-active-close', onclick: closePro }, 'Закрыть'),
         ]),
       ]),
