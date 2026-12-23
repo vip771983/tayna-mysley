@@ -6908,13 +6908,11 @@ function emojiImgHtml(emoji, cls) {
       $("backup-title").textContent = "Готово";
       backupStatus("Добавлено записей: <b>" + res.added + "</b>" + (res.skipped ? " (пропущено совпадающих: " + res.skipped + ")" : "") + ".", "backup-ok");
     } else if (act === "replace") {
-      await Entries.clear();
-      const toSave = records.map((r) => (r.id === undefined || r.id === null ? Object.assign({}, r, { id: undefined }) : Object.assign({}, r)));
-      // id:undefined убираем из объекта (иначе put с undefined ключом сломается)
-      toSave.forEach((r) => { if (r.id === undefined) delete r.id; });
-      if (toSave.length) await Entries.saveMany(toSave);
+      // Не очищаем старые записи отдельной транзакцией: replaceAll сначала
+      // подготавливает весь набор, затем атомарно заменяет entries в IndexedDB.
+      const restored = await Entries.replaceAll(records);
       $("backup-title").textContent = "Готово";
-      backupStatus("Восстановлено записей: <b>" + toSave.length + "</b>. Лента обновлена.", "backup-ok");
+      backupStatus("Восстановлено записей: <b>" + restored + "</b>. Лента обновлена.", "backup-ok");
     }
     $("backup-actions").innerHTML = '<button class="btn btn-primary-violet" data-backup-act="done">Готово</button>';
     bindBackupButtons();
