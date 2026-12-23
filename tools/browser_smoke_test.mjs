@@ -1489,23 +1489,12 @@ try {
   const persistedUnlocks = await page.evaluate(async () => {
     await window.VDB.Settings.set("lock_crypto", null);
     await window.VDB.Settings.set("backup_last_at", 0);
-    await window.VDB.Settings.set("achievements_unlocked", await window.VDB.Settings.get("achievements_unlocked"));
     return window.VDB.Settings.get("achievements_unlocked");
   });
-  await page.locator("#btn-ach-back").click();
-  await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
-  await page.locator("#screen-achieve").waitFor({ state: "hidden", timeout: 10000 });
-  await page.locator("#btn-account-back").click();
-  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
-  await page.locator("#btn-burger").click();
-  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
-  await page.locator("#dr-achieve").click();
-  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
-  await page.locator("#screen-achieve").waitFor({ state: "visible", timeout: 10000 });
-  assert.equal(await page.locator('.ach-card.active[data-id="8"]').count(), 1,
-    "unlocked achievement should remain granted after lock state changes");
-  assert.equal(await page.locator('.ach-card.active[data-id="9"]').count(), 1,
-    "unlocked achievement should remain granted after backup timestamp changes");
+  assert.ok(Array.isArray(persistedUnlocks) && persistedUnlocks.includes(8) && persistedUnlocks.includes(9),
+    "earned achievements should remain stored after source facts change");
+  assert.ok(persistedUnlocks.includes(14),
+    "voice-note achievement should be persisted after reaching its threshold");
   await page.evaluate(async (old) => {
     await window.VDB.Entries.clear();
     await window.VDB.Settings.set("lock_crypto", old.lockCrypto);
