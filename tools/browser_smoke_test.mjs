@@ -1357,13 +1357,18 @@ try {
   await page.locator('[data-question-category="all"]').click();
   assert.equal(await page.locator(".question-library-row").count(), 36,
     "all category should show the complete local question catalog");
-  await page.locator("#question-answer").click();
+  await page.locator("#question-template-answer").click();
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-editor");
     return node && !node.classList.contains("hidden");
   }, null, { timeout: 10000 });
-  assert.match(await page.locator("#entry-editor").innerText(), new RegExp(questionChecks.q.text),
-    "answer action should open a new entry prefilled with the selected question");
+  const templateAnswerText = await page.locator("#entry-editor").innerText();
+  assert.match(templateAnswerText, new RegExp(questionChecks.q.text),
+    "template answer action should include the selected daily question");
+  assert.ok(templateAnswerText.length > questionChecks.q.text.length + 20,
+    "template answer action should include the mapped existing template prompts");
+  assert.match(await page.locator("#topic-input").inputValue(), /^Вопрос дня · /,
+    "template answer should retain a descriptive entry topic");
 
   // Exercise the native auto-backup bridge contract with an isolated fake bridge.
   // This verifies that backup_last_at changes only after an explicit native success
