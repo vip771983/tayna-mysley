@@ -196,7 +196,10 @@ try {
     app: "veda-diary", kind: "mindlog-backup", version: 1,
     entries: [
       { id: entryId, text: "ДУБЛЬ: не должен перезаписать запись", created_at: Date.now() },
-      { text: "Импортированная запись для проверки режима Дополнить", created_at: Date.now() }
+      { id: 81001, text: "Импорт с новым явным ID", created_at: Date.now() },
+      { id: 81001, text: "Повтор того же ID внутри backup", created_at: Date.now() },
+      { text: "Импортированная запись без ID A", created_at: Date.now() },
+      { text: "Импортированная запись без ID B", created_at: Date.now() }
     ]
   };
   await page.locator("#backup-file").setInputFiles({
@@ -206,18 +209,25 @@ try {
   await page.locator('[data-backup-act="merge"]').waitFor({ state: "visible", timeout: 10000 });
   await page.locator('[data-backup-act="merge"]').click();
   await page.getByText(/Добавлено записей:/).waitFor({ state: "visible", timeout: 10000 });
-  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 2,
-    "merge should add only the previously unseen record");
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 4,
+    "merge should add one new explicit ID and both records without IDs, skipping two duplicates");
   const mergeState = await page.evaluate(async id => {
     const rows = await window.VDB.Entries.all();
     return {
       original: rows.find(row => Number(row.id) === Number(id))?.text || "",
-      added: rows.some(row => /Импортированная запись для проверки режима Дополнить/.test(row.text || ""))
+      explicit: rows.filter(row => Number(row.id) === 81001).map(row => row.text),
+      noIdA: rows.some(row => /Импортированная запись без ID A/.test(row.text || "")),
+      noIdB: rows.some(row => /Импортированная запись без ID B/.test(row.text || ""))
     };
   }, entryId);
   assert.match(mergeState.original, /редактирование подтверждено/,
     "merge must not overwrite an existing record with a duplicate ID");
-  assert.equal(mergeState.added, true, "merge should retain a new record");
+  assert.deepEqual(mergeState.explicit, ["Импорт с новым явным ID"],
+    "merge must keep only the first occurrence of a new explicit ID in the imported batch");
+  assert.equal(mergeState.noIdA, true, "merge should assign an ID to the first record without ID");
+  assert.equal(mergeState.noIdB, true, "merge should assign an ID to the second record without ID");
+  assert.match(await page.locator("#backup-status").innerText(), /пропущено совпадающих: 2/,
+    "merge should report both duplicates as skipped");
 
   // A foreign JSON file and malformed JSON must be rejected without changing entries.
   await page.locator('[data-backup-act="done"]').click();
