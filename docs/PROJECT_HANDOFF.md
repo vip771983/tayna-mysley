@@ -794,5 +794,5 @@ Workflow run **51261034305** завершён со статусом success; job
 - Периоды приведены к roadmap: 7 календарных дней, 30 календарных дней, 90 календарных дней и всё время. Текущий день включён в каждый ограниченный период; это не rolling 24-hour window.
 - Browser smoke fixtures проверяют запись с сегодняшней `date`, но `created_at` старше года (должна попасть в 7 дней), а также legacy-запись без `date` (fallback на `created_at`) и emoji mood.
 - Тестовые ожидания: 7 дней — 2 записи/1 активный день; 30 дней — 3/2; 90 дней — 5/4; всё время — 6/5. График проверяет классические mood1–mood9 и отдельный emoji bucket.
-- Код: `90535b7`; UI: `ec5e15f`; базовые тесты: `23ed087`; расширение legacy fallback и emoji: `fb13644`. Browser smoke и Build preview APK для `fb13644` запущены; финальный статус ожидается.
+- Код: `90535b7`; UI: `ec5e15f`; базовые тесты: `23ed087`; расширение legacy fallback и emoji: `fb13644`. На `fb13644` Browser smoke run `51443529094` — job `browser-smoke` SUCCESS; Build preview APK run `51443529102` — SUCCESS; Validate theme catalog run `51443543281` — SUCCESS. Pages deployment job этого browser run ожидает публикации в очереди.
 - Производственные данные не используются: тест очищает только disposable IndexedDB browser context и создаёт фикстуры.
