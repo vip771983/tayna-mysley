@@ -6628,7 +6628,7 @@ function emojiImgHtml(emoji, cls) {
     $("backup-pass").hidden = true;
     $("backup-pass").value = "";
     $("backup-title").textContent = "Резервная копия";
-    backupStatus("Записи хранятся только на устройстве. Создайте копию в файл или восстановите из файла.");
+    backupStatus("Записи хранятся только на устройстве. В APK копия сохраняется в папку «Загрузки → Тайна мыслей». Для восстановления нажмите «Восстановить из файла» и выберите JSON. В браузере место сохранения определяет браузер.");
     $("backup-actions").innerHTML =
       '<button class="btn btn-primary-violet" id="backup-do-export">Создать копию</button>' +
       '<button class="btn btn-ghost" id="backup-do-import">Восстановить из файла</button>' +
