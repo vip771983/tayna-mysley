@@ -2708,19 +2708,6 @@ function emojiImgHtml(emoji, cls) {
     const lbl = $("voice-rec-lbl"); if (lbl) lbl.textContent = "Идёт запись…";
     const t = $("voice-timer"); if (t) t.textContent = "🔴 0:00";
     $("btn-voice").classList.add("recording");
-    // v0.84: панель — ОВЕРЛЕЙ НАД панелью инструментов: считаем её позицию по геометрии
-    // тулбара, чтобы сами кнопки не сдвигались (иначе палец терял микрофон).
-    try {
-      const wrap = document.querySelector("#screen-editor .editor-wrap");
-      const bar = $("media-actions");
-      if (wrap && bar) {
-        const wr = wrap.getBoundingClientRect(), br = bar.getBoundingClientRect();
-        rec.style.left = Math.round(br.left - wr.left) + "px";
-        rec.style.width = Math.round(br.width) + "px";
-        rec.style.right = "auto";
-        rec.style.top = Math.max(0, Math.round(br.top - wr.top - rec.offsetHeight - 8)) + "px";
-      }
-    } catch (e) { /* остаёмся в статичной позиции — не критично */ }
   }
 
   function stopVoiceUi(deniedMsg) {
@@ -3539,7 +3526,7 @@ function emojiImgHtml(emoji, cls) {
     await Settings.set("backup_last_at", Date.now());
     const st = $("set-backup-last");
     if (st) st.textContent = backupLastLabel(Date.now());
-    toast("Авто-копия создана: " + built.name);
+    toast("Авто-копия сохранена: Загрузки → Тайна мыслей / " + built.name);
     return true;
   }
 
@@ -5912,6 +5899,8 @@ function emojiImgHtml(emoji, cls) {
     const qs = $("lock-pop-qs"), qline = $("lock-pop-qline"), ans = $("lock-pop-answer");
     if (qs) { qs.classList.add("hidden"); qs.innerHTML = ""; }
     if (qline) qline.classList.add("hidden");
+    const custom = $("lock-pop-custom-question");
+    if (custom) { custom.hidden = true; custom.value = ""; }
     if (ans) { ans.hidden = true; ans.value = ""; }
   }
   async function lockType() { return (await Settings.get("lock_type")) || "pwd"; }   // pwd | pat
@@ -6272,6 +6261,11 @@ function emojiImgHtml(emoji, cls) {
       b.addEventListener("click", () => lockAskQA(nextAct, Object.assign({}, o, { question: q })));
       qs.appendChild(b);
     });
+    const customQuestion = $("lock-pop-custom-question");
+    if (customQuestion) {
+      customQuestion.hidden = false;
+      customQuestion.value = SECRET_QUESTIONS.includes(LOCK.qa.question) ? "" : LOCK.qa.question;
+    }
     const ans = $("lock-pop-answer");
     ans.value = "";                                  // п.3: поле пустое при каждом открытии шага
     ans.hidden = false;   // у этого input скрытие через АТРИБУТ hidden (не класс)
@@ -6280,6 +6274,13 @@ function emojiImgHtml(emoji, cls) {
       '<button class="btn btn-primary-violet" data-lock-act="' + nextAct + '">Готово</button>' +
       '<button class="btn btn-ghost" data-lock-act="cancel">Отмена</button>'
     );
+  }
+
+  function lockQaQuestionValue() {
+    const custom = $("lock-pop-custom-question");
+    const value = custom && custom.value.trim() ? custom.value.trim() : String(LOCK.qa && LOCK.qa.question || "").trim();
+    if (value.length < 4 || value.length > 100) return "";
+    return value;
   }
 
   function lockAskRender(title, text, nextAct, cancelAct) {
@@ -6404,12 +6405,15 @@ function emojiImgHtml(emoji, cls) {
       const answer = ($("lock-pop-answer").value || "").trim();
       $("lock-pop-answer").value = "";               // п.3: сразу очищаем поле
       if (normAnswer(answer).length < 2) { lockErr("Напишите ответ (минимум 2 символа)"); return; }
+      const question = lockQaQuestionValue();
+      if (!question) { lockErr("Выберите готовый вопрос или напишите свой (4–100 символов)"); return; }
+      LOCK.qa.question = question;
       LOCK.busy = true;
       lockErr("Шифруем записи…");
       lockActions('<button class="btn btn-ghost" disabled>Подождите…</button>');
       let res = null;
       try {
-        res = await createLock(LOCK.pending, answer, LOCK.qa.question);
+        res = await createLock(LOCK.pending, answer, question);
       } catch (e) {
         LOCK.busy = false;
         lockErr("Не удалось: " + (e && e.message ? e.message : e));
@@ -6433,12 +6437,15 @@ function emojiImgHtml(emoji, cls) {
       const answer = ($("lock-pop-answer").value || "").trim();
       $("lock-pop-answer").value = "";               // п.3: сразу очищаем поле
       if (normAnswer(answer).length < 2) { lockErr("Напишите ответ (минимум 2 символа)"); return; }
+      const question = lockQaQuestionValue();
+      if (!question) { lockErr("Выберите готовый вопрос или напишите свой (4–100 символов)"); return; }
+      LOCK.qa.question = question;
       LOCK.busy = true;
       lockErr("Обновляем защиту…");
       lockActions('<button class="btn btn-ghost" disabled>Подождите…</button>');
       let code = null;
       try {
-        code = await setNewPin(LOCK.pending, answer, LOCK.qa.question);
+        code = await setNewPin(LOCK.pending, answer, question);
       } catch (e) {
         LOCK.busy = false;
         lockErr("Не удалось: " + (e && e.message ? e.message : e));
@@ -6681,7 +6688,7 @@ function emojiImgHtml(emoji, cls) {
     // APK: нативный мост пишет файл в Загрузки/Тайна мыслей
     if (window.VedaBridge && typeof window.VedaBridge.exportBackupFile === "function") {
       window.__vedaExportCb = function (ok) {
-        backupStatus(ok ? 'Файл сохранён: <b>' + name + '</b> (' + count + ' зап.)' + mark : "Не удалось сохранить файл в APK", ok ? "backup-ok" : "backup-err");
+        backupStatus(ok ? 'Файл сохранён: <b>' + name + '</b> (' + count + ' зап.)' + mark + '<br>Папка: <b>Загрузки → Тайна мыслей</b>. Для восстановления откройте здесь «Восстановить из файла» и выберите этот JSON.' : "Не удалось сохранить файл в APK", ok ? "backup-ok" : "backup-err");
       };
       try { window.VedaBridge.exportBackupFile(name, text); } catch (e) { backupStatus("Не удалось сохранить файл", "backup-err"); }
       return;
