@@ -730,3 +730,13 @@ Workflow run **51261034305** завершён со статусом success; job
 - Pages artifact `github-pages-1` опубликован; deployment сообщил SUCCESS. Preview: https://vip771983.github.io/tayna-mysley/.
 - Вывод: исправление уникального artifact name решило как конфликт параллельной публикации, так и дубликаты при rerun.
 - Функциональный результат smoke для отчёта импорта на commit `5419873` — SUCCESS. Отдельно требуется подтвердить Pages deployment на новом workflow commit.
+
+### 21.12 Контракт native auto-backup bridge — 2026-12-23
+
+- В `tools/browser_smoke_test.mjs` добавлен изолированный fake `VedaBridge.exportBackupFile`.
+- Проверяется успешный callback: создаётся валидный JSON backup payload, `autoBackupMaybe()` возвращает true, `backup_last_at` обновляется только после callback success.
+- Проверяется отказ callback: `autoBackupMaybe()` возвращает false, `backup_last_at` остаётся 0.
+- Это тест JS-контракта между WebView и Android bridge; он не проверяет реальный Java/Kotlin bridge, файловые разрешения или запись на физическом Android.
+- Коммит теста: `3c8a4a8d22e7001eab36b98a7d2d8a5ec6a70e38`.
+- Browser preview and smoke test run `51436186064` ожидает результата.
+- Следующий обязательный шаг — тестовый APK на Android-устройстве/эмуляторе с отдельным профилем и проверка реального файла в Downloads. Production и пользовательские данные не использовать.
