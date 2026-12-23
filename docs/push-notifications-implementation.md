@@ -35,17 +35,13 @@ The local database in assets/js/db.js is IndexedDB "veda_diary" with "settings" 
 
 The successful entry-save path in assets/js/app.js is saveEntry(), after await Entries.save(...). The entry date may be a historical date selected by the user, so a future activity marker must only be sent when the saved entry's date equals the device's current local date.
 
-## 3. Findings from the reference My Diary APK
+## 3. Reference app from Google Play — pending APK verification
 
-The uploaded My Diary APK contains custom DEX classes/strings named:
-- DiaryMessagingService
-- FCMNotificationWorker
-- PushData
-- FirebaseMessagingService / Firebase Messaging SDK references
-- AndroidX WorkManager references
-- AlarmReceiver
+The Google Play listing supplied by the user identifies the app as My Diary – Daily Journal, package com.highsecure.mydiary. The listing describes user-facing diary features, but it does not document the app's internal notification architecture.
 
-This confirms that the reference APK includes FCM-related native components and WorkManager. It does not reveal the server-side sending rules, credentials, or exact backend API. Do not copy its package-specific implementation or assume its server protocol.
+A previously uploaded APK with a similar filename has not been conclusively verified as package com.highsecure.mydiary. Earlier notes naming classes such as DiaryMessagingService, FCMNotificationWorker and PushData are therefore not treated as verified findings and must not be used as an implementation basis.
+
+When the exact APK for com.highsecure.mydiary is supplied, inspect its manifest, DEX and dependencies to determine whether it uses FCM, WorkManager or another notification mechanism. Even then, its server protocol and delivery rules cannot be inferred from client classes alone, and package-specific code must not be copied blindly.
 
 ## 4. Build pipeline constraint
 
