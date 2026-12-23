@@ -2061,7 +2061,7 @@ function emojiImgHtml(emoji, cls) {
     { id: 3, icon: "💪", img: "assets/achievements/ach3.jpg", name: "Месяц привычки", desc: "Показывает, что ты регулярно возвращаешься к мыслям — это главная привычка", how: "Веди дневник 30 дней (суммарно за всё время).", done: "30 дней с записями позади 💪", btn: "Написать запись", val: (s) => s.days, goal: 30, check: (s) => s.days >= 30 },
     { id: 4, icon: "👑", img: "assets/achievements/ach4.jpg", name: "Ветеран мыслей", desc: "Показывает, что ты регулярно возвращаешься к мыслям — это главная привычка", how: "Собери 100 дней с записями.", done: "100 дней с записями — настоящий ветеран 👑", btn: "Написать запись", val: (s) => s.days, goal: 100, check: (s) => s.days >= 100 },
     { id: 5, icon: "🎭", img: "assets/achievements/ach5.jpg", name: "Палитра эмоций", desc: "Открывает более точную статистику настроения", how: "Отмечай настроение в записях — нужно 5 разных эмоций.", done: "5 разных настроений отмечено 🎭", btn: "Выбрать настроение", val: (s) => s.moods, goal: 5, check: (s) => s.moods >= 5 },
-    { id: 6, icon: "😊", img: "assets/achievements/ach6.jpg", name: "Лучезарный", desc: "Подсвечивает твои позитивные дни в статистике", how: "Фиксируй позитивное настроение (смайлы 5–9) 7 раз.", done: "7 позитивных дней зафиксировано ✨", btn: "Написать запись", val: (s) => s.positive, goal: 7, check: (s) => s.positive >= 7 },
+    { id: 6, icon: "😊", img: "assets/achievements/ach6.jpg", name: "Лучезарный", desc: "Подсвечивает позитивные отметки настроения в статистике", how: "Фиксируй позитивное настроение (смайлы 5–9) 7 раз.", done: "7 позитивных отметок настроения зафиксировано ✨", btn: "Написать запись", val: (s) => s.positive, goal: 7, check: (s) => s.positive >= 7 },
     { id: 7, icon: "🌙", img: "assets/achievements/ach7.jpg", name: "Ночная сова", desc: "Показывает твой режим — ночные мысли тоже важны", how: "Сделай 5 записей ночью (00:00–05:00).", done: "5 ночных записей — ты настоящая сова 🌙", btn: "Написать запись", val: (s) => s.night, goal: 5, check: (s) => s.night >= 5 },
     { id: 8, icon: "🔒", img: "assets/achievements/ach8.jpg", name: "Хранитель тайн", desc: "Твои записи под защитой", how: "Включи блокировку дневника: пин из 4–6 цифр шифрует записи на устройстве (меню → Блокировка).", done: "Блокировка включена — мысли под замком 🔒", btn: "Включить блокировку", val: (s) => (s.facts.lock ? 1 : 0), goal: 1, check: (s) => !!s.facts.lock },
     { id: 9, icon: "💾", img: "assets/achievements/ach9.jpg", name: "Защитник данных", desc: "Твои воспоминания в безопасности", how: "Сделай резервную копию записей: экспорт в файл JSON (меню → Резервная копия).", done: "Резервная копия сделана 💾", btn: "Сделать резервную копию", val: (s) => s.facts.export, goal: 1, check: (s) => s.facts.export >= 1 },
@@ -2100,9 +2100,15 @@ function emojiImgHtml(emoji, cls) {
 
   async function getFacts() {
     const g = (k, d) => Settings.get(k).then((v) => (v === null || v === undefined ? d : v));
+    const legacyLock = await g("facts_lock", false);
+    const lockCrypto = await g("lock_crypto", null);
+    const lockPin = await g("lock_pin", null);
+    const explicitExport = Number(await g("facts_export", 0)) || 0;
+    const backupLastAt = Number(await g("backup_last_at", 0)) || 0;
     return {
-      lock: await g("facts_lock", false),
-      export: await g("facts_export", 0),
+      // Read the real lock/backup state; the old facts_* keys were never written.
+      lock: !!legacyLock || !!lockCrypto || !!lockPin,
+      export: Math.max(explicitExport, backupLastAt > 0 ? 1 : 0),
       share: await g("facts_share", 0),
       theme: await g("facts_theme", 0),
       templates: await g("facts_templates", 0),
@@ -2172,10 +2178,17 @@ function emojiImgHtml(emoji, cls) {
 
   async function openAchieve() {
     const stats = await computeAchStats();
+    const stored = await Settings.get("achievements_unlocked");
+    const unlocked = new Set(Array.isArray(stored) ? stored.map(Number).filter((id) => Number.isInteger(id)) : []);
+    let changed = false;
+    ACHIEVEMENTS.forEach((a) => {
+      if (a.check(stats) && !unlocked.has(a.id)) { unlocked.add(a.id); changed = true; }
+    });
+    if (changed) await Settings.set("achievements_unlocked", Array.from(unlocked).sort((a, b) => a - b));
     const grid = $("achieve-grid");
     grid.innerHTML = "";
     ACHIEVEMENTS.forEach((a) => {
-      const active = a.check(stats);
+      const active = unlocked.has(a.id);
       const card = document.createElement("div");
       card.className = "ach-card" + (active ? " active" : " locked");
       card.dataset.id = String(a.id);
