@@ -780,6 +780,13 @@ try {
     "About dialog should display the application name");
   await page.locator("#btn-about-close").click();
   await page.locator("#about-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  // The About row intentionally closes Settings before opening its own modal.
+  // Reopen Settings from the drawer to test its dedicated back button separately.
+  await page.locator("#settings-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-settings").click();
+  await page.locator("#settings-overlay").waitFor({ state: "visible", timeout: 15000 });
   await page.locator("#btn-settings-back").click();
   await page.locator("#settings-overlay").waitFor({ state: "hidden", timeout: 10000 });
   console.log("PASS: remaining menu items AI, Donate, Share, Help Center, and Settings verified");
