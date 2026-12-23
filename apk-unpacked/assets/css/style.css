@@ -1769,19 +1769,20 @@ body.light .ai-ico { color: var(--accent-2); }
   display: flex;
   align-items: center;
   gap: 8px;
+  width: 100%;
+  box-sizing: border-box;
   padding: 8px 10px;
   border-radius: 14px;
   background: rgba(248, 113, 113, 0.12);
   border: 1px solid rgba(248, 113, 113, 0.4);
-  /* v0.84: ОВЕРЛЕЙ — кнопки записи не должны сдвигаться (иначе палец/курсор «теряет»
-     микрофон: панель в потоке сдвигала всю нижнюю панель вверх). */
-  position: absolute;
-  z-index: 26;
+  position: relative;
+  z-index: 1;
   box-shadow: var(--shadow);
-  margin: 0;
+  margin: 6px 0 0;
   flex: none;
 }
 #screen-editor .editor-wrap { position: relative; }
+.voice-rec.hidden { display: none; }
 .voice-rec .vr-dot {
   width: 10px; height: 10px; border-radius: 50%;
   background: #f87171; flex: 0 0 auto;
@@ -2088,6 +2089,8 @@ body.light .nav-btn.nav-add { color: var(--on-fab); }
   justify-content: center;
   padding: 20px;
 }
+/* Промокод должен быть выше полноэкранного PRO (z-index 3200). */
+#pro-code-overlay { z-index: 3300; }
 .modal {
   width: 100%;
   max-width: 380px;
@@ -3893,6 +3896,8 @@ html { scrollbar-color: var(--card-border) var(--bg-soft); }
 .lock-qline { font-size: 12px; color: var(--text-dim); margin: 4px 0 2px; }
 .lock-qline b { color: var(--text); }
 .lock-answer { width: 100%; }
+.lock-custom-question { width: 100%; margin: 4px 0; }
+.lock-custom-question[hidden] { display: none; }
 
 /* ================== v0.63: НИЖНЯЯ ПАНЕЛЬ РЕДАКТОРА как у них ==================
    Их `editor_media_action_list.xml`: ActionRecyclerView media_action_list, высота 60dp,
