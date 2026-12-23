@@ -2121,17 +2121,14 @@ function emojiImgHtml(emoji, cls) {
     await Settings.set(key, (cur || 0) + 1);
   }
 
-  function hasVoice(e) {
-    if (e && e.voice) return true;
-    if (e && Array.isArray(e.blocks)) return e.blocks.some((b) => b.type === "voice");
-    return false;
+  function countVoiceNotes(e) {
+    const blocks = e && Array.isArray(e.blocks) ? e.blocks.filter((b) => b && b.type === "voice").length : 0;
+    return blocks || (e && e.voice ? 1 : 0);
   }
 
   function countPhotos(e) {
-    let n = 0;
-    if (e && Array.isArray(e.photos)) n += e.photos.length;
-    if (e && Array.isArray(e.blocks)) n += e.blocks.filter((b) => b.type === "photo").length;
-    return n;
+    const blocks = e && Array.isArray(e.blocks) ? e.blocks.filter((b) => b && b.type === "photo").length : 0;
+    return blocks || (e && Array.isArray(e.photos) ? e.photos.length : 0);
   }
 
   async function computeAchStats() {
@@ -2160,7 +2157,7 @@ function emojiImgHtml(emoji, cls) {
         const h = new Date(e.created_at).getHours();
         if (h >= 0 && h < 5) night++;
       }
-      if (hasVoice(e)) voice++;
+      voice += countVoiceNotes(e);
       photos += countPhotos(e);
     });
     return {
