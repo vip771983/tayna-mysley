@@ -1332,6 +1332,52 @@ try {
   }), true, "valid trial must remain active on app startup");
   await page.evaluate(() => window.MindLogContent.setPro(false, { silent: true }));
 
+  // Exercise the native auto-backup bridge contract with an isolated fake bridge.
+  // This verifies that backup_last_at changes only after an explicit native success
+  // callback; it does not claim to validate the actual Android implementation.
+  const autoBackupSuccess = await page.evaluate(async () => {
+    await window.VDB.Settings.set("backup_auto", true);
+    await window.VDB.Settings.set("backup_auto_freq", 1);
+    await window.VDB.Settings.set("backup_last_at", 0);
+    window.__autoBackupCapture = null;
+    window.VedaBridge = {
+      exportBackupFile(name, text) {
+        window.__autoBackupCapture = { name, text };
+        setTimeout(() => window.__vedaExportCb?.(true), 0);
+      }
+    };
+    const ok = await window.VedaApp.autoBackupMaybe();
+    return {
+      ok,
+      lastAt: await window.VDB.Settings.get("backup_last_at"),
+      capture: window.__autoBackupCapture
+    };
+  });
+  assert.equal(autoBackupSuccess.ok, true, "native success callback should complete auto-backup");
+  assert.ok(Number(autoBackupSuccess.lastAt) > 0,
+    "backup_last_at should update after native success callback");
+  assert.match(autoBackupSuccess.capture?.name || "", /\.json$/,
+    "native bridge should receive a JSON backup filename");
+  const autoBackupPayload = JSON.parse(autoBackupSuccess.capture.text);
+  assert.ok(Array.isArray(autoBackupPayload.entries),
+    "native bridge should receive a valid backup payload");
+
+  const autoBackupFailure = await page.evaluate(async () => {
+    await window.VDB.Settings.set("backup_last_at", 0);
+    window.VedaBridge = {
+      exportBackupFile() {
+        setTimeout(() => window.__vedaExportCb?.(false), 0);
+      }
+    };
+    const ok = await window.VedaApp.autoBackupMaybe();
+    const lastAt = await window.VDB.Settings.get("backup_last_at");
+    delete window.VedaBridge;
+    return { ok, lastAt };
+  });
+  assert.equal(autoBackupFailure.ok, false, "native failure callback should fail auto-backup");
+  assert.equal(Number(autoBackupFailure.lastAt), 0,
+    "backup_last_at must remain unchanged when native save is not confirmed");
+
   assert.deepEqual(failedRequests, [], `every asset request should succeed: ${failedRequests.join(", ")}`);
   assert.deepEqual(pageErrors, [], "browser runtime should not throw uncaught errors");
   console.log("Browser smoke test passed: launch, mood selection, create, reload persistence, edit, delete, feed, calendar, theme.");
