@@ -161,6 +161,24 @@ try {
   await page.getByText(/Восстановлено записей:/).waitFor({ state: "visible", timeout: 10000 });
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
     "restore should repopulate the test database");
+
+  // A failed full replacement must roll back atomically and preserve the old entry.
+  const atomicReplace = await page.evaluate(async () => {
+    const before = await window.VDB.Entries.all();
+    let rejected = false;
+    try {
+      await window.VDB.Entries.replaceAll([
+        { id: 7001, text: "replacement candidate" },
+        { id: 7002, text: "uncloneable candidate", invalid: () => true }
+      ]);
+    } catch (e) { rejected = true; }
+    const after = await window.VDB.Entries.all();
+    return { rejected, before: before.map(x => x.text), after: after.map(x => x.text) };
+  });
+  assert.equal(atomicReplace.rejected, true, "uncloneable replacement data should be rejected");
+  assert.deepEqual(atomicReplace.after, atomicReplace.before,
+    "failed replace must preserve all existing entries");
+
   await page.locator('[data-backup-act="done"]').click();
   await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
   await page.evaluate(id => window.VedaApp.openEditor(id), entryId);
