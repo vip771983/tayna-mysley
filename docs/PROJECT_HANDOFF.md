@@ -738,5 +738,7 @@ Workflow run **51261034305** завершён со статусом success; job
 - Проверяется отказ callback: `autoBackupMaybe()` возвращает false, `backup_last_at` остаётся 0.
 - Это тест JS-контракта между WebView и Android bridge; он не проверяет реальный Java/Kotlin bridge, файловые разрешения или запись на физическом Android.
 - Коммит теста: `3c8a4a8d22e7001eab36b98a7d2d8a5ec6a70e38`.
-- Browser preview and smoke test run `51436186064` ожидает результата.
+- Browser preview and smoke test run `51436186064` на commit `3c8a4a8` — SUCCESS; `browser-smoke` и `deploy-pages` — SUCCESS.
+- Build preview APK run `51436186019` — SUCCESS; Validate theme catalog run `51436196170` — SUCCESS.
+- На этом CI fake bridge подтвердил: timestamp обновляется после success callback и остаётся прежним после failure callback. Реальный Android bridge и файловая система устройства по-прежнему не проверены.
 - Следующий обязательный шаг — тестовый APK на Android-устройстве/эмуляторе с отдельным профилем и проверка реального файла в Downloads. Production и пользовательские данные не использовать.
