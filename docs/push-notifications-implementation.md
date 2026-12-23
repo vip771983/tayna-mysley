@@ -35,13 +35,27 @@ The local database in assets/js/db.js is IndexedDB "veda_diary" with "settings" 
 
 The successful entry-save path in assets/js/app.js is saveEntry(), after await Entries.save(...). The entry date may be a historical date selected by the user, so a future activity marker must only be sent when the saved entry's date equals the device's current local date.
 
-## 3. Reference app from Google Play — pending APK verification
+## 3. Reference app APK — updated structural findings
 
-The Google Play listing supplied by the user identifies the app as My Diary – Daily Journal, package com.highsecure.mydiary. The listing describes user-facing diary features, but it does not document the app's internal notification architecture.
+The user confirmed that the uploaded file `My+Diary+-+Daily+Diary+Journal_1.04.16.0813_APKPure.apk` is the intended My Diary reference discussed from Google Play.
 
-A previously uploaded APK with a similar filename has not been conclusively verified as package com.highsecure.mydiary. Earlier notes naming classes such as DiaryMessagingService, FCMNotificationWorker and PushData are therefore not treated as verified findings and must not be used as an implementation basis.
+The uploaded APK contains six DEX files. App-owned DEX class descriptors include:
+- `app.gulu.mydiary.firebase.DiaryMessagingService`
+- `app.gulu.mydiary.firebase.FCMNotificationWorker`
+- `app.gulu.mydiary.firebase.PushData`
+- `app.gulu.mydiary.activity.BackupMainSettingActivity`
+- `app.gulu.mydiary.activity.ExportActivity`
+- `app.gulu.mydiary.achievement.AchievementManager`
+- `app.gulu.mydiary.theme.ThemeStoreActivity`
+- `app.gulu.mydiary.widget.CalendarWidgetProvider`, `MoodWidgetProvider`, `WidgetProviderPhoto`, `WidgetProviderQuote`, `WidgetProviderToday` and `WidgetProviderCount`
+- `app.gulu.mydiary.activity.ChallengeActivity` and `Quiz7DayActivity`
+- `app.gulu.mydiary.adapter.IdeaPageAdapter`
 
-When the exact APK for com.highsecure.mydiary is supplied, inspect its manifest, DEX and dependencies to determine whether it uses FCM, WorkManager or another notification mechanism. Even then, its server protocol and delivery rules cannot be inferred from client classes alone, and package-specific code must not be copied blindly.
+Firebase Messaging and WorkManager-related components/dependencies are also present. The APK includes JSON catalogs for skins, backgrounds, fonts and stickers, plus quote catalogs in 13 language directories.
+
+There is an unresolved identifier discrepancy: the Google Play URL supplied by the user used `com.highsecure.mydiary`, while the uploaded APK's app-owned DEX namespace is `app.gulu.mydiary`. The reason is not established by this structural audit. Treat the uploaded file as the user-confirmed reference binary, but do not claim its binary applicationId/signature has been matched to the Play listing until the binary manifest and signing identity are verified.
+
+This is a structural audit, not a complete decompilation. The presence of FCM/Worker classes confirms that the client contains those modules, but does not reveal the server protocol, scheduling rules, payload contract or delivery policy. Those must not be guessed or copied. See `docs/reference-app-audit-and-roadmap.md` for the wider feature comparison and implementation plan.
 
 ## 4. Build pipeline constraint
 
