@@ -1332,6 +1332,26 @@ try {
   }), true, "valid trial must remain active on app startup");
   await page.evaluate(() => window.MindLogContent.setPro(false, { silent: true }));
 
+  // Question of the day: stable per date, local catalog, six categories and persistent favorites.
+  const questionChecks = await page.evaluate(async () => {
+    const q = window.VedaApp.questionOfDay();
+    const same = JSON.stringify(q) === JSON.stringify(window.VedaApp.questionOfDay(window.VedaApp.quoteDayKey()));
+    const categories = Object.keys(window.VedaApp.questionCategories());
+    const on = await window.VedaApp.questionToggleFav(q.id);
+    const stored = window.VedaApp.questionFavorites().includes(q.id);
+    const off = await window.VedaApp.questionToggleFav(q.id);
+    await window.VedaApp.openQuestionScreen();
+    return { q, same, categories, count: window.VedaApp.questionCount(), on, stored, off, screen: window.VedaApp.questionScreenState() };
+  });
+  assert.equal(questionChecks.same, true, "daily question should remain stable for the same local date");
+  assert.equal(questionChecks.count, 36, "local question catalog should contain 36 original prompts");
+  assert.equal(questionChecks.categories.length, 6, "question catalog should cover six categories");
+  assert.equal(questionChecks.on, true, "question should be added to favorites");
+  assert.equal(questionChecks.stored, true, "favorite question should persist in IndexedDB settings");
+  assert.equal(questionChecks.off, false, "question should be removable from favorites");
+  assert.equal(questionChecks.screen.visible, true, "question screen should open");
+  assert.equal(questionChecks.screen.text, questionChecks.q.text, "question screen should show today's question");
+
   // Exercise the native auto-backup bridge contract with an isolated fake bridge.
   // This verifies that backup_last_at changes only after an explicit native success
   // callback; it does not claim to validate the actual Android implementation.
