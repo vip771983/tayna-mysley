@@ -1062,6 +1062,18 @@
            высота 60dp, один ряд иконок, активная подсвечена). Третья кнопка — ЗВЁЗДОЧКА = СТИКЕРЫ.
            Порядок их набора: фон · эмодзи · стикер · фото · шрифт · список · метка · файл · голос · рисование · беречь глаза.
            Класс .tools-row оставлен для совместимости со старыми проверками. -->
+      <!-- v0.84 (ТЗ 28.09, п.1): ПАНЕЛЬ ЗАПИСИ ГОЛОСА. Раньше счётчик #voice-timer лежал ВНУТРИ
+           прокручиваемой панели #media-actions (11 кнопок на 390px) — уезжал за экран,
+           и Алексей не видел, идёт ли запись. Теперь это отдельный блок НАД панелью:
+           пульсирующий индикатор · «Идёт запись…» · секунды · «Стоп» · отмена. -->
+      <div class="voice-rec hidden" id="voice-rec" role="status" aria-live="polite">
+        <span class="vr-dot" aria-hidden="true"></span>
+        <span class="vr-lbl" id="voice-rec-lbl">Идёт запись…</span>
+        <span class="voice-timer" id="voice-timer">🔴 0:00</span>
+        <button class="vr-btn stop" id="voice-stop" type="button">Стоп</button>
+        <button class="vr-btn cancel" id="voice-cancel" type="button" title="Отмена записи" aria-label="Отмена записи">✕</button>
+      </div>
+
       <div class="tools-row media-actions" id="media-actions">
         <button class="tool-btn" id="btn-tp-bg" title="Фон"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/palette.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-theme.png" alt="🖼" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
         <button class="tool-btn" id="btn-tp-emoji" title="Эмодзи"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/emoji_emotions.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-ai.png" alt="😊" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
@@ -1075,18 +1087,6 @@
         <button class="tool-btn" id="btn-draw" title="Рисование"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/edit.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-theme.png" alt="✏️" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
         <button class="tool-btn" id="btn-tp-eye" title="Беречь глаза"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/visibility.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-help.png" alt="👁" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
         <input type="file" id="photo-input" accept="image/*" multiple hidden>
-      </div>
-
-      <!-- v0.84 (ТЗ 28.09, п.1): ПАНЕЛЬ ЗАПИСИ ГОЛОСА. Раньше счётчик #voice-timer лежал ВНУТРИ
-           прокручиваемой панели #media-actions (11 кнопок на 390px) — уезжал за экран,
-           и Алексей не видел, идёт ли запись. Теперь это отдельный блок НАД панелью:
-           пульсирующий индикатор · «Идёт запись…» · секунды · «Стоп» · отмена. -->
-      <div class="voice-rec hidden" id="voice-rec" role="status" aria-live="polite">
-        <span class="vr-dot" aria-hidden="true"></span>
-        <span class="vr-lbl" id="voice-rec-lbl">Идёт запись…</span>
-        <span class="voice-timer" id="voice-timer">🔴 0:00</span>
-        <button class="vr-btn stop" id="voice-stop" type="button">Стоп</button>
-        <button class="vr-btn cancel" id="voice-cancel" type="button" title="Отмена записи" aria-label="Отмена записи">✕</button>
       </div>
 
       <!-- v0.63 (п.3): ПАНЕЛЬ СТИКЕРОВ (их action_sticker_layout): паки + сетка стикеров пака.
@@ -1284,6 +1284,8 @@
              autocomplete="off" placeholder="Пин: 4–6 цифр" hidden>
       <!-- п.2 (v0.62): секретный вопрос вместо кода восстановления -->
       <div class="lock-qs hidden" id="lock-pop-qs"></div>
+      <input type="text" id="lock-pop-custom-question" class="lock-pin lock-custom-question" maxlength="100"
+             autocomplete="off" autocapitalize="sentences" placeholder="Или напишите свой вопрос (4–100 символов)" hidden>
       <div class="lock-qline hidden" id="lock-pop-qline">Вопрос: <b id="lock-pop-q">—</b></div>
       <input type="password" id="lock-pop-answer" class="lock-pin lock-answer" maxlength="60" autocomplete="off"
              autocapitalize="off" spellcheck="false" placeholder="Ответ на секретный вопрос" hidden>
