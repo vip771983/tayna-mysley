@@ -3516,17 +3516,18 @@ function emojiImgHtml(emoji, cls) {
       const dayKey = dateKey(new Date());
       if ((await Settings.get("backup_prompt_at")) !== dayKey) {
         await Settings.set("backup_prompt_at", dayKey);
-        toast("Авто-копия: пора сохранить резервную копию");
+        toast("Авто-копия: требуется сохранить резервную копию вручную");
       }
       return false;
     }
     const built = await buildBackupFile();
     if (!built) return false;
-    try { native.exportBackupFile(built.name, built.text); } catch (e) { return false; }
+    const saved = await backupSaveFile(built.name, built.text, built.count, built.encrypted);
+    if (!saved) return false;
     await Settings.set("backup_last_at", Date.now());
     const st = $("set-backup-last");
     if (st) st.textContent = backupLastLabel(Date.now());
-    toast("Авто-копия сохранена: Загрузки → Тайна мыслей / " + built.name);
+    toast("Авто-копия сохранена: " + built.name);
     return true;
   }
 
@@ -6685,22 +6686,47 @@ function emojiImgHtml(emoji, cls) {
 
   async function backupSaveFile(name, text, count, encrypted) {
     const mark = encrypted ? " 🔒 зашифрована" : "";
-    // APK: нативный мост пишет файл в Загрузки/Тайна мыслей
+    // APK: ждём явного ответа нативного Android-кода. Не считаем вызов метода сохранением.
     if (window.VedaBridge && typeof window.VedaBridge.exportBackupFile === "function") {
-      window.__vedaExportCb = function (ok) {
-        backupStatus(ok ? 'Файл сохранён: <b>' + name + '</b> (' + count + ' зап.)' + mark + '<br>Папка: <b>Загрузки → Тайна мыслей</b>. Для восстановления откройте здесь «Восстановить из файла» и выберите этот JSON.' : "Не удалось сохранить файл в APK", ok ? "backup-ok" : "backup-err");
-      };
-      try { window.VedaBridge.exportBackupFile(name, text); } catch (e) { backupStatus("Не удалось сохранить файл", "backup-err"); }
-      return;
+      return await new Promise((resolve) => {
+        let settled = false;
+        const finish = (ok) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          window.__vedaExportCb = null;
+          if (ok) {
+            backupStatus('Файл сохранён: <b>' + name + '</b> (' + count + ' зап.)' + mark + '<br>Путь: <b>/storage/emulated/0/Download/Тайна мыслей/' + name + '</b>', "backup-ok");
+            resolve(true);
+          } else {
+            backupStatus("Android не подтвердил сохранение файла. Проверьте разрешение на запись или выберите другое место.", "backup-err");
+            resolve(false);
+          }
+        };
+        const timer = setTimeout(() => finish(false), 15000);
+        window.__vedaExportCb = finish;
+        try { window.VedaBridge.exportBackupFile(name, text); }
+        catch (e) { finish(false); }
+      });
     }
-    // Веб: share файлом (моб. Chrome) или скачивание
+    // В APK без нативного моста WebView не гарантирует запись в Downloads.
+    if (location.protocol === "file:") {
+      backupStatus("Сохранение недоступно: Android-мост экспорта не подключён. Файл не создан.", "backup-err");
+      return false;
+    }
+    // Браузер: передача через системное меню либо запуск загрузки.
     const file = new File([text], name, { type: "application/json" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: "Тайна мыслей — резервная копия" });
-        backupStatus("Файл передан: <b>" + name + "</b> (" + count + " зап.)" + mark, "backup-ok");
-        return;
-      } catch (e) { /* отмена/ошибка share — пробуем download */ }
+        backupStatus("Файл передан в выбранное приложение: <b>" + name + "</b> (" + count + " зап.)" + mark, "backup-ok");
+        return true;
+      } catch (e) {
+        if (e && e.name === "AbortError") {
+          backupStatus("Сохранение отменено. Файл не создан.", "backup-err");
+          return false;
+        }
+      }
     }
     const blob = new Blob([text], { type: "application/json" });
     const a = document.createElement("a");
@@ -6709,7 +6735,8 @@ function emojiImgHtml(emoji, cls) {
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    backupStatus("Копия создана: <b>" + name + "</b> (" + count + " зап.)" + mark, "backup-ok");
+    backupStatus("Загрузка файла запущена браузером: <b>" + name + "</b>. Проверьте папку загрузок браузера.", "backup-ok");
+    return true;
   }
 
   /** v0.92: сборка файла копии (используется и ручным экспортом, и авто-копией). */
@@ -6740,8 +6767,9 @@ function emojiImgHtml(emoji, cls) {
   async function doBackupExport() {
     const built = await buildBackupFile();
     if (!built) return;
-    await backupSaveFile(built.name, built.text, built.count, built.encrypted);
-    // v0.92 (п.3): отметка для авто-копии — когда копия делалась в последний раз
+    const saved = await backupSaveFile(built.name, built.text, built.count, built.encrypted);
+    if (!saved) return;
+    // Отмечаем дату только после подтверждённой передачи/сохранения.
     await Settings.set("backup_last_at", Date.now());
     const st = $("set-backup-last");
     if (st) st.textContent = backupLastLabel(Date.now());
