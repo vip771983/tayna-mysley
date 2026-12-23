@@ -8012,6 +8012,23 @@ function emojiImgHtml(emoji, cls) {
         renderQuestionScreen();
       }
     });
+    $("question-category-list").addEventListener("click", (ev) => {
+      const btn = ev.target.closest("[data-question-category]");
+      if (!btn) return;
+      questionCategoryFilter = btn.dataset.questionCategory || "all";
+      renderQuestionScreen();
+    });
+    $("question-library-list").addEventListener("click", async (ev) => {
+      const btn = ev.target.closest("[data-question-act]");
+      if (!btn) return;
+      const q = questionById(btn.dataset.questionId);
+      if (!q) return;
+      if (btn.dataset.questionAct === "answer") answerQuestion(q);
+      if (btn.dataset.questionAct === "favorite") {
+        await questionToggleFav(q.id);
+        renderQuestionScreen();
+      }
+    });
     $("quote-copy").addEventListener("click", async () => {
       const txt = quoteShareText(quoteOfDay());
       try { await navigator.clipboard.writeText(txt); toast("Цитата скопирована"); }
@@ -8819,6 +8836,7 @@ function emojiImgHtml(emoji, cls) {
   function questionOfDay(key) { const i = questionIndexOfDay(key); return i < 0 ? null : DAILY_QUESTIONS[i]; }
   function questionById(id) { return DAILY_QUESTIONS.find((q) => q.id === id) || null; }
   let questionFavs = [];
+  let questionCategoryFilter = "all";
   async function loadQuestionFavs() {
     try { const v = await Settings.get("question_favorites"); questionFavs = Array.isArray(v) ? v.filter((x) => typeof x === "string" && questionById(x)) : []; }
     catch (e) { questionFavs = []; }
@@ -8857,6 +8875,34 @@ function emojiImgHtml(emoji, cls) {
     const star = $("question-fav");
     star.textContent = questionFavHas(q.id) ? "★ В избранном" : "☆ В избранное";
     star.setAttribute("aria-pressed", questionFavHas(q.id) ? "true" : "false");
+
+    const categories = $("question-category-list");
+    categories.innerHTML = "";
+    const filters = [{ id: "all", name: "Все" }].concat(
+      Object.keys(QUESTION_CATEGORIES).map((id) => ({ id, name: QUESTION_CATEGORIES[id] }))
+    );
+    filters.forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "question-chip" + (questionCategoryFilter === item.id ? " active" : "");
+      btn.dataset.questionCategory = item.id;
+      btn.textContent = item.name;
+      categories.appendChild(btn);
+    });
+
+    const library = $("question-library-list");
+    library.innerHTML = "";
+    const visible = DAILY_QUESTIONS.filter((item) => questionCategoryFilter === "all" || item.category === questionCategoryFilter);
+    visible.forEach((item) => {
+      const row = document.createElement("article");
+      row.className = "question-library-row";
+      row.innerHTML = '<div class="question-fav-category">' + esc(QUESTION_CATEGORIES[item.category] || "Вопрос") + '</div>'
+        + '<div class="question-fav-text">' + esc(item.text) + '</div>'
+        + '<div class="question-fav-actions"><button type="button" class="quote-btn" data-question-act="answer" data-question-id="' + esc(item.id) + '">Ответить</button>'
+        + '<button type="button" class="quote-btn" data-question-act="favorite" data-question-id="' + esc(item.id) + '">' + (questionFavHas(item.id) ? "★ В избранном" : "☆ В избранное") + '</button></div>';
+      library.appendChild(row);
+    });
+
     const list = $("question-fav-list");
     list.innerHTML = "";
     const items = questionFavs.slice().reverse().map(questionById).filter(Boolean);
