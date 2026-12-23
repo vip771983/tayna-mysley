@@ -3087,7 +3087,7 @@ class FilterEngine {
     return proState();
   }
   /** Пересчёт статуса: вызывается при старте приложения и при каждом открытии Про-экрана.
-   *  Истёкший триал/подписка без автопродления выключаются, причина сохраняется для экрана продажи. */
+   *  Истёкший триал/подписка выключаются; новый период может подтвердить только платёжный сервис. */
   async function proRecompute(opts = {}) {
     const st = proState();
     if (!st.pro) {
@@ -4082,7 +4082,7 @@ class FilterEngine {
                                  orderId: await settingsGet(PRO_ORDER_SETTING),
                                  label: await proSourceLabel() }),
     // v0.85: механика подписки (для тестов/диагностики)
-    proBillPurchase, startProTrial, proRestore, proOffAutoRenew, proDemoToggle,
+    proBillPurchase, startProTrial, proRestore, proToggleAutoRenew, proDemoToggle,
     proDevEnabled, proDevTap,   // отладочный режим (в релизе выключен)
     proState: () => ({ ...proState(), status: proStatus, end: app.dom.proEnd || null,
                        daysLeft: proDaysLeft(app.dom.proExpires), planDays: PRO_PLAN_DAYS[app.dom.proPlan] || null }),
