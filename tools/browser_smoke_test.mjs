@@ -1478,6 +1478,7 @@ try {
   });
   await page.locator("#btn-ach-back").click();
   await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#screen-achieve").waitFor({ state: "hidden", timeout: 10000 });
   await page.locator("#btn-burger").click();
   await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#dr-achieve").click();
