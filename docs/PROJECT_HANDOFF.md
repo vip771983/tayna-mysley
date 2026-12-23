@@ -678,17 +678,19 @@ Workflow run **51261034305** завершён со статусом success; job
 
 ### 21.7 Актуальное состояние и следующий шаг
 
-- Browser smoke подтверждает регрессионные сценарии, включая отказ при tampered encrypted backup без изменения данных, но не заменяет проверку восстановления на действительно чистом профиле.
-- Текущий HEAD ветки `feature/theme-system-v1`: `f92ebe0b1e86b8fb5fa681087f2ab0fa5a71619c` (`docs: record encrypted backup tamper regression test`). PR #1 остаётся открытым и не объединённым.
-- Следующий шаг: открыть опубликованный preview в отдельном чистом browser profile с пустым хранилищем, импортировать encrypted backup, проверить восстановление через PIN, затем проверить записи и медиа после reload.
-- Не использовать production-профиль; production и пользовательские данные не трогать.
-- Только после фиксации результата этой проверки закрывать backup/restore этап.
+- Browser smoke подтверждает регрессионные сценарии, включая отказ при tampered encrypted backup без изменения данных.
+- Текущий HEAD ветки на момент обновления: `1eb4fea413349e9b1ca31725a137e243feab4928` (`docs: record clean-profile encrypted restore coverage`). PR #1 остаётся отдельной веткой работы; его статус нужно сверить перед merge.
+- Чистопрофильный сценарий добавлен и прошёл CI; подробности — в разделе 21.8.
+- Production и пользовательские данные не затрагивались.
 
-### 21.8 Чистый профиль: автоматизированный сценарий добавлен
+### 21.8 Чистый профиль: автоматизированное восстановление подтверждено
 
 - В `tools/browser_smoke_test.mjs` добавлен отдельный Playwright browser context, не связанный с исходным контекстом теста. Проверяется пустая IndexedDB, отсутствие локального CryptoBox/PIN, импорт зашифрованного backup с PIN, восстановление записи и точное сохранение photo/voice/drawing payloads.
 - После восстановления выполняется полный reload и повторная проверка записей и media blocks; отдельно проверяются отсутствие HTTP-ошибок и uncaught JavaScript errors.
 - Для encrypted backup fixture включены media blocks, `photos` и `voice`, поэтому чистый профиль проверяет не только текстовые записи.
 - Коммит теста: `f01135f4268bf3247f18dcbdee5eff2003418807`.
-- Browser preview and smoke test run `51433872967` запущен на этом commit; результат на момент записи ещё не получен. Не считать чистое восстановление успешным до завершения этого run.
+- Browser preview and smoke test run `51433872967` на commit `f01135f` завершился SUCCESS: jobs `browser-smoke` и `deploy-pages` — SUCCESS; шаг `Test real app shell in browser` — SUCCESS.
+- Build preview APK run `51433872941` и Validate theme catalog run `51433884680` на commit `f01135f` также завершились SUCCESS.
+- После документационного commit `1eb4fea` повторно прошли Build preview APK run `51433960984` и Validate theme catalog run `51433976676` — SUCCESS.
+- Вывод: автоматизированное восстановление encrypted backup на чистом browser context, включая media и reload persistence, подтверждено CI. Это не заменяет физическую проверку на Android-устройстве и не является тестом восстановления на чистой установке Android.
 - Production и пользовательские данные не затрагивались.
