@@ -6609,6 +6609,7 @@ function emojiImgHtml(emoji, cls) {
   // v0.53: при включённой блокировке файл ШИФРУЕТСЯ (AES-GCM на DEK, в файл кладутся
   // обёртки DEK пином и кодом восстановления) — открытый экспорт обесценивал бы замок.
   let backupImportRecords = null;
+  let backupImportInvalid = 0; // элементы entries, отфильтрованные как некорректные
   let backupPendingEnc = null; // расшифровываемый зашифрованный файл
 
   function backupDate() {
@@ -6625,6 +6626,7 @@ function emojiImgHtml(emoji, cls) {
 
   function backupDefaultUi() {
     backupImportRecords = null;
+    backupImportInvalid = 0;
     backupPendingEnc = null;
     $("backup-pass").hidden = true;
     $("backup-pass").value = "";
@@ -6799,10 +6801,13 @@ function emojiImgHtml(emoji, cls) {
   function backupValidate(data) {
     const formatError = backupFormatError(data);
     if (formatError) return { entries: [], error: formatError };
-    if (Array.isArray(data)) return { entries: data, sourceVersion: 0 };
+    if (Array.isArray(data)) {
+      const entries = data.filter((e) => e && typeof e === "object" && (typeof e.text === "string" || Array.isArray(e.blocks)));
+      return { entries: entries, invalid: data.length - entries.length, sourceVersion: 0 };
+    }
     if (!Array.isArray(data.entries)) return null;
     const entries = data.entries.filter((e) => e && typeof e === "object" && (typeof e.text === "string" || Array.isArray(e.blocks)));
-    return { entries: entries, sourceVersion: data.version === undefined ? 0 : data.version };
+    return { entries: entries, invalid: data.entries.length - entries.length, sourceVersion: data.version === undefined ? 0 : data.version };
   }
 
   function readFileAsText(file) {
@@ -6814,9 +6819,11 @@ function emojiImgHtml(emoji, cls) {
     });
   }
 
-  function backupShowRestore(n) {
+  function backupShowRestore(n, invalid) {
     $("backup-title").textContent = "Восстановление";
-    backupStatus("В файле <b>" + n + "</b> записей. Как восстановить?");
+    backupStatus("Корректных записей: <b>" + n + "</b>." +
+      (invalid ? " Некорректных элементов пропущено: <b>" + invalid + "</b>." : "") +
+      " Как восстановить?");
     $("backup-actions").innerHTML =
       '<button class="btn btn-primary-violet" data-backup-act="merge">Дополнить</button>' +
       '<button class="btn btn-ghost" data-backup-act="replace">Заменить всё</button>' +
@@ -6859,7 +6866,8 @@ function emojiImgHtml(emoji, cls) {
         return;
       }
       backupImportRecords = clean.entries;
-      backupShowRestore(clean.entries.length);
+      backupImportInvalid = clean.invalid || 0;
+      backupShowRestore(clean.entries.length, backupImportInvalid);
     } catch (e) {
       backupStatus("Не удалось прочитать файл: " + (e && e.message ? e.message : e), "backup-err");
     }
@@ -6914,7 +6922,8 @@ function emojiImgHtml(emoji, cls) {
     $("backup-pass").hidden = true;
     $("backup-pass").value = "";
     backupImportRecords = clean.entries;
-    backupShowRestore(clean.entries.length);
+    backupImportInvalid = clean.invalid || 0;
+    backupShowRestore(clean.entries.length, backupImportInvalid);
   }
 
   async function backupApplyMerge(records) {
@@ -6948,14 +6957,18 @@ function emojiImgHtml(emoji, cls) {
     if (act === "merge") {
       const res = await backupApplyMerge(records);
       $("backup-title").textContent = "Готово";
-      backupStatus("Добавлено записей: <b>" + res.added + "</b>" + (res.skipped ? " (пропущено совпадающих: " + res.skipped + ")" : "") + ".", "backup-ok");
+      backupStatus("Добавлено записей: <b>" + res.added + "</b>." +
+        (res.skipped ? " Дубликатов пропущено: <b>" + res.skipped + "</b>." : "") +
+        (backupImportInvalid ? " Некорректных элементов пропущено: <b>" + backupImportInvalid + "</b>." : ""), "backup-ok");
     } else if (act === "replace") {
       // Не очищаем старые записи отдельной транзакцией: replaceAll сначала
       // подготавливает весь набор, затем атомарно заменяет entries в IndexedDB.
       try {
         const restored = await Entries.replaceAll(records);
         $("backup-title").textContent = "Готово";
-        backupStatus("Восстановлено записей: <b>" + restored + "</b>. Лента обновлена.", "backup-ok");
+        backupStatus("Восстановлено записей: <b>" + restored + "</b>." +
+          (backupImportInvalid ? " Некорректных элементов пропущено: <b>" + backupImportInvalid + "</b>." : "") +
+          " Лента обновлена.", "backup-ok");
       } catch (e) {
         backupStatus("Не удалось восстановить записи. Исходные данные сохранены. " +
           (e && e.message ? e.message : "Проверьте файл и свободное место."), "backup-err");
