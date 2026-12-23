@@ -1459,6 +1459,18 @@ try {
     await window.VDB.Settings.set("lock_crypto", { qa: true });
     await window.VDB.Settings.set("backup_last_at", Date.now());
     await window.VDB.Settings.set("achievements_unlocked", []);
+    await window.VDB.Entries.clear();
+    const today = new Date();
+    const date = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
+    await window.VDB.Entries.save({
+      date, created_at: Date.now(), topic: "QA media counters", text: "Disposable media fixture",
+      voice: "legacy voice field",
+      photos: Array.from({ length: 5 }, (_, i) => "legacy-photo-" + i),
+      blocks: [
+        ...Array.from({ length: 10 }, (_, i) => ({ type: "voice", src: "qa-voice-" + i })),
+        ...Array.from({ length: 5 }, (_, i) => ({ type: "photo", src: "qa-photo-" + i }))
+      ]
+    });
     return old;
   });
   await page.locator("#btn-burger").click();
@@ -1470,6 +1482,10 @@ try {
     "configured lock should unlock achievement 8");
   assert.equal(await page.locator('.ach-card.active[data-id="9"]').count(), 1,
     "confirmed backup timestamp should unlock achievement 9");
+  assert.equal(await page.locator('.ach-card.active[data-id="14"]').count(), 1,
+    "ten voice blocks should count as ten voice notes, even with a legacy voice field");
+  assert.equal(await page.locator('.ach-card.active[data-id="15"]').count(), 0,
+    "legacy photo array and photo blocks must not double-count the same five photos");
   const persistedUnlocks = await page.evaluate(async () => {
     await window.VDB.Settings.set("lock_crypto", null);
     await window.VDB.Settings.set("backup_last_at", 0);
@@ -1489,6 +1505,7 @@ try {
   assert.equal(await page.locator('.ach-card.active[data-id="9"]').count(), 1,
     "unlocked achievement should remain granted after backup timestamp changes");
   await page.evaluate(async (old) => {
+    await window.VDB.Entries.clear();
     await window.VDB.Settings.set("lock_crypto", old.lockCrypto);
     await window.VDB.Settings.set("lock_pin", old.lockPin);
     await window.VDB.Settings.set("backup_last_at", old.backupLastAt);
