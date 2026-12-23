@@ -199,7 +199,9 @@ try {
       { id: 81001, text: "Импорт с новым явным ID", created_at: Date.now() },
       { id: 81001, text: "Повтор того же ID внутри backup", created_at: Date.now() },
       { text: "Импортированная запись без ID A", created_at: Date.now() },
-      { text: "Импортированная запись без ID B", created_at: Date.now() }
+      { text: "Импортированная запись без ID B", created_at: Date.now() },
+      null,
+      { id: 81002 }
     ]
   };
   await page.locator("#backup-file").setInputFiles({
@@ -207,6 +209,8 @@ try {
     buffer: Buffer.from(JSON.stringify(mergePayload), "utf8")
   });
   await page.locator('[data-backup-act="merge"]').waitFor({ state: "visible", timeout: 10000 });
+  await page.waitForFunction(() => /Некорректных элементов пропущено: 2/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
   await page.locator('[data-backup-act="merge"]').click();
   await page.getByText(/Добавлено записей:/).waitFor({ state: "visible", timeout: 10000 });
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 4,
@@ -226,8 +230,10 @@ try {
     "merge must keep only the first occurrence of a new explicit ID in the imported batch");
   assert.equal(mergeState.noIdA, true, "merge should assign an ID to the first record without ID");
   assert.equal(mergeState.noIdB, true, "merge should assign an ID to the second record without ID");
-  assert.match(await page.locator("#backup-status").innerText(), /пропущено совпадающих: 2/,
-    "merge should report both duplicates as skipped");
+  assert.match(await page.locator("#backup-status").innerText(), /Дубликатов пропущено: 2/,
+    "merge should report both duplicate IDs as skipped");
+  assert.match(await page.locator("#backup-status").innerText(), /Некорректных элементов пропущено: 2/,
+    "merge should report malformed entry items as skipped");
 
   // A foreign JSON file and malformed JSON must be rejected without changing entries.
   await page.locator('[data-backup-act="done"]').click();
