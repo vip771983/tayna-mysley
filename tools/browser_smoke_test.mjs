@@ -810,12 +810,16 @@ try {
   await page.locator('[data-lock-act="create_next"]').click();
   await page.locator("#lock-pop-pin").fill("4826");
   await page.locator('[data-lock-act="create_done"]').click();
+  await page.locator("#lock-pop-custom-question").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#lock-pop-custom-question").fill("Как звали моего первого робота?");
   await page.locator("#lock-pop-answer").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#lock-pop-answer").fill("smoke recovery answer");
   await page.locator('[data-lock-act="create_qa_done"]').click();
   await page.locator("#lock-popup").waitFor({ state: "hidden", timeout: 15000 });
   assert.equal(await page.evaluate(() => window.VDB.CryptoBox.has()), true,
     "PIN setup should enable encrypted storage");
+  assert.equal(await page.evaluate(() => window.VDB.Settings.get("lock_question")),
+    "Как звали моего первого робота?", "custom recovery question should be persisted");
 
   await page.evaluate(() => window.VedaApp.openBackupScreen());
   await page.locator("#backup-popup").waitFor({ state: "visible", timeout: 10000 });
