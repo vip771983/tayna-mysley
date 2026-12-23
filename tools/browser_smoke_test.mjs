@@ -510,8 +510,11 @@ try {
   assert.equal(await page.locator('#stats-seg [data-days="all"]').evaluate(el => el.classList.contains("active")), true,
     "selected all-time statistics period should be marked active");
   console.log("PASS: statistics periods, totals, active days, and mood chart verified");
-  const calendarToday = new Date().toISOString().slice(0, 10);
-  assert.equal(await page.locator("#stats-calendar-grid [data-date]").count(), new Date().getDate(),
+  const calendarToday = await page.evaluate(() => {
+    const d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  });
+  assert.equal(await page.locator("#stats-calendar-grid [data-date]").count(), await page.evaluate(() => new Date().getDate()),
     "calendar should render the current month's day cells");
   assert.equal(await page.locator('#stats-calendar-grid [data-date="' + calendarToday + '"]').getAttribute("data-count"), "2",
     "calendar should show both entries on the current diary date");
