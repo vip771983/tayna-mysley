@@ -4478,6 +4478,30 @@ html[data-tscale] .entry-card .entry-title { font-size: calc(14.6px * var(--text
 .qfeed-author { font-size: 10px; color: var(--text-dim); }
 .qfeed-hide { flex: 0 0 auto; font-size: 12px; color: var(--text-dim); padding: 6px 4px; opacity: 0.85; }
 
+/* v0.92: карточка локального вопроса дня и экран избранного */
+.question-feed {
+  display: flex; flex-direction: column; gap: 8px; width: 100%;
+  text-align: left; font-family: inherit; color: var(--text);
+  background: var(--card); border: 1px solid var(--card-border);
+  border-radius: 14px; box-shadow: var(--shadow); padding: 12px 14px; margin: 0 0 10px;
+}
+.question-feed-top, .question-feed-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.question-feed-top span, .question-kicker, .question-fav-category { color: var(--accent-2); font-size: 10.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.question-feed-top button { border: 0; background: transparent; color: var(--accent-2); font: inherit; font-size: 22px; line-height: 1; padding: 2px 6px; cursor: pointer; }
+.question-feed-text { font-size: 13px; line-height: 1.45; font-weight: 650; color: var(--text); }
+.question-feed-actions { justify-content: flex-start; margin-top: 2px; }
+.question-open { border: 0; border-radius: 999px; padding: 7px 13px; color: var(--on-primary, #fff); background: var(--accent-2); font: inherit; font-size: 11px; font-weight: 750; cursor: pointer; }
+.question-feed-more { color: var(--text-dim); font-size: 10.5px; }
+.question-wrap { gap: 12px; }
+.question-card { text-align: left; }
+.question-kicker { margin-bottom: 10px; }
+.question-fav-list { display: flex; flex-direction: column; gap: 8px; }
+.question-fav-row { padding: 12px; background: var(--card); border: 1px solid var(--card-border); border-radius: 12px; }
+.question-fav-text { margin-top: 5px; color: var(--text); font-size: 13px; line-height: 1.45; }
+.question-fav-actions { display: flex; gap: 8px; margin-top: 10px; }
+.question-fav-empty { padding: 14px; color: var(--text-dim); background: var(--card); border: 1px solid var(--card-border); border-radius: 12px; font-size: 12px; line-height: 1.5; }
+.question-entry-prompt { color: var(--accent-2); font-weight: 700; }
+
 /* ================= v0.90 (п.4 ТЗ): ЦЕНТР ПОМОЩИ — отдельный экран =================
    Свой экран помощи (раньше #dr-help открывал «О приложении»). Модалка выше и скроллится,
    текст выровнен по левому краю, вверху — чипы-разделы, внутри — разделы и частые вопросы. */
