@@ -120,6 +120,18 @@ try {
   assert.match(await page.locator("#entry-editor").innerText(), /редактирование подтверждено/,
     "edited content should be persisted");
 
+  // Regression checks for the five Android QA fixes.
+  const promoZ = await page.locator("#pro-code-overlay").evaluate(el => Number(getComputedStyle(el).zIndex));
+  assert.ok(promoZ > 3200, "promo code modal must stack above the full-screen PRO overlay");
+  assert.equal(await page.locator("#lock-pop-custom-question").count(), 1,
+    "PIN recovery setup should expose a custom security question field");
+  const voiceOrder = await page.evaluate(() => {
+    const voice = document.querySelector("#voice-rec");
+    const toolbar = document.querySelector("#media-actions");
+    return !!(voice && toolbar && (voice.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING));
+  });
+  assert.equal(voiceOrder, true, "voice recording status must be before the editor toolbar");
+
   // Exercise backup export and restore in this disposable browser profile.
   // The smoke test has no user profile or production data attached.
   await page.evaluate(() => window.VedaApp.openBackupScreen());
