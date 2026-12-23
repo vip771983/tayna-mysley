@@ -249,6 +249,45 @@ try {
   await page.waitForFunction(() => /Не удалось прочитать файл/.test(document.querySelector("#backup-status")?.textContent || ""));
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 4,
     "malformed JSON must not change local entries");
+
+  // Versioned envelopes must reject unknown future versions and foreign app IDs,
+  // while legacy raw arrays remain importable for backward compatibility.
+  await page.locator("#backup-do-import").click();
+  await page.locator("#backup-file").setInputFiles({
+    name: "future-version.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({
+      app: "veda-diary", kind: "mindlog-backup", version: 2,
+      entries: [{ text: "must not import" }]
+    }), "utf8")
+  });
+  await page.waitForFunction(() => /Версия резервной копии 2 не поддерживается/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 4,
+    "unknown future backup version must not change local entries");
+
+  await page.locator("#backup-do-import").click();
+  await page.locator("#backup-file").setInputFiles({
+    name: "foreign-app-with-entries.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({
+      app: "another-diary", kind: "mindlog-backup", version: 1,
+      entries: [{ text: "must not import" }]
+    }), "utf8")
+  });
+  await page.waitForFunction(() => /Файл создан другим приложением/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 4,
+    "backup from another app must not change local entries");
+
+  await page.locator("#backup-do-import").click();
+  await page.locator("#backup-file").setInputFiles({
+    name: "legacy-array.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify([{ id: 88001, text: "legacy raw-array record" }]), "utf8")
+  });
+  await page.locator('[data-backup-act="replace"]').waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 4,
+    "legacy import preview must not modify entries before confirmation");
+  await page.locator('[data-backup-act="cancel"]').click();
+
   await page.evaluate(async records => {
     await window.VDB.Entries.clear();
     await window.VDB.Entries.saveMany(records);
@@ -950,6 +989,16 @@ try {
     "encrypted backup must declare AES-GCM-256");
   assert.ok(encryptedJson.wrappers?.pin, "encrypted backup must contain a PIN-wrapped key");
   assert.ok(encryptedJson.ct && encryptedJson.iv, "encrypted backup must contain ciphertext and IV");
+
+  const futureEncrypted = { ...encryptedJson, version: 2 };
+  await page.locator("#backup-file").setInputFiles({
+    name: "future-encrypted-backup.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(futureEncrypted), "utf8")
+  });
+  await page.waitForFunction(() => /Версия резервной копии 2 не поддерживается/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
+    "unknown encrypted backup version must be rejected before decryption without changing entries");
 
   // Restore the encrypted file in a genuinely fresh browser context: no prior
   // IndexedDB, no local PIN, no CryptoBox state, and no data from the exporting profile.
