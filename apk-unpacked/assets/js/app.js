@@ -6910,9 +6910,15 @@ function emojiImgHtml(emoji, cls) {
     } else if (act === "replace") {
       // Не очищаем старые записи отдельной транзакцией: replaceAll сначала
       // подготавливает весь набор, затем атомарно заменяет entries в IndexedDB.
-      const restored = await Entries.replaceAll(records);
-      $("backup-title").textContent = "Готово";
-      backupStatus("Восстановлено записей: <b>" + restored + "</b>. Лента обновлена.", "backup-ok");
+      try {
+        const restored = await Entries.replaceAll(records);
+        $("backup-title").textContent = "Готово";
+        backupStatus("Восстановлено записей: <b>" + restored + "</b>. Лента обновлена.", "backup-ok");
+      } catch (e) {
+        backupStatus("Не удалось восстановить записи. Исходные данные сохранены. " +
+          (e && e.message ? e.message : "Проверьте файл и свободное место."), "backup-err");
+        return;
+      }
     }
     $("backup-actions").innerHTML = '<button class="btn btn-primary-violet" data-backup-act="done">Готово</button>';
     bindBackupButtons();
