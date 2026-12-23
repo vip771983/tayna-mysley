@@ -1923,12 +1923,71 @@ function emojiImgHtml(emoji, cls) {
     return Number.isFinite(stamp) && stamp > 0 ? dateKey(new Date(stamp)) : null;
   }
 
+  let statsCalendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  let statsSelectedDay = null;
+
+  function renderStatsCalendar(entries) {
+    const grid = $("stats-calendar-grid"), title = $("stats-calendar-title"), dayPanel = $("stats-day-entries");
+    if (!grid || !title || !dayPanel) return;
+    const year = statsCalendarMonth.getFullYear(), month = statsCalendarMonth.getMonth();
+    title.textContent = new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric" }).format(statsCalendarMonth);
+    const byDay = {}, today = dateKey(new Date());
+    entries.forEach((entry) => {
+      const key = statsEntryDayKey(entry);
+      if (!key || key > today || key.slice(0, 7) !== year + "-" + String(month + 1).padStart(2, "0")) return;
+      byDay[key] = (byDay[key] || 0) + 1;
+    });
+    grid.innerHTML = "";
+    const first = new Date(year, month, 1), offset = (first.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    for (let i = 0; i < offset; i++) {
+      const blank = document.createElement("span"); blank.className = "stats-calendar-blank";
+      blank.setAttribute("aria-hidden", "true"); grid.appendChild(blank);
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      const key = year + "-" + String(month + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+      const count = byDay[key] || 0, button = document.createElement("button");
+      button.type = "button";
+      button.className = "stats-calendar-day" + (count ? " has-entries level-" + Math.min(4, count) : "") + (key === today ? " today" : "") + (key === statsSelectedDay ? " selected" : "");
+      button.textContent = String(day); button.dataset.date = key; button.dataset.count = String(count);
+      button.setAttribute("aria-label", key + ": " + count + " " + plural(count, ["запись", "записи", "записей"]));
+      button.disabled = key > today;
+      button.addEventListener("click", () => { statsSelectedDay = key; renderStatsCalendar(entries); });
+      grid.appendChild(button);
+    }
+    const monthKey = year + "-" + String(month + 1).padStart(2, "0");
+    const selected = statsSelectedDay && statsSelectedDay.slice(0, 7) === monthKey ? statsSelectedDay : null;
+    dayPanel.innerHTML = "";
+    if (!selected) {
+      dayPanel.innerHTML = '<div class="stats-day-empty">Выберите день, чтобы посмотреть записи.</div>';
+      return;
+    }
+    const matches = entries.filter((entry) => statsEntryDayKey(entry) === selected)
+      .sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0));
+    const heading = document.createElement("div");
+    heading.className = "stats-day-heading";
+    heading.textContent = formatDayLabel(selected) + " · " + matches.length + " " + plural(matches.length, ["запись", "записи", "записей"]);
+    dayPanel.appendChild(heading);
+    if (!matches.length) {
+      const empty = document.createElement("div"); empty.className = "stats-day-empty";
+      empty.textContent = "В этот день записей нет."; dayPanel.appendChild(empty); return;
+    }
+    matches.forEach((entry) => {
+      const button = document.createElement("button"); button.type = "button";
+      button.className = "stats-day-entry";
+      button.textContent = entry.topic || (entry.text || "").trim().slice(0, 72) || "Запись без заголовка";
+      button.addEventListener("click", () => openDetail(entry.id));
+      dayPanel.appendChild(button);
+    });
+  }
+
   async function renderStats(period) {
     const selected = String(period);
     document.querySelectorAll("#stats-seg .seg-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.days === selected);
     });
     const entries = await Entries.all();
+    renderStatsCalendar(entries);
     const today = dateKey(new Date());
     let cutoffKey = null;
     if (selected !== "all") {
@@ -8163,6 +8222,17 @@ function emojiImgHtml(emoji, cls) {
     if ($("feed-otd")) $("feed-otd").addEventListener("click", () => openOnThisDay());
     document.querySelectorAll("#stats-seg .seg-btn").forEach((b) => {
       b.addEventListener("click", () => renderStats(b.dataset.days === "all" ? "all" : Number(b.dataset.days)));
+    });
+    $("stats-calendar-prev").addEventListener("click", () => {
+      statsCalendarMonth = new Date(statsCalendarMonth.getFullYear(), statsCalendarMonth.getMonth() - 1, 1);
+      Entries.all().then(renderStatsCalendar);
+    });
+    $("stats-calendar-next").addEventListener("click", () => {
+      const next = new Date(statsCalendarMonth.getFullYear(), statsCalendarMonth.getMonth() + 1, 1);
+      const current = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+      if (next > current) return;
+      statsCalendarMonth = next;
+      Entries.all().then(renderStatsCalendar);
     });
     initEditorTools();   // v0.63: нижняя панель редактора (их editor_media_action_list) + панель стикеров
     initTextTools();     // заход 41б (v0.65): полоса редактирования текста (их text_select_layout)
