@@ -6889,8 +6889,15 @@ function emojiImgHtml(emoji, cls) {
     let skipped = 0;
     records.forEach((r) => {
       const rec = Object.assign({}, r);
-      if (rec.id !== undefined && rec.id !== null && have.has(Number(rec.id))) { skipped++; return; }
-      if (rec.id === undefined || rec.id === null) delete rec.id; // новый авто-id
+      if (rec.id !== undefined && rec.id !== null) {
+        const id = Number(rec.id);
+        // Проверяем также уже принятые записи из самого backup, а не только
+        // исходную локальную базу: один ID не должен дважды попасть в toAdd.
+        if (have.has(id)) { skipped++; return; }
+        have.add(id);
+      } else {
+        delete rec.id; // новый авто-id
+      }
       toAdd.push(rec);
     });
     if (toAdd.length) await Entries.saveMany(toAdd);
