@@ -143,6 +143,11 @@
         </span>
         <span class="qfeed-hide" id="qfeed-hide" role="button" aria-label="Скрыть до конца дня" title="Скрыть до конца дня">✕</span>
       </button>
+      <article class="question-feed hidden" id="question-feed-card" aria-label="Вопрос дня">
+        <div class="question-feed-top"><span id="question-feed-category">Вопрос дня</span><button type="button" id="question-feed-fav" aria-label="Добавить вопрос в избранное" aria-pressed="false">☆</button></div>
+        <div class="question-feed-text" id="question-feed-text">—</div>
+        <div class="question-feed-actions"><button type="button" class="question-open" id="question-feed-answer">Ответить</button><span class="question-feed-more">Все вопросы ›</span></div>
+      </article>
       <div id="feed-empty" class="empty hidden">
         <div class="empty-ico">📖</div>
         <p>Пока пусто.<br>Нажмите «+», чтобы записать первую мысль.</p>
@@ -722,6 +727,27 @@
     <main class="tpl-wrap">
       <div class="tpl-note">Не знаете, что написать? Выберите шаблон — и начните с готовой заготовки.</div>
       <div class="tpl-list" id="tpl-list"></div>
+    </main>
+  </section>
+
+  <!-- ======================= v0.92: ВОПРОС ДНЯ + ИЗБРАННОЕ ======================= -->
+  <section id="screen-question" class="screen hidden">
+    <header class="topbar">
+      <button class="btn btn-ghost" id="btn-question-back">←</button>
+      <div class="app-title small">Вопросы для записи</div>
+      <div class="topbar-spacer"></div>
+    </header>
+    <main class="quote-wrap question-wrap">
+      <article class="quote-card question-card">
+        <div class="question-kicker" id="question-category">Вопрос дня</div>
+        <div class="quote-text" id="question-text">—</div>
+        <div class="quote-actions">
+          <button class="quote-btn" id="question-answer">Ответить</button>
+          <button class="quote-btn quote-star" id="question-fav" aria-pressed="false">☆ В избранное</button>
+        </div>
+      </article>
+      <div class="quote-fav-head"><b class="quote-fav-title">Избранные вопросы</b><span class="quote-fav-count" id="question-fav-count">0</span></div>
+      <div class="question-fav-list" id="question-fav-list"></div>
     </main>
   </section>
 
