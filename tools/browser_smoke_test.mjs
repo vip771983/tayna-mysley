@@ -939,6 +939,22 @@ try {
   assert.ok(encryptedJson.wrappers?.pin, "encrypted backup must contain a PIN-wrapped key");
   assert.ok(encryptedJson.ct && encryptedJson.iv, "encrypted backup must contain ciphertext and IV");
 
+  // A modified ciphertext must fail authenticated decryption and leave entries untouched.
+  const tamperedJson = { ...encryptedJson,
+    ct: encryptedJson.ct.slice(0, -1) + (encryptedJson.ct.endsWith("A") ? "B" : "A")
+  };
+  await page.locator("#backup-file").setInputFiles({
+    name: "smoke-encrypted-tampered.json", mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(tamperedJson), "utf8")
+  });
+  await page.locator("#backup-pass").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#backup-pass").fill("4826");
+  await page.locator('[data-backup-act="decrypt"]').click();
+  await page.waitForFunction(() => /Файл повреждён или ключ не тот/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
+    "tampered encrypted backup must not change local entries");
+
   await page.locator("#backup-file").setInputFiles({
     name: "smoke-encrypted.json", mimeType: "application/json",
     buffer: Buffer.from(encryptedText, "utf8")
