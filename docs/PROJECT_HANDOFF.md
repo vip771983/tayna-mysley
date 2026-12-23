@@ -673,4 +673,13 @@ Workflow run **51261034305** завершён со статусом success; job
 - Добавлен тест, который меняет ciphertext в экспортированном encrypted JSON и пытается расшифровать файл правильным PIN.
 - Ожидается отказ AES-GCM authentication с сообщением о повреждённом файле/неверном ключе и неизменность текущих записей.
 - Коммит: `e99b68b51ce0b83bf61edc14dd95ccdd45f15e8b`.
-- Browser smoke run `51431697260` на этом commit запущен/ожидает выполнения; PASS ещё не подтверждён.
+- Browser smoke run `51431697260` на commit `e99b68b51ce0b83bf61edc14dd95ccdd45f15e8b` завершился SUCCESS; jobs `browser-smoke` и `deploy-pages` — SUCCESS. Chromium smoke и публикация GitHub Pages завершились успешно. Создан один действующий `github-pages` artifact (56,177,867 bytes; SHA-256 `2b0f2f51485af2938052ed35db39ab2a808972548c1aaefdada5df18ed9cc46d`).
+
+
+### 21.7 Актуальное состояние и следующий шаг
+
+- Browser smoke подтверждает регрессионные сценарии, включая отказ при tampered encrypted backup без изменения данных, но не заменяет проверку восстановления на действительно чистом профиле.
+- Текущий HEAD ветки `feature/theme-system-v1`: `f92ebe0b1e86b8fb5fa681087f2ab0fa5a71619c` (`docs: record encrypted backup tamper regression test`). PR #1 остаётся открытым и не объединённым.
+- Следующий шаг: открыть опубликованный preview в отдельном чистом browser profile с пустым хранилищем, импортировать encrypted backup, проверить восстановление через PIN, затем проверить записи и медиа после reload.
+- Не использовать production-профиль; production и пользовательские данные не трогать.
+- Только после фиксации результата этой проверки закрывать backup/restore этап.
