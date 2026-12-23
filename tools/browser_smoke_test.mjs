@@ -440,18 +440,23 @@ try {
   // Side-menu QA #5: verify statistics totals, active days, mood buckets, and all periods.
   const statsFixtures = await page.evaluate(async () => {
     const now = Date.now();
-    const offsets = [0, 60 * 60 * 1000, 10 * 86400000, 40 * 86400000, 200 * 86400000];
+    const localDate = (offsetDays) => {
+      const d = new Date();
+      d.setHours(12, 0, 0, 0);
+      d.setDate(d.getDate() - offsetDays);
+      const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0");
+      return y + "-" + m + "-" + day;
+    };
+    const dateOffsets = [0, 0, 10, 40, 200];
+    const createdOffsets = [400, 0, 10, 40, 200];
     const moods = ["mood1", "mood2", "mood3", "mood2", "mood4"];
-    const fixtures = offsets.map((offset, index) => {
-      const created_at = now - offset;
-      return {
-        date: new Date(created_at).toISOString().slice(0, 10),
-        created_at,
-        topic: "QA статистика " + (index + 1),
-        text: "Тестовая запись для расчёта статистики.",
-        mood: moods[index]
-      };
-    });
+    const fixtures = dateOffsets.map((offset, index) => ({
+      date: localDate(offset),
+      created_at: now - createdOffsets[index] * 86400000,
+      topic: "QA статистика " + (index + 1),
+      text: "Тестовая запись для расчёта статистики.",
+      mood: moods[index]
+    }));
     await window.VDB.Entries.clear();
     for (const entry of fixtures) await window.VDB.Entries.save(entry);
     return fixtures;
@@ -479,23 +484,23 @@ try {
   moodCounts = await readMoodCounts();
   assert.equal(Number(moodCounts[2]), 1, "30-day chart should count one mood3 entry");
 
-  await page.locator('#stats-seg [data-days="180"]').click();
+  await page.locator('#stats-seg [data-days="90"]').click();
   await page.waitForFunction(() => /Записей:\s*4/.test(document.querySelector("#stats-summary")?.innerText || ""),
     null, { timeout: 10000 });
   assert.match(await readStatsSummary(), /Активных дней:\s*3/,
-    "180-day statistics should include the entry from forty days ago");
+    "90-day statistics should include the entry from forty days ago");
   moodCounts = await readMoodCounts();
-  assert.equal(Number(moodCounts[1]), 2, "180-day chart should count both mood2 entries");
+  assert.equal(Number(moodCounts[1]), 2, "90-day chart should count both mood2 entries");
 
-  await page.locator('#stats-seg [data-days="365"]').click();
+  await page.locator('#stats-seg [data-days="all"]').click();
   await page.waitForFunction(() => /Записей:\s*5/.test(document.querySelector("#stats-summary")?.innerText || ""),
     null, { timeout: 10000 });
   assert.match(await readStatsSummary(), /Активных дней:\s*4/,
-    "365-day statistics should include all five entries across four active days");
+    "all-time statistics should include all five entries across four active days");
   moodCounts = await readMoodCounts();
-  assert.equal(Number(moodCounts[3]), 1, "365-day chart should count one mood4 entry");
-  assert.equal(await page.locator('#stats-seg [data-days="365"]').evaluate(el => el.classList.contains("active")), true,
-    "selected statistics period should be marked active");
+  assert.equal(Number(moodCounts[3]), 1, "all-time chart should count one mood4 entry");
+  assert.equal(await page.locator('#stats-seg [data-days="all"]').evaluate(el => el.classList.contains("active")), true,
+    "selected all-time statistics period should be marked active");
   console.log("PASS: statistics periods, totals, active days, and mood chart verified");
   await page.evaluate(() => window.VDB.Entries.clear());
   await page.locator("#btn-stats-back").click();
