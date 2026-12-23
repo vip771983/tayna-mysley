@@ -27,6 +27,7 @@
     tags: $("screen-tags"),       // v0.86 (Этап B, п.4): «Теги» (их TagSettingActivity)
     tag: $("screen-tag"),         // v0.86 (Этап B, п.4): тег — записи/переименование/удаление
     quote: $("screen-quote"),         // v0.89: «Цитата дня» + избранное
+    question: $("screen-question"),   // v0.92: «Вопрос дня» + избранное
     onthisday: $("screen-onthisday"), // v0.89: «В этот день» (записи этого дня в прошлые годы)
   };
 
@@ -52,11 +53,49 @@
   };
   let REM = Object.assign({}, REM_DEFAULT);   // п.1–2: настройки напоминаний
 
-  const PROMPTS = [
-    "Как прошёл твой день?",
-    "За что ты сегодня благодарен?",
-    "Что тебя сегодня удивило?",
+  // Собственный локальный каталог вопросов: один вопрос на дату, без сетевых запросов.
+  const DAILY_QUESTIONS = [
+    { id: "day-01", category: "day", text: "Какой момент сегодняшнего дня хочется сохранить в памяти?" },
+    { id: "day-02", category: "day", text: "Что сегодня оказалось важнее, чем ты ожидал?" },
+    { id: "day-03", category: "day", text: "Что сегодня получилось лучше, чем вчера?" },
+    { id: "day-04", category: "day", text: "Какое небольшое событие изменило настроение сегодня?" },
+    { id: "day-05", category: "day", text: "Что сегодня забрало больше всего сил и почему?" },
+    { id: "day-06", category: "day", text: "Как бы ты описал сегодняшний день одним предложением?" },
+    { id: "gratitude-01", category: "gratitude", text: "За что ты сегодня особенно благодарен?" },
+    { id: "gratitude-02", category: "gratitude", text: "Кто помог тебе в последнее время, даже небольшим поступком?" },
+    { id: "gratitude-03", category: "gratitude", text: "Какая привычная вещь делает твою жизнь лучше?" },
+    { id: "gratitude-04", category: "gratitude", text: "Какую возможность ты сейчас ценишь больше всего?" },
+    { id: "gratitude-05", category: "gratitude", text: "Что хорошего произошло благодаря другому человеку?" },
+    { id: "gratitude-06", category: "gratitude", text: "Что в себе ты можешь сегодня поблагодарить?" },
+    { id: "goals-01", category: "goals", text: "Какой один шаг приблизит тебя к важной цели?" },
+    { id: "goals-02", category: "goals", text: "Чему ты хочешь научиться в ближайший месяц?" },
+    { id: "goals-03", category: "goals", text: "На что стоит перестать тратить время ради своих целей?" },
+    { id: "goals-04", category: "goals", text: "Как будет выглядеть твой обычный день, когда цель будет достигнута?" },
+    { id: "goals-05", category: "goals", text: "Какую задачу ты откладываешь и с чего можно начать?" },
+    { id: "goals-06", category: "goals", text: "Какой результат за последнюю неделю заслуживает признания?" },
+    { id: "emotions-01", category: "emotions", text: "Какое чувство чаще всего сопровождало тебя сегодня?" },
+    { id: "emotions-02", category: "emotions", text: "Что помогает тебе восстановить внутреннее равновесие?" },
+    { id: "emotions-03", category: "emotions", text: "Какую эмоцию ты обычно скрываешь от окружающих?" },
+    { id: "emotions-04", category: "emotions", text: "Что сейчас вызывает у тебя беспокойство?" },
+    { id: "emotions-05", category: "emotions", text: "В какой ситуации ты чувствуешь себя наиболее спокойно?" },
+    { id: "emotions-06", category: "emotions", text: "Что тебе хотелось бы разрешить себе чувствовать без оценки?" },
+    { id: "relationships-01", category: "relationships", text: "С кем тебе давно хочется поговорить по-настоящему?" },
+    { id: "relationships-02", category: "relationships", text: "Какой поступок близкого человека ты особенно ценишь?" },
+    { id: "relationships-03", category: "relationships", text: "Как ты обычно показываешь людям, что они тебе важны?" },
+    { id: "relationships-04", category: "relationships", text: "Какие границы помогают тебе сохранять хорошие отношения?" },
+    { id: "relationships-05", category: "relationships", text: "За что тебе хотелось бы поблагодарить близкого человека?" },
+    { id: "relationships-06", category: "relationships", text: "Какой совместный момент ты хотел бы повторить?" },
+    { id: "memories-01", category: "memories", text: "Какое воспоминание до сих пор вызывает у тебя улыбку?" },
+    { id: "memories-02", category: "memories", text: "Какой совет из прошлого оказался полезнее всего?" },
+    { id: "memories-03", category: "memories", text: "Какое место связано у тебя с ощущением дома?" },
+    { id: "memories-04", category: "memories", text: "Какое своё прежнее решение ты сегодня понимаешь лучше?" },
+    { id: "memories-05", category: "memories", text: "Какой день из прошлого ты хотел бы пережить ещё раз?" },
+    { id: "memories-06", category: "memories", text: "Что из детства ты хотел бы сохранить во взрослой жизни?" },
   ];
+  const QUESTION_CATEGORIES = {
+    day: "День", gratitude: "Благодарность", goals: "Цели",
+    emotions: "Эмоции", relationships: "Отношения", memories: "Воспоминания",
+  };
   // Эмодзи-паки (витрина «Стиль настроения»). Значение в записи: «moodN»/«<pack>-N».
   // Обычные (free, базовые; 10-й — ord-10) + Природа (free); остальные — Pro.
   const PACKS = [
@@ -1556,6 +1595,7 @@ function emojiImgHtml(emoji, cls) {
     const entries = orderFeed(feedSearch(all, FEED.query), FEED.sort);
     list.innerHTML = "";
     applyQuoteCard();   // v0.89 п.4: карточка «Цитата дня» — та же цитата дня, что на #screen-quote
+    applyQuestionCard(); // v0.92: локальный «Вопрос дня» и состояние избранного
     renderFeedOtd();    // v0.91 (п.6): блок «В этот день», если есть записи этого дня в прошлые годы
     // пустое состояние: при активном поиске текст другой (нет совпадений)
     if (empty) {
@@ -7943,6 +7983,35 @@ function emojiImgHtml(emoji, cls) {
     // ================= v0.89: цитата дня / «В этот день» / шаринг картинкой =================
 
     $("btn-quote-back").addEventListener("click", () => { renderAccount(); navPopSub(); });
+    $("btn-question-back").addEventListener("click", () => { navPopSub(); });
+    $("question-feed-card").addEventListener("click", () => { openQuestionScreen(); });
+    $("question-feed-fav").addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      const q = questionOfDay();
+      if (!q) return;
+      const on = await questionToggleFav(q.id);
+      await applyQuestionCard();
+      toast(on ? "Вопрос добавлен в избранное" : "Вопрос убран из избранного");
+    });
+    $("question-feed-answer").addEventListener("click", (ev) => { ev.stopPropagation(); answerQuestion(questionOfDay()); });
+    $("question-fav").addEventListener("click", async () => {
+      const q = questionOfDay();
+      if (!q) return;
+      await questionToggleFav(q.id);
+      renderQuestionScreen();
+    });
+    $("question-answer").addEventListener("click", () => answerQuestion(questionOfDay()));
+    $("question-fav-list").addEventListener("click", async (ev) => {
+      const btn = ev.target.closest("[data-question-act]");
+      if (!btn) return;
+      const q = questionById(btn.dataset.questionId);
+      if (!q) return;
+      if (btn.dataset.questionAct === "answer") answerQuestion(q);
+      if (btn.dataset.questionAct === "remove") {
+        await questionToggleFav(q.id);
+        renderQuestionScreen();
+      }
+    });
     $("quote-copy").addEventListener("click", async () => {
       const txt = quoteShareText(quoteOfDay());
       try { await navigator.clipboard.writeText(txt); toast("Цитата скопирована"); }
@@ -8744,6 +8813,91 @@ function emojiImgHtml(emoji, cls) {
     toast("Цитата скрыта до завтра");
   }
 
+  // ------------------------------------------------------- (2) ВОПРОС ДНЯ + ИЗБРАННОЕ
+  function questionDayKey(key) { return key || quoteDayKey(); }
+  function questionIndexOfDay(key) { return DAILY_QUESTIONS.length ? hashStr(questionDayKey(key)) % DAILY_QUESTIONS.length : -1; }
+  function questionOfDay(key) { const i = questionIndexOfDay(key); return i < 0 ? null : DAILY_QUESTIONS[i]; }
+  function questionById(id) { return DAILY_QUESTIONS.find((q) => q.id === id) || null; }
+  let questionFavs = [];
+  async function loadQuestionFavs() {
+    try { const v = await Settings.get("question_favorites"); questionFavs = Array.isArray(v) ? v.filter((x) => typeof x === "string" && questionById(x)) : []; }
+    catch (e) { questionFavs = []; }
+    return questionFavs;
+  }
+  async function saveQuestionFavs() {
+    try { await Settings.set("question_favorites", questionFavs.slice()); } catch (e) { /* ignore */ }
+  }
+  function questionFavHas(id) { return questionFavs.indexOf(id) >= 0; }
+  async function questionToggleFav(id) {
+    if (!questionById(id)) return false;
+    if (questionFavHas(id)) questionFavs = questionFavs.filter((x) => x !== id);
+    else questionFavs.push(id);
+    await saveQuestionFavs();
+    return questionFavHas(id);
+  }
+  async function applyQuestionCard() {
+    const card = $("question-feed-card");
+    if (!card) return false;
+    const q = questionOfDay();
+    if (!q) { card.classList.add("hidden"); return false; }
+    await loadQuestionFavs();
+    $("question-feed-category").textContent = QUESTION_CATEGORIES[q.category] || "Вопрос дня";
+    $("question-feed-text").textContent = q.text;
+    const fav = $("question-feed-fav");
+    fav.textContent = questionFavHas(q.id) ? "★" : "☆";
+    fav.setAttribute("aria-pressed", questionFavHas(q.id) ? "true" : "false");
+    card.classList.remove("hidden");
+    return true;
+  }
+  function renderQuestionScreen() {
+    const q = questionOfDay();
+    if (!q) return;
+    $("question-category").textContent = QUESTION_CATEGORIES[q.category] || "Вопрос дня";
+    $("question-text").textContent = q.text;
+    const star = $("question-fav");
+    star.textContent = questionFavHas(q.id) ? "★ В избранном" : "☆ В избранное";
+    star.setAttribute("aria-pressed", questionFavHas(q.id) ? "true" : "false");
+    const list = $("question-fav-list");
+    list.innerHTML = "";
+    const items = questionFavs.slice().reverse().map(questionById).filter(Boolean);
+    $("question-fav-count").textContent = String(items.length);
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "question-fav-empty";
+      empty.textContent = "Пока нет избранных вопросов. Отметьте вопрос звёздочкой, чтобы вернуться к нему позже.";
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach((item) => {
+      const row = document.createElement("article");
+      row.className = "question-fav-row";
+      row.innerHTML = '<div class="question-fav-category">' + esc(QUESTION_CATEGORIES[item.category] || "Вопрос") + '</div>'
+        + '<div class="question-fav-text">' + esc(item.text) + '</div>'
+        + '<div class="question-fav-actions"><button type="button" class="quote-btn" data-question-act="answer" data-question-id="' + esc(item.id) + '">Ответить</button>'
+        + '<button type="button" class="quote-btn" data-question-act="remove" data-question-id="' + esc(item.id) + '">Убрать</button></div>';
+      list.appendChild(row);
+    });
+  }
+  async function openQuestionScreen() {
+    await loadQuestionFavs();
+    renderQuestionScreen();
+    navOpen("question");
+  }
+  async function answerQuestion(q) {
+    if (!q) return;
+    await openEditor(null);
+    renderTopic("Вопрос дня");
+    editor.innerHTML = "";
+    const prompt = document.createElement("div");
+    prompt.className = "question-entry-prompt";
+    prompt.textContent = q.text;
+    editor.appendChild(prompt);
+    editor.appendChild(document.createElement("br"));
+    editor.appendChild(document.createElement("br"));
+    editor.dataset.placeholder = "Напишите свой ответ…";
+    editor.focus();
+  }
+
   // ------------------------------------------------------- (2) «В ЭТОТ ДЕНЬ»
   function fmtOtdDate(key) {
     if (!key) return "";
@@ -9103,6 +9257,13 @@ function emojiImgHtml(emoji, cls) {
     openLaunchAction: () => { handleLaunchAction().catch(() => { /* нет действия — ничего не делаем */ }); },
     // ===== v0.89: хуки новых фич для smoke/QA =====
     quoteOfDay: (key) => quoteOfDay(key),
+    questionOfDay: (key) => questionOfDay(key),
+    questionCount: () => DAILY_QUESTIONS.length,
+    questionCategories: () => Object.assign({}, QUESTION_CATEGORIES),
+    questionFavorites: () => questionFavs.slice(),
+    questionToggleFav: (id) => questionToggleFav(id),
+    openQuestionScreen: () => openQuestionScreen(),
+    questionScreenState: () => ({ visible: !!($("screen-question") && !$("screen-question").classList.contains("hidden")), text: $("question-text") ? $("question-text").textContent : "", favorites: $("question-fav-count") ? Number($("question-fav-count").textContent) : 0 }),
     quoteDayKey: () => quoteDayKey(),
     quoteIndexOfDay: (key) => quoteIndexOfDay(key),
     quoteCount: () => quotes().length,
