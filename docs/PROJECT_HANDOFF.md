@@ -530,3 +530,12 @@ Workflow run **51261034305** завершён со статусом success; job
 - Коммит 8ce475e исправил экспорт публичного API: теперь экспортируется proToggleAutoRenew; также обновлён комментарий о завершении подписки.
 - Коммит 3aeecf6 отключил переключатель автопродления в trial, где продление не предусмотрено.
 - На 3aeecf6: Validate theme catalog — SUCCESS; Build preview APK — сборка/подпись/verify прошли, загрузка artifact ещё выполнялась; Browser smoke — ожидает завершения. Не переносить результаты старых неуспешных прогонов на текущий HEAD.
+
+### 18.2 Итог browser QA на commit 64e52ca
+
+- Коммит 64e52ca исправил гонку в browser smoke: после вызова proBillPurchase тест теперь ждёт асинхронный рендер пояснения о недоступной оплате до проверки текста.
+- Browser preview and smoke test, run 51268162510: job browser-smoke — SUCCESS; deploy-pages — SUCCESS. Проверены основные разделы меню, темы, стикеры, окно ввода промокода, порядок панели записи, поле собственного вопроса, сохранение вопроса и сценарии backup/PIN/PRO в smoke-сценарии.
+- Validate theme catalog, run 51268168704 — SUCCESS.
+- Build preview APK, run 51268162451 — SUCCESS. Artifact ID 17634713416, имя tayna-mysley-preview-sapphire-night, размер 28 414 906 байт, истекает 2027-01-06T06:40:57Z.
+- Все перечисленные проверки выполнены на preview/browser CI. Реальный Android WebView, микрофон, системный выбор файлов и сохранение в Downloads на физическом устройстве всё ещё требуют проверки.
+- На момент этой записи ветка содержит commit 64e52ca. PR #1 остаётся открытым, не объединённым; main и production не изменялись.
