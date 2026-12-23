@@ -1444,6 +1444,8 @@ try {
   assert.equal(autoBackupFailure.ok, false, "native failure callback should fail auto-backup");
   assert.equal(Number(autoBackupFailure.lastAt), 0,
     "backup_last_at must remain unchanged when native save is not confirmed");
+  await page.locator("#btn-editor-back").click();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
 
   // Achievements: lock and successful backup facts must use real settings,
   // and a granted achievement must remain granted after source data changes.
