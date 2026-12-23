@@ -8001,6 +8001,7 @@ function emojiImgHtml(emoji, cls) {
       renderQuestionScreen();
     });
     $("question-answer").addEventListener("click", () => answerQuestion(questionOfDay()));
+    $("question-template-answer").addEventListener("click", () => answerQuestionWithTemplate(questionOfDay()));
     $("question-fav-list").addEventListener("click", async (ev) => {
       const btn = ev.target.closest("[data-question-act]");
       if (!btn) return;
@@ -8943,6 +8944,25 @@ function emojiImgHtml(emoji, cls) {
     editor.dataset.placeholder = "Напишите свой ответ…";
     editor.focus();
   }
+  const QUESTION_TEMPLATE_BY_CATEGORY = {
+    day: "Как прошёл день", gratitude: "Благодарность", goals: "Цель дня",
+    emotions: "Дневник эмоций", relationships: "Свободный поток", memories: "Рефлексия недели",
+  };
+  async function answerQuestionWithTemplate(q) {
+    if (!q) return;
+    const templateName = QUESTION_TEMPLATE_BY_CATEGORY[q.category];
+    const tpl = TEMPLATES.find((item) => item.name === templateName) || TEMPLATES.find((item) => item.name === "Свободный поток");
+    if (!tpl) return answerQuestion(q);
+    await openTemplate(tpl);
+    renderTopic("Вопрос дня · " + tpl.name);
+    const prompt = document.createElement("div");
+    prompt.className = "question-entry-prompt";
+    prompt.textContent = q.text;
+    editor.insertBefore(prompt, editor.firstChild);
+    editor.insertBefore(document.createElement("br"), prompt.nextSibling);
+    editor.insertBefore(document.createElement("br"), prompt.nextSibling.nextSibling);
+    editor.focus();
+  }
 
   // ------------------------------------------------------- (2) «В ЭТОТ ДЕНЬ»
   function fmtOtdDate(key) {
@@ -9307,6 +9327,8 @@ function emojiImgHtml(emoji, cls) {
     questionCount: () => DAILY_QUESTIONS.length,
     questionCategories: () => Object.assign({}, QUESTION_CATEGORIES),
     questionFavorites: () => questionFavs.slice(),
+    questionTemplateForCategory: (category) => QUESTION_TEMPLATE_BY_CATEGORY[category] || null,
+    answerQuestionWithTemplate: (id) => answerQuestionWithTemplate(questionById(id)),
     questionToggleFav: (id) => questionToggleFav(id),
     openQuestionScreen: () => openQuestionScreen(),
     questionScreenState: () => ({ visible: !!($("screen-question") && !$("screen-question").classList.contains("hidden")), text: $("question-text") ? $("question-text").textContent : "", favorites: $("question-fav-count") ? Number($("question-fav-count").textContent) : 0 }),
