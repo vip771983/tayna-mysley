@@ -960,6 +960,7 @@ try {
   const proAfterUnconfirmedPurchase = await page.evaluate(() => window.MindLogContent.proState().pro);
   assert.equal(proAfterUnconfirmedPurchase, false,
     "an unconfirmed purchase must not unlock PRO");
+  await page.getByText(/Оплата внутри приложения пока не подключена/).waitFor({ state: "visible", timeout: 10000 });
   assert.match(await page.locator("#pro-body").innerText(), /Оплата внутри приложения пока не подключена/,
     "the PRO screen should explain the real bot/code purchase path");
   assert.doesNotMatch(await page.locator("#pro-body").innerText(), /Подписка продлевается автоматически.*RuStore/,
