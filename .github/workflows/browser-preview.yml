@@ -88,26 +88,32 @@ jobs:
       - name: Upload complete WebView asset tree
         uses: actions/upload-pages-artifact@v3
         with:
+          # A rerun creates a new artifact name instead of leaving duplicates
+          # from the previous attempt in the same workflow run.
+          name: github-pages-${{ github.run_attempt }}
           path: site
       - name: Wait for Pages artifact to become available
         env:
           GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
         run: |
           for attempt in $(seq 1 12); do
-            count="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | length')"
+            count="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq "[.artifacts[] | select(.name == \"$PAGES_ARTIFACT_NAME\" and .expired == false)] | length")"
             if [ "$count" = "1" ]; then
-              echo "Exactly one github-pages artifact is available."
+              echo "Exactly one $PAGES_ARTIFACT_NAME artifact is available."
               exit 0
             fi
             if [ "$count" -gt 1 ]; then
-              echo "Expected one github-pages artifact, found $count."
+              echo "Expected one $PAGES_ARTIFACT_NAME artifact, found $count."
               exit 1
             fi
             echo "Pages artifact not visible yet (attempt $attempt/12); waiting."
             sleep 5
           done
-          echo "github-pages artifact did not become available."
+          echo "$PAGES_ARTIFACT_NAME artifact did not become available."
           exit 1
       - name: Publish browser preview
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
