@@ -725,5 +725,8 @@ Workflow run **51261034305** завершён со статусом success; job
 - Browser smoke run `51435181127`, attempt 1: job `browser-smoke` — SUCCESS; deploy job завершился ошибкой не из-за приложения, а из-за уже выполнявшейся Pages deployment для предыдущего commit `294efeb`.
 - Rerun failed jobs, attempt 2, повторно прошёл `browser-smoke`, но Pages artifact оказался задублирован: оба артефакта `github-pages` остались в одном workflow run, и проверка ожидала ровно один.
 - В `.github/workflows/browser-preview.yml` имя Pages artifact теперь включает `github.run_attempt`; шаг ожидания и `deploy-pages` используют одно и то же уникальное имя. Это делает повторный запуск job идемпотентным относительно старого artifact.
-- Исправление CI: commit `e47ca42acaaab9a3978f2c16767a1d03000068e2`. Проверить новый workflow run перед тем, как считать публикацию preview восстановленной.
+- Исправление CI: commit `e47ca42acaaab9a3978f2c16767a1d03000068e2`.
+- На commit `e47ca42` повторный CI прошёл полностью: Browser preview and smoke test run `51435759025` — SUCCESS; Build preview APK run `51435759027` — SUCCESS; Validate theme catalog run `51435768247` — SUCCESS.
+- Pages artifact `github-pages-1` опубликован; deployment сообщил SUCCESS. Preview: https://vip771983.github.io/tayna-mysley/.
+- Вывод: исправление уникального artifact name решило как конфликт параллельной публикации, так и дубликаты при rerun.
 - Функциональный результат smoke для отчёта импорта на commit `5419873` — SUCCESS. Отдельно требуется подтвердить Pages deployment на новом workflow commit.
