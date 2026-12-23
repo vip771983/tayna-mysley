@@ -950,6 +950,12 @@ try {
   // A local placeholder must never grant paid PRO without a confirmed order.
   await page.evaluate(() => window.MindLogContent.openPro());
   await page.locator("#pro-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#pro-have-code").click();
+  await page.locator("#pro-code-overlay").waitFor({ state: "visible", timeout: 10000 });
+  assert.ok(await page.locator("#pro-code-overlay").evaluate(el => Number(getComputedStyle(el).zIndex) > 3200),
+    "promo code modal must be visible above PRO after tapping Have a code");
+  await page.locator("#pro-code-cancel").click();
+  await page.locator("#pro-code-overlay").waitFor({ state: "hidden", timeout: 10000 });
   await page.evaluate(() => window.MindLogContent.proBillPurchase("forever"));
   const proAfterUnconfirmedPurchase = await page.evaluate(() => window.MindLogContent.proState().pro);
   assert.equal(proAfterUnconfirmedPurchase, false,
