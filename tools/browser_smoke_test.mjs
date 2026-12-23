@@ -246,6 +246,60 @@ try {
   await page.locator("#backup-close").click();
   await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
 
+  // Backup must preserve media blocks and their inline payloads, not just text.
+  const mediaFixture = {
+    text: "media backup fixture",
+    topic: "проверка медиа",
+    blocks: [
+      { type: "photo", src: "data:image/png;base64,AAECAwQ=" },
+      { type: "voice", src: "data:audio/webm;base64,BwgJCgs=" },
+      { type: "drawing", src: "data:image/png;base64,DA0ODw==" }
+    ],
+    photos: ["data:image/png;base64,AAECAwQ="],
+    voice: "data:audio/webm;base64,BwgJCgs=",
+    date: "2026-12-23",
+    created_at: Date.now()
+  };
+  await page.evaluate(async record => { await window.VDB.Entries.save(record); }, mediaFixture);
+  await page.evaluate(() => window.VedaApp.openBackupScreen());
+  await page.locator("#backup-popup").waitFor({ state: "visible", timeout: 10000 });
+  const [mediaDownload] = await Promise.all([
+    page.waitForEvent("download", { timeout: 10000 }),
+    page.locator("#backup-do-export").click()
+  ]);
+  const mediaBackupText = await readFile(await mediaDownload.path(), "utf8");
+  const mediaBackup = JSON.parse(mediaBackupText);
+  const exportedMedia = mediaBackup.entries.find(entry => entry.text === "media backup fixture");
+  assert.ok(exportedMedia, "backup should include the media fixture entry");
+  assert.deepEqual(exportedMedia.blocks, mediaFixture.blocks,
+    "backup export should preserve photo, voice and drawing blocks exactly");
+  assert.deepEqual(exportedMedia.photos, mediaFixture.photos,
+    "backup export should preserve photo payloads");
+  assert.equal(exportedMedia.voice, mediaFixture.voice,
+    "backup export should preserve voice payload");
+
+  await page.evaluate(() => window.VDB.Entries.clear());
+  await page.locator("#backup-file").setInputFiles({
+    name: "smoke-media-backup.json", mimeType: "application/json",
+    buffer: Buffer.from(mediaBackupText, "utf8")
+  });
+  await page.locator('[data-backup-act="replace"]').waitFor({ state: "visible", timeout: 10000 });
+  await page.locator('[data-backup-act="replace"]').click();
+  await page.getByText(/Восстановлено записей:/).waitFor({ state: "visible", timeout: 10000 });
+  const restoredMedia = await page.evaluate(async () => {
+    const rows = await window.VDB.Entries.all();
+    return rows.find(entry => entry.text === "media backup fixture") || null;
+  });
+  assert.ok(restoredMedia, "media fixture should restore from backup");
+  assert.deepEqual(restoredMedia.blocks, mediaFixture.blocks,
+    "restore should preserve media block payloads exactly");
+  assert.deepEqual(restoredMedia.photos, mediaFixture.photos,
+    "restore should preserve photo arrays");
+  assert.equal(restoredMedia.voice, mediaFixture.voice,
+    "restore should preserve voice payload");
+  await page.locator('[data-backup-act="done"]').click();
+  await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
+
   page.once("dialog", dialog => dialog.accept());
   await page.locator("#btn-delete").click();
   await page.locator("#toast").filter({ hasText: "Удалено" }).waitFor({ state: "visible", timeout: 10000 });
