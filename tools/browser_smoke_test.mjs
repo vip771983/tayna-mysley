@@ -457,6 +457,13 @@ try {
       text: "Тестовая запись для расчёта статистики.",
       mood: moods[index]
     }));
+    // Legacy row without explicit diary date: use created_at as fallback.
+    fixtures.push({
+      created_at: now - 60 * 86400000,
+      topic: "QA старая запись без date",
+      text: "Проверка fallback по created_at.",
+      mood: "🙂"
+    });
     await window.VDB.Entries.clear();
     for (const entry of fixtures) await window.VDB.Entries.save(entry);
     return fixtures;
@@ -485,20 +492,21 @@ try {
   assert.equal(Number(moodCounts[2]), 1, "30-day chart should count one mood3 entry");
 
   await page.locator('#stats-seg [data-days="90"]').click();
-  await page.waitForFunction(() => /Записей:\s*4/.test(document.querySelector("#stats-summary")?.innerText || ""),
+  await page.waitForFunction(() => /Записей:\s*5/.test(document.querySelector("#stats-summary")?.innerText || ""),
     null, { timeout: 10000 });
-  assert.match(await readStatsSummary(), /Активных дней:\s*3/,
-    "90-day statistics should include the entry from forty days ago");
+  assert.match(await readStatsSummary(), /Активных дней:\s*4/,
+    "90-day statistics should include the entry from forty and sixty days ago");
   moodCounts = await readMoodCounts();
   assert.equal(Number(moodCounts[1]), 2, "90-day chart should count both mood2 entries");
 
   await page.locator('#stats-seg [data-days="all"]').click();
-  await page.waitForFunction(() => /Записей:\s*5/.test(document.querySelector("#stats-summary")?.innerText || ""),
+  await page.waitForFunction(() => /Записей:\s*6/.test(document.querySelector("#stats-summary")?.innerText || ""),
     null, { timeout: 10000 });
-  assert.match(await readStatsSummary(), /Активных дней:\s*4/,
-    "all-time statistics should include all five entries across four active days");
+  assert.match(await readStatsSummary(), /Активных дней:\s*5/,
+    "all-time statistics should include all six entries across five active days");
   moodCounts = await readMoodCounts();
   assert.equal(Number(moodCounts[3]), 1, "all-time chart should count one mood4 entry");
+  assert.equal(Number(moodCounts[9]), 1, "all-time chart should include one legacy emoji mood");
   assert.equal(await page.locator('#stats-seg [data-days="all"]').evaluate(el => el.classList.contains("active")), true,
     "selected all-time statistics period should be marked active");
   console.log("PASS: statistics periods, totals, active days, and mood chart verified");
