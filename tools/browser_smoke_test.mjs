@@ -510,6 +510,17 @@ try {
   assert.equal(await page.locator('#stats-seg [data-days="all"]').evaluate(el => el.classList.contains("active")), true,
     "selected all-time statistics period should be marked active");
   console.log("PASS: statistics periods, totals, active days, and mood chart verified");
+  const calendarToday = new Date().toISOString().slice(0, 10);
+  assert.equal(await page.locator("#stats-calendar-grid [data-date]").count(), new Date().getDate(),
+    "calendar should render the current month's day cells");
+  assert.equal(await page.locator('#stats-calendar-grid [data-date="' + calendarToday + '"]').getAttribute("data-count"), "2",
+    "calendar should show both entries on the current diary date");
+  await page.locator('#stats-calendar-grid [data-date="' + calendarToday + '"]').click();
+  assert.match(await page.locator("#stats-day-entries").innerText(), /QA статистика 1|QA статистика 2/,
+    "selecting a day should list entries assigned to that date");
+  await page.locator("#stats-calendar-prev").click();
+  assert.notEqual(await page.locator("#stats-calendar-title").innerText(), "",
+    "calendar month navigation should render a month label");
   await page.evaluate(() => window.VDB.Entries.clear());
   await page.locator("#btn-stats-back").click();
   await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
