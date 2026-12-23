@@ -4505,7 +4505,8 @@ html[data-tscale] .entry-card .entry-title { font-size: calc(14.6px * var(--text
 .question-fav-text { margin-top: 5px; color: var(--text); font-size: 13px; line-height: 1.45; }
 .question-fav-actions { display: flex; gap: 8px; margin-top: 10px; }
 .question-fav-empty { padding: 14px; color: var(--text-dim); background: var(--card); border: 1px solid var(--card-border); border-radius: 12px; font-size: 12px; line-height: 1.5; }
-.question-entry-prompt { color: var(--accent-2); font-weight: 700; }
+ .question-entry-prompt { color: var(--accent-2); font-weight: 700; }
+#question-template-answer { border-color: var(--accent-2); color: var(--accent-2); }
 
 /* ================= v0.90 (п.4 ТЗ): ЦЕНТР ПОМОЩИ — отдельный экран =================
    Свой экран помощи (раньше #dr-help открывал «О приложении»). Модалка выше и скроллится,
