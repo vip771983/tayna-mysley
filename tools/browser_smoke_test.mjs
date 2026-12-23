@@ -1351,6 +1351,19 @@ try {
   assert.equal(questionChecks.off, false, "question should be removable from favorites");
   assert.equal(questionChecks.screen.visible, true, "question screen should open");
   assert.equal(questionChecks.screen.text, questionChecks.q.text, "question screen should show today's question");
+  await page.locator('[data-question-category="goals"]').click();
+  assert.equal(await page.locator(".question-library-row").count(), 6,
+    "category filter should show only questions from the selected category");
+  await page.locator('[data-question-category="all"]').click();
+  assert.equal(await page.locator(".question-library-row").count(), 36,
+    "all category should show the complete local question catalog");
+  await page.locator("#question-answer").click();
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#screen-editor");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 10000 });
+  assert.match(await page.locator("#entry-editor").innerText(), new RegExp(questionChecks.q.text),
+    "answer action should open a new entry prefilled with the selected question");
 
   // Exercise the native auto-backup bridge contract with an isolated fake bridge.
   // This verifies that backup_last_at changes only after an explicit native success
