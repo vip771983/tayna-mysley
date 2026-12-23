@@ -514,8 +514,10 @@ try {
     const d = new Date();
     return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   });
-  assert.equal(await page.locator("#stats-calendar-grid [data-date]").count(), await page.evaluate(() => new Date().getDate()),
-    "calendar should render the current month's day cells");
+  assert.equal(await page.locator("#stats-calendar-grid [data-date]").count(), await page.evaluate(() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  }), "calendar should render every day in the current month");
   assert.equal(await page.locator('#stats-calendar-grid [data-date="' + calendarToday + '"]').getAttribute("data-count"), "2",
     "calendar should show both entries on the current diary date");
   await page.locator('#stats-calendar-grid [data-date="' + calendarToday + '"]').click();
