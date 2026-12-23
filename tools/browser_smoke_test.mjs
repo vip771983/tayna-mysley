@@ -1456,9 +1456,6 @@ try {
       backupLastAt: await window.VDB.Settings.get("backup_last_at"),
       unlocked: await window.VDB.Settings.get("achievements_unlocked")
     };
-    await window.VDB.Settings.set("lock_crypto", { qa: true });
-    await window.VDB.Settings.set("backup_last_at", Date.now());
-    await window.VDB.Settings.set("achievements_unlocked", []);
     await window.VDB.Entries.clear();
     const today = new Date();
     const date = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
@@ -1471,6 +1468,10 @@ try {
         ...Array.from({ length: 5 }, (_, i) => ({ type: "photo", src: "qa-photo-" + i }))
       ]
     });
+    // Save disposable records before enabling the lock fixture: locked writes are rejected.
+    await window.VDB.Settings.set("lock_crypto", { qa: true });
+    await window.VDB.Settings.set("backup_last_at", Date.now());
+    await window.VDB.Settings.set("achievements_unlocked", []);
     return old;
   });
   await page.locator("#btn-burger").click();
