@@ -1091,6 +1091,9 @@ try {
     };
     await window.VDB.Settings.set("facts_ai", 0);
     await window.VDB.Settings.set("ai_warn_seen", true);
+    // Keep this negative-response test independent from the persisted daily
+    // free-message counter; the test must reach the API even after prior runs.
+    await window.VDB.Settings.set("ai_free_daily", 999999);
     return old;
   });
   let aiChatRequestSeen = false;
