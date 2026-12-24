@@ -1513,7 +1513,9 @@ try {
       factsTheme: await window.VDB.Settings.get("facts_theme"),
       factsTemplates: await window.VDB.Settings.get("facts_templates"),
       factsAi: await window.VDB.Settings.get("facts_ai"),
-      unlocked: await window.VDB.Settings.get("achievements_unlocked")
+      achNotified: await window.VDB.Settings.get("ach_notified"),
+      unlocked: await window.VDB.Settings.get("achievements_unlocked"),
+      bridge: window.VedaBridge || null
     };
     await window.VDB.Entries.clear();
     const today = new Date();
@@ -1566,6 +1568,21 @@ try {
     "earned achievements should remain stored after source facts change");
   assert.ok(persistedUnlocks.includes(14),
     "voice-note achievement should be persisted after reaching its threshold");
+  const shareNotification = await page.evaluate(async () => {
+    await window.VDB.Settings.set("facts_share", 2);
+    await window.VDB.Settings.set("ach_notified", []);
+    window.__qaAchievementNotifications = [];
+    window.VedaBridge = {
+      shareText: () => true,
+      notifyAchievement: (name) => window.__qaAchievementNotifications.push(name)
+    };
+    const shared = await window.VedaShare.text("QA share event", "QA");
+    return { shared, count: await window.VDB.Settings.get("facts_share"), notices: window.__qaAchievementNotifications };
+  });
+  assert.equal(shareNotification.shared, true, "fake native share action should complete");
+  assert.equal(shareNotification.count, 3, "successful share should increment the achievement counter");
+  assert.ok(shareNotification.notices.includes("Щедрый дающий"),
+    "reaching the share threshold should notify immediately without waiting for another diary save");
   await page.evaluate(async (old) => {
     await window.VDB.Entries.clear();
     await window.VDB.Settings.set("lock_crypto", old.lockCrypto);
@@ -1575,7 +1592,11 @@ try {
     await window.VDB.Settings.set("facts_theme", old.factsTheme);
     await window.VDB.Settings.set("facts_templates", old.factsTemplates);
     await window.VDB.Settings.set("facts_ai", old.factsAi);
+    await window.VDB.Settings.set("ach_notified", old.achNotified);
     await window.VDB.Settings.set("achievements_unlocked", old.unlocked);
+    if (old.bridge) window.VedaBridge = old.bridge;
+    else delete window.VedaBridge;
+    delete window.__qaAchievementNotifications;
   }, achievementState);
 
   assert.deepEqual(failedRequests, [], `every asset request should succeed: ${failedRequests.join(", ")}`);
