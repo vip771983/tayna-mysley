@@ -1609,6 +1609,50 @@ try {
     delete window.__qaAchievementNotifications;
   }, achievementState);
 
+  // Full catalogue threshold audit: every achievement must unlock from its
+  // documented source, with no dependency on opening a particular screen first.
+  await page.evaluate(async () => {
+    await window.VDB.Entries.clear();
+    const today = new Date();
+    today.setHours(2, 0, 0, 0);
+    for (let offset = 99; offset >= 0; offset--) {
+      const d = new Date(today);
+      d.setDate(d.getDate() - offset);
+      const date = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      const entry = {
+        date, created_at: d.getTime(), topic: "QA achievement threshold " + (100 - offset),
+        text: "Disposable fixture for achievement catalogue audit",
+        mood: "mood" + (5 + ((100 - offset) % 5))
+      };
+      if (offset === 99) {
+        entry.blocks = [
+          ...Array.from({ length: 10 }, () => ({ type: "voice", src: "data:audio/wav;base64," })),
+          ...Array.from({ length: 10 }, () => ({ type: "photo", src: "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" }))
+        ];
+      }
+      await window.VDB.Entries.save(entry);
+    }
+    await window.VDB.Settings.set("lock_crypto", { qa: true });
+    await window.VDB.Settings.set("backup_last_at", Date.now());
+    await window.VDB.Settings.set("facts_share", 3);
+    await window.VDB.Settings.set("facts_theme", 2);
+    await window.VDB.Settings.set("facts_templates", 3);
+    await window.VDB.Settings.set("facts_ai", 3);
+    await window.VDB.Settings.set("achievements_unlocked", []);
+    await window.VDB.Settings.set("ach_notified", []);
+  });
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-achieve").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#screen-achieve").waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.locator("#achieve-grid .ach-card.active").count(), 15,
+    "all 15 achievements should unlock at their documented thresholds");
+  for (let id = 1; id <= 15; id++) {
+    assert.equal(await page.locator(`#achieve-grid .ach-card.active[data-id="${id}"]`).count(), 1,
+      `achievement ${id} should unlock from its documented source data`);
+  }
+
   assert.deepEqual(failedRequests, [], `every asset request should succeed: ${failedRequests.join(", ")}`);
   assert.deepEqual(pageErrors, [], "browser runtime should not throw uncaught errors");
   console.log("Browser smoke test passed: launch, mood selection, create, reload persistence, edit, delete, feed, calendar, theme.");
