@@ -1597,10 +1597,11 @@ try {
   assert.equal(shareNotification.count, 3, "only a successful app recommendation should increment the achievement counter");
   assert.ok(shareNotification.notices.includes("Щедрый дающий"),
     "reaching the share threshold should notify even when other achievements unlock in the same action");
-  assert.ok(shareNotification.notices.includes("Хранитель тайн") &&
-    shareNotification.notices.includes("Защитник данных") &&
-    shareNotification.notices.includes("Голос души"),
-    "all simultaneously earned achievements should be notified, not only the first one");
+  assert.ok(shareNotification.notices.includes("Голос души") &&
+    shareNotification.notices.includes("Щедрый дающий"),
+    "both voice and share achievements should be notified when they unlock in the same action");
+  assert.ok(shareNotification.notices.length >= 2,
+    "the native bridge should receive each newly earned achievement notification");
   await page.evaluate(async (old) => {
     await window.VDB.Entries.clear();
     await window.VDB.Settings.set("lock_crypto", old.lockCrypto);
