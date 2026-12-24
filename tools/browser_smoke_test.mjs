@@ -1692,7 +1692,7 @@ try {
     await page.locator("#btn-ach-back").click();
     await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
     await page.locator("#screen-achieve").waitFor({ state: "hidden", timeout: 10000 });
-    await page.locator("#btn-nav-feed").click();
+    await page.locator("#btn-account-back").click();
     await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
   }
   await page.locator("#btn-burger").click();
