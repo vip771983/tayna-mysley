@@ -1030,3 +1030,10 @@ Workflow run **51261034305** завершён со статусом success; job
 - Browser run `51629836824` on `15acca3` still failed because no `/api/ai/chat` request was observed, although the native bridge was confirmed disabled and the preceding suites passed. Preview APK build `51629836724` succeeded.
 - The negative test now waits for the dialog's initial auto-start to settle, enters a real message into `#ai-text`, and submits it with Enter before awaiting the POST. This removes reliance on the dialog's background greeting as the only request trigger while preserving the UI-driven request, simulated 503, visible error, and `facts_ai === 0` assertions.
 - Test commit: `4439851ad6cb8ea9221f8888fa0c666bf5de839a`. CI results for this revision are pending.
+
+
+### 2026-12-24 — AI failure smoke: use the explicit Send control
+
+- Browser run `51630377738` on commit `439dc01` завершился FAILURE: предыдущие suites (statistics, меню/достижения, темы, sticker mall) прошли, затем `page.waitForRequest` не увидел `POST /api/ai/chat` после отправки текста клавишей Enter. Это не подтверждает ошибку приложения; тест не доказал, что обработчик отправки был вызван.
+- В `tools/browser_smoke_test.mjs` изменён только способ UI-отправки тестового сообщения: вместо Enter теперь нажимается штатная кнопка `#ai-send`. Ожидание реального POST, искусственный HTTP 503, видимая ошибка в чате и `facts_ai === 0` сохранены без ослабления проверок.
+- Изменение требует нового Browser Smoke CI. Пока нет нового результата, AI negative test остаётся неподтверждённым. APK build на предыдущем commit `4439851` — SUCCESS.
