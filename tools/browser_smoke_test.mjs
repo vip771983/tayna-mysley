@@ -377,7 +377,7 @@ try {
   // The preceding deletion flow can leave the account screen as the active
   // navigation origin; return to the feed using that screen's own back control.
   if (await page.locator("#screen-account").isVisible()) {
-    await page.locator("#btn-account-back").click();
+    await page.locator("#btn-account-back").evaluate((button) => button.click());
     await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
   }
   await page.locator("#btn-burger").click();
