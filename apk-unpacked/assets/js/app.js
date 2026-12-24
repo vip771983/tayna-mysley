@@ -861,7 +861,14 @@ function emojiImgHtml(emoji, cls) {
   function skinApplied() { return document.documentElement.hasAttribute("data-content-skin"); }
 
   // применили/сбросили скин — перерисовываем фоны (скин применяется асинхронно, после catalog)
-  window.addEventListener("mindlog-skin-change", () => { applyFeedHero(); applyDrawerHero(); });
+  window.addEventListener("mindlog-skin-change", (ev) => {
+    applyFeedHero();
+    applyDrawerHero();
+    const detail = ev && ev.detail ? ev.detail : {};
+    if (detail.userInitiated && detail.changed) {
+      incFact("facts_theme").catch(() => { /* theme application must not be blocked by achievement stats */ });
+    }
+  });
   window.addEventListener("mindlog-content-ready", () => { applyFeedHero(); applyDrawerHero(); });
 
   const THEME_ART = {
