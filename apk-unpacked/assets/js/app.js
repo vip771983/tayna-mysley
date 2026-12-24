@@ -2000,7 +2000,7 @@ function emojiImgHtml(emoji, cls) {
     title.className = "stats-day-heading";
     title.textContent = "Записи с этим настроением · " + matches.length;
     const clear = document.createElement("button");
-    clear.type = "button"; clear.className = "stats-mood-clear"; clear.textContent = "Сбросить";
+    clear.type = "button"; clear.id = "stats-mood-clear"; clear.className = "stats-mood-clear"; clear.textContent = "Сбросить";
     clear.addEventListener("click", () => { statsSelectedMood = null; panel.hidden = true; panel.innerHTML = ""; document.querySelectorAll("#stats-chart .stats-col").forEach((col) => col.classList.remove("selected")); });
     head.appendChild(title); head.appendChild(clear); panel.appendChild(head);
     if (!matches.length) {
