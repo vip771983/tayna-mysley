@@ -2139,6 +2139,14 @@ function emojiImgHtml(emoji, cls) {
     entries.forEach((e) => {
       const k = entryDayKey(e);
       if (k) daySet.add(k);
+      // Media and night facts are independent from mood; never skip them
+      // when a diary entry has no mood selected.
+      if (e && e.created_at) {
+        const h = new Date(e.created_at).getHours();
+        if (h >= 0 && h < 5) night++;
+      }
+      voice += countVoiceNotes(e);
+      photos += countPhotos(e);
       const m = e.mood;
       if (!m || typeof m !== "string") return;
       if (/^mood\d+$/.test(m)) {
@@ -2153,12 +2161,6 @@ function emojiImgHtml(emoji, cls) {
         moods.add(m);
         if (MOOD_POSITIVE.indexOf(m) >= 0) positive++;
       }
-      if (e && e.created_at) {
-        const h = new Date(e.created_at).getHours();
-        if (h >= 0 && h < 5) night++;
-      }
-      voice += countVoiceNotes(e);
-      photos += countPhotos(e);
     });
     return {
       total: entries.length,
