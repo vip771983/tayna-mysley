@@ -1087,7 +1087,8 @@ try {
   const aiFactBefore = await page.evaluate(async () => {
     const old = {
       fact: await window.VDB.Settings.get("facts_ai"),
-      warnSeen: await window.VDB.Settings.get("ai_warn_seen")
+      warnSeen: await window.VDB.Settings.get("ai_warn_seen"),
+      dailyLimit: await window.VDB.Settings.get("ai_free_daily")
     };
     await window.VDB.Settings.set("facts_ai", 0);
     await window.VDB.Settings.set("ai_warn_seen", true);
@@ -1101,6 +1102,7 @@ try {
   // Inject a rejected API call at the same boundary to verify app error handling.
   await page.evaluate(() => {
     window.__aiChatFailureCalls = 0;
+    window.__aiChatOriginal = window.VEDA_API.aiChat;
     window.VEDA_API.aiChat = async function () {
       window.__aiChatFailureCalls += 1;
       throw new Error("QA simulated AI service failure");
@@ -1138,13 +1140,16 @@ try {
   assert.equal(aiFailureState.count, 0, "failed AI response must not increment facts_ai");
   await page.locator("#ai-close").click();
   await page.locator("#ai-dialog").waitFor({ state: "hidden", timeout: 10000 });
-  await page.unroute("**/*", aiFailureRoute);
   await page.locator("#btn-editor-back").click();
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
   await page.evaluate(async old => {
     await window.VDB.Settings.set("facts_ai", old.fact);
     if (old.warnSeen === null || old.warnSeen === undefined) await window.VDB.Settings.del("ai_warn_seen");
     else await window.VDB.Settings.set("ai_warn_seen", old.warnSeen);
+    if (old.dailyLimit === null || old.dailyLimit === undefined) await window.VDB.Settings.del("ai_free_daily");
+    else await window.VDB.Settings.set("ai_free_daily", old.dailyLimit);
+    if (window.__aiChatOriginal) window.VEDA_API.aiChat = window.__aiChatOriginal;
+    delete window.__aiChatOriginal;
   }, aiFactBefore);
 
   // Cancelling the first lock setup must not persist a lock or earn achievement #8.
