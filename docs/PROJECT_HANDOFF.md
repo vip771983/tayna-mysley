@@ -1055,10 +1055,11 @@ Workflow run **51261034305** завершён со статусом success; job
 
 ### AI browser smoke: daily quota isolation (24.12.2026)
 
-- Browser Smoke run `51631770350` завершился FAILURE на втором запросе AI negative-response сценария. Предыдущие suites (statistics, menu/achievements, themes, sticker mall) прошли.
-- По логу и коду установлено: стартовый запрос `/api/ai/chat` успешно перехватывался и возвращал тестовый HTTP 503; ошибка отображалась. Таймаут возникал на ожидании второго запроса после нажатия Send.
-- Причина: тест обнулял `facts_ai`, но сохранял дневной счётчик `ai_msg_<today>`. При исчерпанном лимите `aiCall()` завершает отправку до вызова API, поэтому второй POST не появляется.
-- Исправление в `tools/browser_smoke_test.mjs`: в изолированной тестовой базе устанавливается `ai_free_daily = 999999`. Это тестовая настройка, не изменение производственной логики лимитов. Проверка 503, видимой ошибки и отсутствия прироста `facts_ai` остаётся строгой.
-- Commit: `1efb1f564cff574d1428923084c6ff1eafc96b81` (`Isolate AI failure smoke test from daily quota`).
-- Новый Browser Smoke CI должен подтвердить исправление; до завершения run результат не объявлять успешным.
-- Preview APK run `51631770456` на предыдущем commit `8b056a8`: SUCCESS.
+- Browser Smoke run `51631770350` завершился FAILURE в AI negative-response сценарии. Предыдущие suites (statistics, menu/achievements, themes, sticker mall) прошли.
+- Важно: лог показывает timeout именно на ожидании **первого автоматического** запроса `/api/ai/chat` (строка 1120 в версии теста на commit `1efb1f5`), а не второго пользовательского сообщения. Поэтому гипотеза о дневном лимите не подтверждена.
+- Commit `1efb1f564cff574d1428923084c6ff1eafc96b81` добавил высокий локальный лимит `ai_free_daily = 999999` как изоляцию теста. Это не меняет production-логику, но не устранило отсутствие стартового запроса.
+- Следующий диагностический шаг: при отсутствии стартового POST тест теперь собирает состояние диалога, предупреждения, редактора, input/send disabled, typing indicator, содержимое чата, API base URL/native flag и настройки лимита. Это должно отличить неисполненный `openAiDialog()`, зависание до `API.aiChat()` и проблему маршрута запроса.
+- Commit `1ab54b9c487c1d6558770ce3c1506fe4f3113949` (`Add diagnostics for missing AI startup request`).
+- Preview APK run `51632170851` на commit `1efb1f5`: SUCCESS.
+- Validate theme catalog run `51632176556` на commit `1efb1f5`: SUCCESS.
+- Browser Smoke run `51632170881` на commit `1efb1f5`: FAILURE; startup AI request не наблюдался. Новая диагностическая проверка должна дать runtime snapshot; статус следующего CI ожидать отдельно.
