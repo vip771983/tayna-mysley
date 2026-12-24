@@ -507,6 +507,16 @@ try {
   moodCounts = await readMoodCounts();
   assert.equal(Number(moodCounts[3]), 1, "all-time chart should count one mood4 entry");
   assert.equal(Number(moodCounts[9]), 1, "all-time chart should include one legacy emoji mood");
+  await page.locator('#stats-chart [data-mood="mood4"]').click();
+  assert.match(await page.locator("#stats-mood-entries").innerText(), /QA статистика 5/,
+    "clicking a mood bar should list matching diary entries");
+  await page.locator("#stats-mood-clear").click();
+  assert.equal(await page.locator("#stats-mood-entries").isVisible(), false,
+    "clearing a mood filter should hide its entry list");
+  await page.locator('#stats-chart [data-mood="other"]').click();
+  assert.match(await page.locator("#stats-mood-entries").innerText(), /QA старая запись без date/,
+    "the other-moods bar should include legacy emoji entries");
+  await page.locator("#stats-mood-clear").click();
   assert.equal(await page.locator('#stats-seg [data-days="all"]').evaluate(el => el.classList.contains("active")), true,
     "selected all-time statistics period should be marked active");
   console.log("PASS: statistics periods, totals, active days, and mood chart verified");
