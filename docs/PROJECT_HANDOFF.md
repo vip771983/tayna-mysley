@@ -1020,3 +1020,8 @@ Workflow run **51261034305** завершён со статусом success; job
 
 - Дополнительная проверка run 51585184410: browser-smoke завершился FAILURE только на AI negative test (тайм-аут ожидания текста ошибки на строке 1105); этапы статистики, меню/достижений, тем и стикеров до него прошли. Build preview APK и Validate theme catalog для commit 237c688 — SUCCESS.
 - Следующая правка теста (commit fa206028b471bd3085d2f218129a4552f6919b25): маршрут AI failure теперь регистрируется на уровне всех запросов и пропускает нецелевые запросы; добавлено ожидание реального POST /api/ai/chat до проверки сообщения. Это диагностирует отсутствие вызова отдельно от некорректного отображения ошибки. Новый browser-smoke run пока не найден в Actions API; не объявлять исправление проверенным до нового SUCCESS.
+
+### 2026-12-24 — AI failure smoke test: native bridge isolation
+- Browser run `51629392431` on `fa206028` failed at `page.waitForRequest` because the AI chat POST was not visible to Playwright; all preceding statistics, menu/achievement, theme, and sticker checks passed. Preview APK build `51629392436` succeeded.
+- The AI negative test now explicitly clears `window.VedaBridge` and asserts `window.VEDA_API.native === false` before installing the route. This forces the browser `fetch` path, which Playwright can intercept, and prevents an Android/native bridge from bypassing the simulated 503 response. The test still requires a real UI-triggered POST, visible error message, and unchanged `facts_ai`; no direct API call or relaxed assertion was introduced.
+- New test commit: `15acca3ecee9b3e2e6e6740b01cad1c203dbf14c`. Awaiting Browser Smoke and build workflow results before declaring this correction verified.
