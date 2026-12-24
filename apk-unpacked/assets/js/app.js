@@ -2319,15 +2319,16 @@ function emojiImgHtml(emoji, cls) {
       photos += countPhotos(e);
       const m = e.mood;
       if (!m || typeof m !== "string") return;
-      if (/^mood\d+$/.test(m)) {
-        // Классика: mood1..9 (позитивные — 5..9, как в v0.3)
+      if (/^mood[1-9]$/.test(m)) {
+        // Базовая палитра ограничена mood1..mood9; значения mood10+ невалидны.
         moods.add(m);
-        if (Number(m.slice(4)) >= 5) positive++;
-      } else if (/^(nature|animals)-\d+$/.test(m)) {
-        // эмодзи-паки: считаем в «палитру», позитивность не оцениваем (субъективно)
+        if (Number(m.slice(4)) >= 5 && Number(m.slice(4)) <= 9) positive++;
+      } else if (PACKS.some((pack) => Array.isArray(pack.values) && pack.values.indexOf(m) >= 0)) {
+        // Считаем только реально зарегистрированные значения наборов настроения.
+        // Позитивность кастомных паков не оцениваем субъективно.
         moods.add(m);
-      } else {
-        // Noto-эмодзи (старые записи)
+      } else if (emojiFile(m)) {
+        // Старые Noto-эмодзи принимаются только из известного набора.
         moods.add(m);
         if (MOOD_POSITIVE.indexOf(m) >= 0) positive++;
       }
