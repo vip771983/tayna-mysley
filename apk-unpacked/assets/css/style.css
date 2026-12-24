@@ -1505,6 +1505,14 @@ body.light .bub.me, body.light .ai-send { color: var(--on-primary); }
 .stats-day-entry { width:100%; padding:11px 12px; border:1px solid var(--card-border); border-radius:10px; background:var(--bg-soft); color:var(--text); text-align:left; font-size:12px; }
 .stats-col {
   flex: 1;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1513,6 +1521,12 @@ body.light .bub.me, body.light .ai-send { color: var(--on-primary); }
   height: 100%;
   min-width: 0;
 }
+.stats-col:disabled { cursor: default; opacity: .45; }
+.stats-col.selected { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+.stats-mood-entries { margin-top:12px; padding:12px; border:1px solid var(--card-border); border-radius:14px; background:var(--card); }
+.stats-mood-entries[hidden] { display:none; }
+.stats-mood-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; }
+.stats-mood-clear { flex:none; border:1px solid var(--card-border); border-radius:8px; padding:5px 8px; background:var(--bg-soft); color:var(--text); font-size:10px; }
 .stats-bar {
   width: 100%;
   max-width: 30px;
