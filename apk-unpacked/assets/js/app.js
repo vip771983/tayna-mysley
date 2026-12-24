@@ -7306,14 +7306,15 @@ function emojiImgHtml(emoji, cls) {
     }
     $("backup-actions").innerHTML = '<button class="btn btn-primary-violet" data-backup-act="done">Готово</button>';
     bindBackupButtons();
-    refreshAfterImport();
+    await refreshAfterImport();
   }
 
-  function refreshAfterImport() {
+  async function refreshAfterImport() {
     if (!document.getElementById("screen-main").classList.contains("hidden")) {
       renderFeed();
       renderStreak();
     }
+    await refreshAchievementState();
   }
 
   /** п.6 (v0.62): единый вход в «Темы» — из бокового меню и из «Моё» (один экран, одно поведение) */
