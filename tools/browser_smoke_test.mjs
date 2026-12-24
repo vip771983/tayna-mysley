@@ -1651,6 +1651,12 @@ try {
     await window.VDB.Settings.set("achievements_unlocked", []);
     await window.VDB.Settings.set("ach_notified", []);
   });
+  // The earlier notification checks leave the app on the achievements screen.
+  // Return to the main screen before opening the drawer for the full-catalogue fixture.
+  if (await page.locator("#screen-achieve").isVisible()) {
+    await page.locator("#btn-ach-back").click();
+    await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
+  }
   await page.locator("#btn-burger").click();
   await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#dr-achieve").click();
