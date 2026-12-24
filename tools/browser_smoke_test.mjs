@@ -1096,63 +1096,20 @@ try {
     await window.VDB.Settings.set("ai_free_daily", 999999);
     return old;
   });
-  let aiChatRequestSeen = false;
-  const aiFailureRoute = async route => {
-    const requestUrl = route.request().url();
-    if (!requestUrl.includes("/api/ai/chat")) return route.continue();
-    aiChatRequestSeen = true;
-    await route.fulfill({
-      status: 503,
-      contentType: "application/json",
-      body: JSON.stringify({ error: "QA simulated AI service failure" })
-    });
-  };
-  // The browser smoke test must exercise the browser fetch path, not an Android native bridge.
-  // If a bridge stub leaked from an earlier scenario, API.aiChat would bypass Playwright routing.
-  await page.evaluate(() => { window.VedaBridge = undefined; });
-  assert.equal(await page.evaluate(() => window.VEDA_API.native), false,
-    "AI failure test should use browser fetch so Playwright can intercept the request");
-  await page.route("**/*", aiFailureRoute);
-  // Capture the automatic opening request before opening the dialog. The app
-  // starts this request asynchronously; merely seeing an enabled input does
-  // not mean the startup call has finished, so sending immediately can race
-  // with AI.busy and silently skip the user's second message.
-  const aiStartupRequestPromise = page.waitForRequest(
-    request => request.url().includes("/api/ai/chat"), { timeout: 15000 }
-  );
+  // preview-mode.js intentionally replaces API.aiChat with a local stub, so
+  // a network route cannot observe /api/ai/chat in this browser-only test.
+  // Inject a rejected API call at the same boundary to verify app error handling.
+  await page.evaluate(() => {
+    window.__aiChatFailureCalls = 0;
+    window.VEDA_API.aiChat = async function () {
+      window.__aiChatFailureCalls += 1;
+      throw new Error("QA simulated AI service failure");
+    };
+  });
   await page.evaluate(() => window.VedaApp.openEditor(null));
   await page.locator("#screen-editor").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#ai-ico-editor-field").click();
   await page.locator("#ai-dialog").waitFor({ state: "visible", timeout: 10000 });
-  let aiStartupRequest;
-  try {
-    aiStartupRequest = await aiStartupRequestPromise;
-  } catch (error) {
-    const diagnostics = await page.evaluate(async () => {
-      const visible = selector => {
-        const node = document.querySelector(selector);
-        return !!node && !node.classList.contains("hidden");
-      };
-      const chat = document.querySelector("#ai-chat");
-      return {
-        aiDialogVisible: visible("#ai-dialog"),
-        aiWarningVisible: visible("#ai-warn"),
-        editorVisible: visible("#screen-editor"),
-        aiInputDisabled: document.querySelector("#ai-text")?.disabled ?? null,
-        aiSendDisabled: document.querySelector("#ai-send")?.disabled ?? null,
-        typingIndicator: !!document.querySelector("#ai-typing"),
-        chatText: chat?.innerText?.slice(-1200) ?? "",
-        apiNative: window.VEDA_API?.native ?? null,
-        apiBaseUrl: window.VEDA_API?.baseUrl ?? null,
-        warningSeen: await window.VDB.Settings.get("ai_warn_seen"),
-        dailyLimit: await window.VDB.Settings.get("ai_free_daily"),
-        dailyUsage: await window.VDB.Settings.get("ai_msg_" + new Date().toISOString().slice(0, 10))
-      };
-    });
-    throw new Error("AI startup request was not observed; runtime diagnostics: " +
-      JSON.stringify(diagnostics) + "; original error: " + error.message);
-  }
-  assert.equal(aiStartupRequest.method(), "POST", "AI startup should issue a POST request");
   await page.waitForFunction(() => {
     const chat = document.querySelector("#ai-chat");
     return !!chat && Array.from(chat.querySelectorAll(".bub.ai"))
@@ -1164,24 +1121,20 @@ try {
     return !!input && !input.disabled && !!send && !send.disabled;
   }, undefined, { timeout: 15000 });
   await page.locator("#ai-text").fill("Проверка обработки ошибки ИИ");
-  const aiUserRequestPromise = page.waitForRequest(
-    request => request.url().includes("/api/ai/chat"), { timeout: 15000 }
-  );
   await page.locator("#ai-send").click();
-  const aiUserRequest = await aiUserRequestPromise;
-  assert.equal(aiUserRequest.method(), "POST", "explicit AI message should issue a POST request");
   await page.waitForFunction(() => {
     const chat = document.querySelector("#ai-chat");
     return !!chat && Array.from(chat.querySelectorAll(".bub.ai"))
       .filter(node => node.textContent.includes("Не удалось связаться с ИИ")).length >= 2;
   }, undefined, { timeout: 15000 });
-  assert.equal(aiChatRequestSeen, true, "AI chat request should be intercepted by the simulated failure");
   const aiFailureState = await page.evaluate(async () => ({
     count: Number(await window.VDB.Settings.get("facts_ai")) || 0,
     errorVisible: Array.from(document.querySelectorAll("#ai-chat .bub.ai"))
-      .some(node => node.textContent.includes("Не удалось связаться с ИИ"))
+      .some(node => node.textContent.includes("Не удалось связаться с ИИ")),
+    calls: window.__aiChatFailureCalls
   }));
   assert.equal(aiFailureState.errorVisible, true, "simulated AI service failure should be shown to the user");
+  assert.equal(aiFailureState.calls, 2, "startup and explicit AI calls should both reach the injected failure");
   assert.equal(aiFailureState.count, 0, "failed AI response must not increment facts_ai");
   await page.locator("#ai-close").click();
   await page.locator("#ai-dialog").waitFor({ state: "hidden", timeout: 10000 });
