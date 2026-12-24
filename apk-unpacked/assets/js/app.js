@@ -9669,6 +9669,7 @@ function emojiImgHtml(emoji, cls) {
     // v0.92: прямые входы в экраны, чей дом теперь НАСТРОЙКИ (для тестов/диагностики)
     openLock: () => openLockManager(),
     openBackupScreen: () => openBackup(),
+    openAchievementsScreen: () => openAchieve(),
     openSettingsSection: (id) => { openSettings(); setTimeout(() => setSecToggle(id, true), 260); },
     closeSettings: () => closeSettings(),
     settingsSectionsOpen: () => settingsSectionIds().filter((id) => settingsSectionOpen(id)),
