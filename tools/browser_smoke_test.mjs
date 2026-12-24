@@ -774,6 +774,52 @@ try {
   await page.locator("#btn-editor-back").click();
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
 
+  // Achievement #12 is explicitly based on opening the Templates catalogue,
+  // not selecting a template. Verify the exact 1/3, 2/3, 3/3 boundary.
+  const templateOpenAudit = await page.evaluate(async () => {
+    const old = {
+      count: await window.VDB.Settings.get("facts_templates"),
+      unlocked: await window.VDB.Settings.get("achievements_unlocked"),
+      notified: await window.VDB.Settings.get("ach_notified")
+    };
+    await window.VDB.Settings.set("facts_templates", 0);
+    await window.VDB.Settings.set("achievements_unlocked", []);
+    await window.VDB.Settings.set("ach_notified", []);
+    return old;
+  });
+  const openTemplatesOnce = async () => {
+    await page.locator("#btn-burger").click();
+    await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+    await page.locator("#dr-templates").click();
+    await page.locator("#screen-templates").waitFor({ state: "visible", timeout: 10000 });
+    const state = await page.evaluate(async () => ({
+      count: Number(await window.VDB.Settings.get("facts_templates")) || 0,
+      unlocked: await window.VDB.Settings.get("achievements_unlocked")
+    }));
+    await page.locator("#btn-tpl-back").click();
+    await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
+    await page.locator("#btn-account-back").evaluate(button => button.click());
+    await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
+    return state;
+  };
+  const templateOpen1 = await openTemplatesOnce();
+  assert.equal(templateOpen1.count, 1, "first catalogue opening should count exactly once");
+  assert.ok(!Array.isArray(templateOpen1.unlocked) || !templateOpen1.unlocked.includes(12),
+    "one catalogue opening must not unlock achievement 12");
+  const templateOpen2 = await openTemplatesOnce();
+  assert.equal(templateOpen2.count, 2, "second catalogue opening should count exactly once");
+  assert.ok(!Array.isArray(templateOpen2.unlocked) || !templateOpen2.unlocked.includes(12),
+    "two catalogue openings must not unlock achievement 12");
+  const templateOpen3 = await openTemplatesOnce();
+  assert.equal(templateOpen3.count, 3, "third catalogue opening should count exactly once");
+  assert.ok(Array.isArray(templateOpen3.unlocked) && templateOpen3.unlocked.includes(12),
+    "third catalogue opening should unlock achievement 12");
+  await page.evaluate(async old => {
+    await window.VDB.Settings.set("facts_templates", old.count);
+    await window.VDB.Settings.set("achievements_unlocked", old.unlocked);
+    await window.VDB.Settings.set("ach_notified", old.notified);
+  }, templateOpenAudit);
+
   await page.locator("#btn-burger").click();
   await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#dr-quote").click();
