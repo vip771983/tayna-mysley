@@ -1222,3 +1222,12 @@ Workflow run **51261034305** завершён со статусом success; job
 Среда исполнения проверена: доступен Java, но отсутствуют `jadx`, `apktool`, `baksmali` и Python-пакеты `androguard`, `dexlib2`, `lief`. Фактический preview APK доступен в рабочем контейнере; DEX остаётся оригинальным, так как сборщик заменяет только assets. DEX-патч не создан. Не выдавать успешный CI audit за исправление: workflow проверяет наличие старых строк, а не исправленное поведение.
 
 Следующий безопасный шаг: получить полноценный disassembly/DEX toolkit или исходник `MainActivity`, подтвердить все вызовы и ветвления метода, затем выполнить адресную замену только в `MainActivity$2.onShowFileChooser`. После патча нужны DEX structural verification, APK signature verification и тест на устройстве для обоих сценариев — выбор изображения и импорт JSON.
+
+
+### 2026-12-25 — DEX invoke-аудит исправлен и подтверждён CI
+
+В коммите `4c2e2ea1c109b7f9809fbc48a0443b458c5e8b1e` расширен аудит: теперь он декодирует invoke-инструкции целевого code_item и проверяет ссылки на методы. Первый запуск Build preview APK `51671519771` завершился FAILURE из-за ошибки в самом аудиторском скрипте: таблица методов распаковывалась как пара, хотя DEX method_id содержит class_idx, proto_idx и name_idx. Ошибка исправлена в коммите `f8eb1ebdd7e755a1e9dd43e9475782cfcfb1b23f`.
+
+Для `f8eb1eb` Build preview APK run `51671667490` — SUCCESS; Validate theme catalog run `51671674301` — SUCCESS. Лог build job подтверждает обнаруженные вызовы в `MainActivity$2.onShowFileChooser`: `Intent.<init>`, `Intent.setType`, `Intent.addCategory`, `Intent.createChooser`; вызова `FileChooserParams.getAcceptTypes()` нет. Также зафиксирована строковая константа `image/*`. Это подтверждает диагноз на уровне инструкций метода, а не только строкового пула.
+
+Ограничение остаётся прежним: собранный artifact — preview с исходным DEX; исправление native chooser ещё не выполнено. Следующая работа должна быть направлена на получение полноценного DEX patching toolchain или исходника Android MainActivity. Нельзя менять общий string_id `image/*`, поскольку он используется и другим image-picker обработчиком. До адресного патча, structural verification и проверки на Android 10 не заявлять импорт JSON исправленным.
