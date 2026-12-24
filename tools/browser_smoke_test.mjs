@@ -1106,11 +1106,20 @@ try {
   assert.equal(await page.evaluate(() => window.VEDA_API.native), false,
     "AI failure test should use browser fetch so Playwright can intercept the request");
   await page.route("**/*", aiFailureRoute);
-  const aiRequestPromise = page.waitForRequest(request => request.url().includes("/api/ai/chat"), { timeout: 15000 });
   await page.evaluate(() => window.VedaApp.openEditor(null));
   await page.locator("#screen-editor").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#ai-ico-editor-field").click();
   await page.locator("#ai-dialog").waitFor({ state: "visible", timeout: 10000 });
+  // Wait for the automatic opening prompt (if any) to settle, then submit an
+  // explicit user message through the chat input. This makes the negative test
+  // independent of the dialog's background auto-start and exercises the real UI.
+  await page.waitForFunction(() => {
+    const input = document.querySelector("#ai-text");
+    return !!input && !input.disabled;
+  }, undefined, { timeout: 35000 });
+  await page.locator("#ai-text").fill("Проверка обработки ошибки ИИ");
+  const aiRequestPromise = page.waitForRequest(request => request.url().includes("/api/ai/chat"), { timeout: 15000 });
+  await page.locator("#ai-text").press("Enter");
   const aiRequest = await aiRequestPromise;
   assert.equal(aiRequest.method(), "POST", "AI chat should issue a POST request");
   await page.waitForFunction(() => {
