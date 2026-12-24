@@ -833,6 +833,30 @@ try {
     null, { timeout: 10000 });
   console.log("PASS: theme categories, catalog counts, Free/Premium gating, preview, apply, and persistence verified");
 
+  // Achievement #11: count an actual catalog theme change once, not opening
+  // the catalog or applying the already active skin again.
+  const themeAchievement = await page.evaluate(async () => {
+    const oldCount = Number(await window.VDB.Settings.get("facts_theme")) || 0;
+    const original = window.MindLogContent.state.skin || null;
+    const choices = ["darkblue", "pinkcloud", "sakura", "forest"].filter((id) => id !== original).slice(0, 2);
+    if (choices.length !== 2) throw new Error("not enough distinct theme fixtures");
+    await window.VDB.Settings.set("facts_theme", 0);
+    const first = window.MindLogContent.applySkin(choices[0]);
+    const second = window.MindLogContent.applySkin(choices[1]);
+    if (!first || !second) throw new Error("theme fixture not found in catalog");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const afterTwo = Number(await window.VDB.Settings.get("facts_theme")) || 0;
+    window.MindLogContent.applySkin(choices[1]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    const afterSame = Number(await window.VDB.Settings.get("facts_theme")) || 0;
+    if (original) window.MindLogContent.applySkin(original);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    await window.VDB.Settings.set("facts_theme", oldCount);
+    return { afterTwo, afterSame, oldCount };
+  });
+  assert.equal(themeAchievement.afterTwo, 2, "two distinct applied themes should count as two theme changes");
+  assert.equal(themeAchievement.afterSame, 2, "reapplying the same theme should not count twice");
+
   // Side-menu QA #8: sticker mall, pack detail, download state, and persistence.
   const previousDownloadedPacks = await page.evaluate(async () => {
     const value = await window.VDB.Settings.get("downloaded_packs");
