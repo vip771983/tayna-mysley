@@ -217,7 +217,7 @@ try {
   assert.deepEqual(atomicReplace.after, atomicReplace.before,
     "failed replace must preserve all existing entries");
 
-  await page.locator('[data-backup-act="done"]').click();
+  await page.locator("#backup-close").click();
   await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
   await page.evaluate(id => window.VedaApp.openEditor(id), entryId);
   await page.waitForFunction(() => {
