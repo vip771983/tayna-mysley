@@ -1461,6 +1461,7 @@ try {
     const date = today.getFullYear() + "-" + String(today.getMonth() + 1).padStart(2, "0") + "-" + String(today.getDate()).padStart(2, "0");
     await window.VDB.Entries.save({
       date, created_at: Date.now(), topic: "QA media counters", text: "Disposable media fixture",
+      mood: null,
       voice: "legacy voice field",
       photos: Array.from({ length: 5 }, (_, i) => "legacy-photo-" + i),
       blocks: [
@@ -1484,7 +1485,7 @@ try {
   assert.equal(await page.locator('.ach-card.active[data-id="9"]').count(), 1,
     "confirmed backup timestamp should unlock achievement 9");
   assert.equal(await page.locator('.ach-card.active[data-id="14"]').count(), 1,
-    "ten voice blocks should count as ten voice notes, even with a legacy voice field");
+    "ten voice blocks should count as ten voice notes even when the entry has no mood and a legacy voice field");
   assert.equal(await page.locator('.ach-card.active[data-id="15"]').count(), 0,
     "legacy photo array and photo blocks must not double-count the same five photos");
   const persistedUnlocks = await page.evaluate(async () => {
