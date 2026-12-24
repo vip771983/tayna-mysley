@@ -50,7 +50,7 @@ def read_string(data: bytes, pos: int) -> str:
 
 
 def audit(dex: bytes) -> list[str]:
-    if dex[:4] != b"dex\\n":
+    if dex[:4] != b"dex\n":
         raise ValueError("classes.dex has an invalid magic header")
     string_size, string_off = struct.unpack_from("<II", dex, 56)
     type_size, type_off = struct.unpack_from("<II", dex, 64)
