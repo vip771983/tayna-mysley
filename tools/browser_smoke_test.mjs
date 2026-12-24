@@ -816,7 +816,14 @@ try {
     "two catalogue openings must not unlock achievement 12");
   const templateOpen3 = await openTemplatesOnce();
   assert.equal(templateOpen3.count, 3, "third catalogue opening should count exactly once");
-  assert.ok(Array.isArray(templateOpen3.unlocked) && templateOpen3.unlocked.includes(12),
+  // The fact counter is persisted before the asynchronous achievement refresh.
+  // Wait for the unlock write rather than sampling the intermediate state.
+  await page.waitForFunction(async () => {
+    const unlocked = await window.VDB.Settings.get("achievements_unlocked");
+    return Array.isArray(unlocked) && unlocked.includes(12);
+  }, { timeout: 10000 });
+  const templateUnlocked = await page.evaluate(() => window.VDB.Settings.get("achievements_unlocked"));
+  assert.ok(Array.isArray(templateUnlocked) && templateUnlocked.includes(12),
     "third catalogue opening should unlock achievement 12");
   await page.evaluate(async old => {
     await window.VDB.Settings.set("facts_templates", old.count);
@@ -1082,17 +1089,25 @@ try {
     await window.VDB.Settings.set("ai_warn_seen", true);
     return old;
   });
-  await page.route("**/api/ai/chat", route => route.fulfill({
-    status: 503,
-    contentType: "application/json",
-    body: JSON.stringify({ error: "QA simulated AI service failure" })
-  }));
+  let aiChatRequestSeen = false;
+  await page.route("**/api/ai/chat**", async route => {
+    aiChatRequestSeen = true;
+    await route.fulfill({
+      status: 503,
+      contentType: "application/json",
+      body: JSON.stringify({ error: "QA simulated AI service failure" })
+    });
+  });
   await page.evaluate(() => window.VedaApp.openEditor(null));
   await page.locator("#screen-editor").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#ai-ico-editor-field").click();
   await page.locator("#ai-dialog").waitFor({ state: "visible", timeout: 10000 });
-  await page.locator("#ai-chat .bub.ai").filter({ hasText: "Не удалось связаться с ИИ" })
-    .waitFor({ state: "visible", timeout: 10000 });
+  await page.waitForFunction(() => {
+    const chat = document.querySelector("#ai-chat");
+    return !!chat && Array.from(chat.querySelectorAll(".bub.ai"))
+      .some(node => node.textContent.includes("Не удалось связаться с ИИ"));
+  }, { timeout: 15000 });
+  assert.equal(aiChatRequestSeen, true, "AI chat request should be intercepted by the simulated failure");
   const aiFailureState = await page.evaluate(async () => ({
     count: Number(await window.VDB.Settings.get("facts_ai")) || 0,
     errorVisible: Array.from(document.querySelectorAll("#ai-chat .bub.ai"))
