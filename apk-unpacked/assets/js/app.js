@@ -2175,6 +2175,13 @@ function emojiImgHtml(emoji, cls) {
     };
   }
 
+  function achievementProgress(a, stats) {
+    const goal = Math.max(1, Number(a.goal) || 1);
+    const raw = Number(a.val ? a.val(stats) : 0);
+    const current = Number.isFinite(raw) ? Math.max(0, raw) : 0;
+    return { current, goal, percent: Math.max(0, Math.min(100, Math.round(current / goal * 100))) };
+  }
+
   async function openAchieve() {
     const stats = await computeAchStats();
     const stored = await Settings.get("achievements_unlocked");
@@ -2186,12 +2193,32 @@ function emojiImgHtml(emoji, cls) {
     if (changed) await Settings.set("achievements_unlocked", Array.from(unlocked).sort((a, b) => a - b));
     const grid = $("achieve-grid");
     grid.innerHTML = "";
+    const pending = ACHIEVEMENTS.filter((a) => !unlocked.has(a.id));
+    const nextAchievement = pending.map((a) => ({ a, p: achievementProgress(a, stats) }))
+      .sort((x, y) => y.p.percent - x.p.percent || x.a.id - y.a.id)[0];
+    const nextPanel = $("achieve-next");
+    if (nextAchievement) {
+      const a = nextAchievement.a, p = nextAchievement.p;
+      nextPanel.hidden = false;
+      nextPanel.dataset.id = String(a.id);
+      $("achieve-next-name").textContent = a.name;
+      $("achieve-next-desc").textContent = a.how || a.desc || "";
+      $("achieve-next-count").textContent = Math.min(p.current, p.goal) + " / " + p.goal;
+      $("achieve-next-fill").style.width = p.percent + "%";
+      $("achieve-next-fill").setAttribute("aria-valuenow", String(p.percent));
+    } else {
+      nextPanel.hidden = true;
+      delete nextPanel.dataset.id;
+    }
     ACHIEVEMENTS.forEach((a) => {
       const active = unlocked.has(a.id);
+      const p = achievementProgress(a, stats);
       const card = document.createElement("div");
       card.className = "ach-card" + (active ? " active" : " locked");
       card.dataset.id = String(a.id);
-      card.innerHTML = achIconHtml(a, false) + '<div class="ach-name">' + esc(a.name) + "</div>";
+      card.innerHTML = achIconHtml(a, false) + '<div class="ach-name">' + esc(a.name) + "</div>" +
+        '<div class="ach-card-progress"><span>' + (active ? "Получено" : Math.min(p.current, p.goal) + " / " + p.goal) + '</span>' +
+        '<div class="ach-card-track"><i style="width:' + (active ? 100 : p.percent) + '%"></i></div></div>';
       card.addEventListener("click", () => {
         if (active) {
           // активное — попап «Получено ✅»
@@ -7997,8 +8024,6 @@ function emojiImgHtml(emoji, cls) {
 
   /** п.2: уведомление-«достижение» (их layout_notfication_headsup_achievement). */
   async function notifyNewAchievements(stats) {
-    const b = nativeBridge();
-    if (!b || typeof b.notifyAchievement !== "function") return;
     let done = [];
     try {
       const v = await Settings.get("ach_notified");
@@ -8006,7 +8031,14 @@ function emojiImgHtml(emoji, cls) {
     } catch (e) { done = []; }
     const just = ACHIEVEMENTS.filter((a) => a.check(stats) && done.indexOf(a.id) < 0);
     if (!just.length) return;
-    try { b.notifyAchievement(just[0].name, just[0].done || just[0].desc || ""); } catch (e) { /* ignore */ }
+    const first = just[0];
+    const b = nativeBridge();
+    if (b && typeof b.notifyAchievement === "function") {
+      try { b.notifyAchievement(first.name, first.done || first.desc || ""); } catch (e) { /* ignore */ }
+    } else {
+      toast("Новое достижение: " + first.name, 4200);
+    }
+    if (just.length > 1) toast("Получено достижений: " + just.length, 4200);
     try { await Settings.set("ach_notified", done.concat(just.map((a) => a.id))); } catch (e) { /* ignore */ }
   }
 
