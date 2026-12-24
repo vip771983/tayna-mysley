@@ -1124,7 +1124,34 @@ try {
   await page.locator("#screen-editor").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#ai-ico-editor-field").click();
   await page.locator("#ai-dialog").waitFor({ state: "visible", timeout: 10000 });
-  const aiStartupRequest = await aiStartupRequestPromise;
+  let aiStartupRequest;
+  try {
+    aiStartupRequest = await aiStartupRequestPromise;
+  } catch (error) {
+    const diagnostics = await page.evaluate(async () => {
+      const visible = selector => {
+        const node = document.querySelector(selector);
+        return !!node && !node.classList.contains("hidden");
+      };
+      const chat = document.querySelector("#ai-chat");
+      return {
+        aiDialogVisible: visible("#ai-dialog"),
+        aiWarningVisible: visible("#ai-warn"),
+        editorVisible: visible("#screen-editor"),
+        aiInputDisabled: document.querySelector("#ai-text")?.disabled ?? null,
+        aiSendDisabled: document.querySelector("#ai-send")?.disabled ?? null,
+        typingIndicator: !!document.querySelector("#ai-typing"),
+        chatText: chat?.innerText?.slice(-1200) ?? "",
+        apiNative: window.VEDA_API?.native ?? null,
+        apiBaseUrl: window.VEDA_API?.baseUrl ?? null,
+        warningSeen: await window.VDB.Settings.get("ai_warn_seen"),
+        dailyLimit: await window.VDB.Settings.get("ai_free_daily"),
+        dailyUsage: await window.VDB.Settings.get("ai_msg_" + new Date().toISOString().slice(0, 10))
+      };
+    });
+    throw new Error("AI startup request was not observed; runtime diagnostics: " +
+      JSON.stringify(diagnostics) + "; original error: " + error.message);
+  }
   assert.equal(aiStartupRequest.method(), "POST", "AI startup should issue a POST request");
   await page.waitForFunction(() => {
     const chat = document.querySelector("#ai-chat");
