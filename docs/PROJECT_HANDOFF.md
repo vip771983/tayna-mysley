@@ -1025,3 +1025,8 @@ Workflow run **51261034305** завершён со статусом success; job
 - Browser run `51629392431` on `fa206028` failed at `page.waitForRequest` because the AI chat POST was not visible to Playwright; all preceding statistics, menu/achievement, theme, and sticker checks passed. Preview APK build `51629392436` succeeded.
 - The AI negative test now explicitly clears `window.VedaBridge` and asserts `window.VEDA_API.native === false` before installing the route. This forces the browser `fetch` path, which Playwright can intercept, and prevents an Android/native bridge from bypassing the simulated 503 response. The test still requires a real UI-triggered POST, visible error message, and unchanged `facts_ai`; no direct API call or relaxed assertion was introduced.
 - New test commit: `15acca3ecee9b3e2e6e6740b01cad1c203dbf14c`. Awaiting Browser Smoke and build workflow results before declaring this correction verified.
+
+### 2026-12-24 — AI negative test now submits a user message
+- Browser run `51629836824` on `15acca3` still failed because no `/api/ai/chat` request was observed, although the native bridge was confirmed disabled and the preceding suites passed. Preview APK build `51629836724` succeeded.
+- The negative test now waits for the dialog's initial auto-start to settle, enters a real message into `#ai-text`, and submits it with Enter before awaiting the POST. This removes reliance on the dialog's background greeting as the only request trigger while preserving the UI-driven request, simulated 503, visible error, and `facts_ai === 0` assertions.
+- Test commit: `4439851ad6cb8ea9221f8888fa0c666bf5de839a`. CI results for this revision are pending.
