@@ -1655,6 +1655,8 @@ try {
   // Return to the main screen before opening the drawer for the full-catalogue fixture.
   if (await page.locator("#screen-achieve").isVisible()) {
     await page.locator("#btn-ach-back").click();
+    await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
+    await page.locator("#btn-nav-feed").click();
     await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
   }
   await page.locator("#btn-burger").click();
