@@ -1080,6 +1080,10 @@ try {
   await page.locator("#ai-tools-overlay").waitFor({ state: "hidden", timeout: 10000 });
 
   // A failed AI chat response must not count as a successful AI use.
+  // Reload before this isolated scenario so transient AI.busy/dialog state from
+  // earlier UI checks cannot suppress the automatic opening request.
+  await page.reload();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
   const aiFactBefore = await page.evaluate(async () => {
     const old = {
       fact: await window.VDB.Settings.get("facts_ai"),
