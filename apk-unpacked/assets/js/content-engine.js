@@ -1546,6 +1546,7 @@ class FilterEngine {
   function applySkin(identify, opts = {}) {
     const item = app.engine && app.engine.catalogs.skins.get(identify);
     if (!item) return null;
+    const previousSkin = app.state.skin || null;
     const p = skinPalette(item);
     const vars = skinVars(p);
     setVars(document.documentElement, vars);
