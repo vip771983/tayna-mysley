@@ -821,7 +821,7 @@ try {
   await page.waitForFunction(async () => {
     const unlocked = await window.VDB.Settings.get("achievements_unlocked");
     return Array.isArray(unlocked) && unlocked.includes(12);
-  }, { timeout: 10000 });
+  }, undefined, { timeout: 10000 });
   const templateUnlocked = await page.evaluate(() => window.VDB.Settings.get("achievements_unlocked"));
   assert.ok(Array.isArray(templateUnlocked) && templateUnlocked.includes(12),
     "third catalogue opening should unlock achievement 12");
@@ -1106,7 +1106,7 @@ try {
     const chat = document.querySelector("#ai-chat");
     return !!chat && Array.from(chat.querySelectorAll(".bub.ai"))
       .some(node => node.textContent.includes("Не удалось связаться с ИИ"));
-  }, { timeout: 15000 });
+  }, undefined, { timeout: 15000 });
   assert.equal(aiChatRequestSeen, true, "AI chat request should be intercepted by the simulated failure");
   const aiFailureState = await page.evaluate(async () => ({
     count: Number(await window.VDB.Settings.get("facts_ai")) || 0,
