@@ -826,3 +826,12 @@ Workflow run **51261034305** завершён со статусом success; job
 - Browser smoke fixture проверяет записи без mood, 10 voice blocks, 5 photo blocks с дублирующим legacy `photos[]`, persistence для №8/9/14 и прогресс №15 `5 / 10`. Факты templates/theme/share/AI в fixture сбрасываются и восстанавливаются, чтобы тест не зависел от предыдущих smoke-шагов.
 - Финальный тестовый commit `18f2d82`: Browser smoke run `51516891469` — browser-smoke SUCCESS, deploy-pages SUCCESS; Build preview APK run `51516891493` — SUCCESS; Validate theme catalog run `51516897107` — SUCCESS. Preview опубликован: https://vip771983.github.io/tayna-mysley/.
 - PR #1 остаётся open, base `main`; merge не выполнялся. Production backend и пользовательские данные не затрагивались. Android preview APK всё ещё patch-based, это не подтверждает работу native bridge на физическом устройстве.
+
+
+### 21.19 Переход из графика настроений к записям — 2026-12-24
+
+- Столбцы настроений на экране статистики стали доступными кнопками. Нажатие на mood1–mood9 открывает список записей с выбранным настроением в активном периоде; столбец «прочие» открывает записи с emoji/другими значениями настроения, включая legacy emoji.
+- В списке отображаются тема/фрагмент записи и дата; нажатие открывает запись через `openDetail()`. Кнопка «Сбросить» закрывает фильтр и снимает подсветку выбранного столбца.
+- Изменение периода 7/30/90/всё время пересчитывает список в рамках нового периода; правило даты остаётся единым (`date`, fallback `created_at`). Значения `mood10+` теперь попадают в группу «прочие», а не теряются между buckets.
+- Browser smoke проверяет выбор mood4 → запись «QA статистика 5», сброс фильтра, выбор «прочие» → legacy запись с emoji и повторный сброс. Последний commit `9c7db99`: Browser smoke run `51517637576` — browser-smoke SUCCESS и deploy-pages SUCCESS; Build preview APK run `51517637488` — SUCCESS. Опубликованный preview: https://vip771983.github.io/tayna-mysley/.
+- Это закрывает базовый переход из графика к записям за выбранный период. Полный drill-down по активному дню уже реализован календарём активности (раздел 21.17).
