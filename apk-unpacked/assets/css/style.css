@@ -1478,6 +1478,23 @@ body.light .bub.me, body.light .ai-send { color: var(--on-primary); }
   border-radius: 16px; /* v0.39: единый радиус карточек */
   padding: 14px 10px 10px;
 }
+.stats-trends-card { margin:0 0 16px; padding:14px; border:1px solid var(--card-border); border-radius:16px; background:var(--card); }
+.stats-trends-heading { color:var(--text); font-size:14px; font-weight:800; }
+.stats-trends-note { margin-top:5px; color:var(--text-dim); font-size:10px; line-height:1.45; }
+.stats-mood-timeline { display:flex; gap:5px; overflow-x:auto; padding:12px 2px 6px; scrollbar-width:thin; }
+.stats-timeline-day { flex:0 0 34px; min-width:34px; display:flex; flex-direction:column; align-items:center; gap:3px; padding:6px 2px; border:1px solid var(--card-border); border-radius:9px; background:var(--bg-soft); color:var(--text); }
+.stats-timeline-day.has-mood { border-color:color-mix(in srgb,var(--accent-2) 32%,var(--card-border)); }
+.stats-timeline-icon { width:22px; height:22px; display:flex; align-items:center; justify-content:center; }
+.stats-timeline-img { width:20px; height:20px; object-fit:contain; }
+.stats-timeline-empty { color:var(--text-dim); font-size:12px; }
+.stats-timeline-label { font-size:10px; font-weight:800; font-variant-numeric:tabular-nums; }
+.stats-timeline-count { min-height:10px; color:var(--text-dim); font-size:9px; }
+.stats-frequent-heading { margin-top:14px; }
+.stats-frequent-moods { display:grid; grid-template-columns:repeat(auto-fit,minmax(90px,1fr)); gap:6px; margin-top:8px; }
+.stats-frequent-item { display:flex; align-items:center; gap:6px; min-width:0; padding:7px; border:1px solid var(--card-border); border-radius:9px; background:var(--bg-soft); }
+.stats-frequent-icon { display:flex; flex:none; align-items:center; justify-content:center; width:22px; }
+.stats-frequent-name { flex:1; min-width:0; overflow:hidden; color:var(--text); font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.stats-frequent-count { color:var(--text); font-size:11px; font-variant-numeric:tabular-nums; }
 .stats-calendar-card { margin-top:16px; padding:14px; border:1px solid var(--card-border); border-radius:16px; background:var(--card); }
 .stats-calendar-head { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; }
 .stats-calendar-heading { color:var(--text); font-size:14px; font-weight:800; }
