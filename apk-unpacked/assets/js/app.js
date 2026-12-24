@@ -2175,6 +2175,17 @@ function emojiImgHtml(emoji, cls) {
     };
   }
 
+  async function syncUnlockedAchievements(stats) {
+    const stored = await Settings.get("achievements_unlocked");
+    const unlocked = new Set(Array.isArray(stored) ? stored.map(Number).filter((id) => Number.isInteger(id)) : []);
+    let changed = false;
+    ACHIEVEMENTS.forEach((a) => {
+      if (a.check(stats) && !unlocked.has(a.id)) { unlocked.add(a.id); changed = true; }
+    });
+    if (changed) await Settings.set("achievements_unlocked", Array.from(unlocked).sort((a, b) => a - b));
+    return unlocked;
+  }
+
   function achievementProgress(a, stats) {
     const goal = Math.max(1, Number(a.goal) || 1);
     const raw = Number(a.val ? a.val(stats) : 0);
@@ -2184,13 +2195,7 @@ function emojiImgHtml(emoji, cls) {
 
   async function openAchieve() {
     const stats = await computeAchStats();
-    const stored = await Settings.get("achievements_unlocked");
-    const unlocked = new Set(Array.isArray(stored) ? stored.map(Number).filter((id) => Number.isInteger(id)) : []);
-    let changed = false;
-    ACHIEVEMENTS.forEach((a) => {
-      if (a.check(stats) && !unlocked.has(a.id)) { unlocked.add(a.id); changed = true; }
-    });
-    if (changed) await Settings.set("achievements_unlocked", Array.from(unlocked).sort((a, b) => a - b));
+    const unlocked = await syncUnlockedAchievements(stats);
     const grid = $("achieve-grid");
     grid.innerHTML = "";
     const pending = ACHIEVEMENTS.filter((a) => !unlocked.has(a.id));
@@ -2686,13 +2691,7 @@ function emojiImgHtml(emoji, cls) {
   // мини-статистика и превью достижений на экране «Моё»
   async function renderAccountStats() {
     const stats = await computeAchStats();
-    const stored = await Settings.get("achievements_unlocked");
-    const unlocked = new Set(Array.isArray(stored) ? stored.map(Number).filter((id) => Number.isInteger(id)) : []);
-    let changed = false;
-    ACHIEVEMENTS.forEach((a) => {
-      if (a.check(stats) && !unlocked.has(a.id)) { unlocked.add(a.id); changed = true; }
-    });
-    if (changed) await Settings.set("achievements_unlocked", Array.from(unlocked).sort((a, b) => a - b));
+    const unlocked = await syncUnlockedAchievements(stats);
     $("stat-records").textContent = String(stats.total);
     $("stat-streak").textContent = String(stats.streak);
     $("stat-moods").textContent = String(stats.moods);
@@ -2762,7 +2761,7 @@ function emojiImgHtml(emoji, cls) {
     }
     try {
       await navigator.clipboard.writeText(body);
-      await incFact("facts_share");
+      // Copying locally is not the same as sharing with another person.
       toast("Текст скопирован");
       return true;
     } catch (e) {
@@ -8031,6 +8030,7 @@ function emojiImgHtml(emoji, cls) {
 
   /** п.2: уведомление-«достижение» (их layout_notfication_headsup_achievement). */
   async function notifyNewAchievements(stats) {
+    await syncUnlockedAchievements(stats);
     let done = [];
     try {
       const v = await Settings.get("ach_notified");
@@ -8043,9 +8043,8 @@ function emojiImgHtml(emoji, cls) {
     if (b && typeof b.notifyAchievement === "function") {
       try { b.notifyAchievement(first.name, first.done || first.desc || ""); } catch (e) { /* ignore */ }
     } else {
-      toast("Новое достижение: " + first.name, 4200);
+      toast(just.length > 1 ? "Получено достижений: " + just.length : "Новое достижение: " + first.name, 4200);
     }
-    if (just.length > 1) toast("Получено достижений: " + just.length, 4200);
     try { await Settings.set("ach_notified", done.concat(just.map((a) => a.id))); } catch (e) { /* ignore */ }
   }
 
