@@ -1068,6 +1068,45 @@ try {
   await page.locator("#ai-tools-close").click();
   await page.locator("#ai-tools-overlay").waitFor({ state: "hidden", timeout: 10000 });
 
+  // A failed AI chat response must not count as a successful AI use.
+  const aiFactBefore = await page.evaluate(async () => {
+    const old = {
+      fact: await window.VDB.Settings.get("facts_ai"),
+      warnSeen: await window.VDB.Settings.get("ai_warn_seen")
+    };
+    await window.VDB.Settings.set("facts_ai", 0);
+    await window.VDB.Settings.set("ai_warn_seen", true);
+    return old;
+  });
+  await page.route("**/api/ai/chat", route => route.fulfill({
+    status: 503,
+    contentType: "application/json",
+    body: JSON.stringify({ error: "QA simulated AI service failure" })
+  }));
+  await page.evaluate(() => window.VedaApp.openEditor(null));
+  await page.locator("#screen-editor").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#ai-ico-editor-field").click();
+  await page.locator("#ai-dialog").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#ai-chat .bub.ai").filter({ hasText: "Не удалось связаться с ИИ" })
+    .waitFor({ state: "visible", timeout: 10000 });
+  const aiFailureState = await page.evaluate(async () => ({
+    count: Number(await window.VDB.Settings.get("facts_ai")) || 0,
+    errorVisible: Array.from(document.querySelectorAll("#ai-chat .bub.ai"))
+      .some(node => node.textContent.includes("Не удалось связаться с ИИ"))
+  }));
+  assert.equal(aiFailureState.errorVisible, true, "simulated AI service failure should be shown to the user");
+  assert.equal(aiFailureState.count, 0, "failed AI response must not increment facts_ai");
+  await page.locator("#ai-close").click();
+  await page.locator("#ai-dialog").waitFor({ state: "hidden", timeout: 10000 });
+  await page.unroute("**/api/ai/chat");
+  await page.locator("#btn-editor-back").click();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
+  await page.evaluate(async old => {
+    await window.VDB.Settings.set("facts_ai", old.fact);
+    if (old.warnSeen === null || old.warnSeen === undefined) await window.VDB.Settings.del("ai_warn_seen");
+    else await window.VDB.Settings.set("ai_warn_seen", old.warnSeen);
+  }, aiFactBefore);
+
   // Donate: without a configured URL, show the explicit not-yet-configured message.
   const previousAppConfig = await page.evaluate(() => window.VedaAppConfig || null);
   await page.evaluate(() => { window.VedaAppConfig = {}; });
