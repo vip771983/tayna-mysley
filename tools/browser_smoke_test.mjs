@@ -476,6 +476,8 @@ try {
   const readStatsSummary = () => page.locator("#stats-summary").innerText();
   await page.waitForFunction(() => /Записей:\s*2/.test(document.querySelector("#stats-summary")?.innerText || ""),
     null, { timeout: 10000 });
+  assert.match(await page.locator("#stats-trends-note").innerText(), /последние 7 дней/,
+    "trend note should describe the selected 7-day period");
   assert.match(await readStatsSummary(), /Записей:\s*2.*Активных дней:\s*1/,
     "7-day statistics should count two entries on one active day");
   const readMoodCounts = async () => page.locator("#stats-chart .stats-col .stats-count").allInnerTexts();
@@ -509,6 +511,8 @@ try {
   assert.equal(Number(moodCounts[9]), 1, "all-time chart should include one legacy emoji mood");
   assert.equal(await page.locator('#stats-mood-timeline').getAttribute("data-days"), "30",
     "all-time mood timeline should show the latest 30 calendar days");
+  assert.match(await page.locator("#stats-trends-note").innerText(), /последние 30 дней.*за всё время/,
+    "all-time trend note should distinguish the 30-day timeline from all-time frequent mood totals");
   assert.equal(await page.locator('#stats-mood-timeline [data-date="' + await page.evaluate(() => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }) + '"]').getAttribute("data-dominant-mood"), "mood1",
     "daily timeline should expose the dominant mood for the current day");
   assert.equal(await page.locator("#stats-frequent-moods .stats-frequent-item").first().getAttribute("data-mood"), "mood2",
