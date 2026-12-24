@@ -36,6 +36,9 @@ jobs:
           test -n "$APK_SIGNER" || { echo "apksigner not found on runner"; exit 1; }
           echo "apksigner=$APK_SIGNER" >> "$GITHUB_OUTPUT"
 
+      - name: Audit native WebView file chooser DEX
+        run: python3 tools/audit_native_file_chooser.py
+
       - name: Assemble APK with updated WebView assets
         run: python3 tools/build_preview_apk.py
 
