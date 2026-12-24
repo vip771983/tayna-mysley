@@ -1163,7 +1163,7 @@ function emojiImgHtml(emoji, cls) {
   function computeStreak(entries) {
     const days = new Set();
     entries.forEach((e) => {
-      const k = e && e.date ? e.date : (e && e.created_at ? dateKey(new Date(e.created_at)) : null);
+      const k = entryDayKey(e);
       if (k) days.add(k);
     });
     let streak = 0;
@@ -1913,7 +1913,18 @@ function emojiImgHtml(emoji, cls) {
 
   // ---------------------------------------------------------------- статистика настроения
   function entryDayKey(e) {
-    return e && e.date ? e.date : (e && e.created_at ? dateKey(new Date(e.created_at)) : null);
+    if (!e) return null;
+    const raw = typeof e.date === "string" ? e.date.trim() : "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      const parts = raw.split("-").map(Number);
+      const parsed = new Date(parts[0], parts[1] - 1, parts[2]);
+      if (parsed.getFullYear() === parts[0] &&
+          parsed.getMonth() === parts[1] - 1 &&
+          parsed.getDate() === parts[2]) return raw;
+    }
+    if (!e.created_at) return null;
+    const created = new Date(e.created_at);
+    return Number.isFinite(created.getTime()) ? dateKey(created) : null;
   }
 
   async function openStats() {
