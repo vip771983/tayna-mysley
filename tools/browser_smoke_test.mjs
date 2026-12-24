@@ -1574,8 +1574,9 @@ try {
     "voice-note achievement should be persisted after reaching its threshold");
   const shareNotification = await page.evaluate(async () => {
     await window.VDB.Settings.set("facts_share", 2);
-    // Suppress every other achievement so this assertion isolates #10.
-    await window.VDB.Settings.set("ach_notified", Array.from({ length: 15 }, (_, i) => i + 1).filter((id) => id !== 10));
+    // Keep only #10 (app recommendation) and #14 (voice notes) eligible:
+    // this verifies that multiple simultaneous unlocks are all delivered.
+    await window.VDB.Settings.set("ach_notified", Array.from({ length: 15 }, (_, i) => i + 1).filter((id) => id !== 10 && id !== 14));
     window.__qaAchievementNotifications = [];
     window.VedaBridge = {
       shareText: () => true,
