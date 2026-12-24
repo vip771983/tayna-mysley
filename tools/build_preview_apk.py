@@ -11,6 +11,8 @@ import sys
 import zipfile
 from pathlib import Path
 
+from patch_native_file_chooser import patch_dex
+
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "release" / "Tayna-mysley-0.95.apk"
 ASSETS = ROOT / "apk-unpacked" / "assets"
@@ -45,9 +47,19 @@ def main() -> None:
             if not info.filename.startswith("assets/")
             and not info.filename.upper().startswith("META-INF/")
         ]
+        if "classes.dex" not in original.namelist():
+            fail("Base APK has no classes.dex")
         with zipfile.ZipFile(OUTPUT, "w") as rebuilt:
             for info in retained:
-                rebuilt.writestr(info, original.read(info.filename))
+                payload = original.read(info.filename)
+                if info.filename == "classes.dex":
+                    payload, patch_info = patch_dex(payload)
+                    print(
+                        "Native chooser DEX patch: "
+                        f"{patch_info['old_string']} -> {patch_info['new_string']} "
+                        f"at code unit {patch_info['code_unit']}"
+                    )
+                rebuilt.writestr(info, payload)
             for path in asset_files:
                 relative = path.relative_to(ASSETS).as_posix()
                 arcname = "assets/" + relative
@@ -72,6 +84,11 @@ def main() -> None:
         manifest = result.read("AndroidManifest.xml")
         if not manifest:
             fail("AndroidManifest.xml is empty")
+        patched_dex, patch_info = patch_dex(result.read("classes.dex"))
+        if patch_info["new_string"] != "application/json":
+            fail("Native chooser DEX patch did not select application/json")
+        if patched_dex != result.read("classes.dex"):
+            fail("Native chooser DEX patch is not stable on the built APK")
         digest = hashlib.sha256(OUTPUT.read_bytes()).hexdigest()
         print(f"Patched APK: {OUTPUT}")
         print(f"Assets replaced: {len(asset_files)}")
