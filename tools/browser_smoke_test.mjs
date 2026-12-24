@@ -792,6 +792,9 @@ try {
     await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
     await page.locator("#dr-templates").click();
     await page.locator("#screen-templates").waitFor({ state: "visible", timeout: 10000 });
+    await page.waitForFunction(async expected => {
+      return (Number(await window.VDB.Settings.get("facts_templates")) || 0) === expected;
+    }, openTemplatesOnce.expected++, { timeout: 10000 });
     const state = await page.evaluate(async () => ({
       count: Number(await window.VDB.Settings.get("facts_templates")) || 0,
       unlocked: await window.VDB.Settings.get("achievements_unlocked")
@@ -802,6 +805,7 @@ try {
     await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
     return state;
   };
+  openTemplatesOnce.expected = 1;
   const templateOpen1 = await openTemplatesOnce();
   assert.equal(templateOpen1.count, 1, "first catalogue opening should count exactly once");
   assert.ok(!Array.isArray(templateOpen1.unlocked) || !templateOpen1.unlocked.includes(12),
