@@ -566,6 +566,8 @@ try {
     return dates;
   }, packValues);
   await page.locator('#stats-seg [data-days="all"]').click();
+  await page.waitForFunction(() => !!document.querySelector('#stats-mood-timeline [data-dominant-mood="ord-10"]'),
+    null, { timeout: 10000 });
   for (let i = 0; i < packValues.length; i++) {
     const value = packValues[i];
     const day = page.locator('#stats-mood-timeline [data-date="' + packDates[i] + '"]');
