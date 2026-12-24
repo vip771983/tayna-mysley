@@ -546,30 +546,36 @@ try {
     "calendar month navigation should render a month label");
   // Exercise every registered custom mood pack plus an unknown legacy emoji.
   const packValues = ["ord-10", "nature-3", "classic-2", "animals-2", "food-2", "space-2", "travel-2", "hearts-2", "drive-2", "🫠"];
-  await page.evaluate(async (values) => {
+  const packDates = await page.evaluate(async (values) => {
     const d = new Date();
     d.setHours(12, 0, 0, 0);
+    const dates = [];
     for (let i = 0; i < values.length; i++) {
       const day = new Date(d);
       day.setDate(day.getDate() - (i + 1));
+      const key = day.getFullYear() + "-" + String(day.getMonth() + 1).padStart(2, "0") + "-" + String(day.getDate()).padStart(2, "0");
+      dates.push(key);
       await window.VDB.Entries.save({
-        date: day.getFullYear() + "-" + String(day.getMonth() + 1).padStart(2, "0") + "-" + String(day.getDate()).padStart(2, "0"),
+        date: key,
         created_at: Date.now() - (i + 1) * 86400000,
         topic: "QA mood pack " + values[i],
         text: "Disposable fixture for mood pack compatibility.",
         mood: values[i]
       });
     }
+    return dates;
   }, packValues);
   await page.locator('#stats-seg [data-days="all"]').click();
-  for (const value of packValues) {
-    const item = page.locator('#stats-frequent-moods [data-mood="' + value + '"]');
-    assert.equal(await item.count(), 1, "frequent mood list should retain " + value);
+  for (let i = 0; i < packValues.length; i++) {
+    const value = packValues[i];
+    const day = page.locator('#stats-mood-timeline [data-date="' + packDates[i] + '"]');
+    assert.equal(await day.getAttribute("data-dominant-mood"), value,
+      "daily timeline should preserve custom mood value " + value);
     if (value === "🫠") {
-      assert.equal(await item.locator(".emoji-fallback").count(), 1,
+      assert.equal(await day.locator(".emoji-fallback").count(), 1,
         "unknown legacy emoji should use a safe text fallback");
     } else {
-      assert.equal(await item.locator("img").count(), 1,
+      assert.equal(await day.locator("img").count(), 1,
         "registered mood pack value should render its image: " + value);
     }
   }
