@@ -1574,8 +1574,8 @@ try {
     "voice-note achievement should be persisted after reaching its threshold");
   const shareNotification = await page.evaluate(async () => {
     await window.VDB.Settings.set("facts_share", 2);
-    // Suppress fixture achievements 8/9/14 so this assertion isolates #10.
-    await window.VDB.Settings.set("ach_notified", [8, 9, 14]);
+    // Suppress every other achievement so this assertion isolates #10.
+    await window.VDB.Settings.set("ach_notified", Array.from({ length: 15 }, (_, i) => i + 1).filter((id) => id !== 10));
     window.__qaAchievementNotifications = [];
     window.VedaBridge = {
       shareText: () => true,
