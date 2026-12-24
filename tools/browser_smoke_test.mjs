@@ -148,7 +148,15 @@ try {
   assert.equal(backupJson.entries.length, 1, "export should contain the test entry");
 
   // Clear only the ephemeral IndexedDB profile, then restore from the file.
-  await page.evaluate(() => window.VDB.Entries.clear());
+  const priorAchievementState = await page.evaluate(async () => ({
+    unlocked: await window.VDB.Settings.get("achievements_unlocked"),
+    notified: await window.VDB.Settings.get("ach_notified")
+  }));
+  await page.evaluate(async () => {
+    await window.VDB.Entries.clear();
+    await window.VDB.Settings.set("achievements_unlocked", []);
+    await window.VDB.Settings.set("ach_notified", []);
+  });
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 0,
     "test database should be empty before restore");
   await page.locator("#backup-file").setInputFiles({
@@ -161,6 +169,18 @@ try {
   await page.getByText(/Восстановлено записей:/).waitFor({ state: "visible", timeout: 10000 });
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
     "restore should repopulate the test database");
+  const importedAchievementState = await page.evaluate(async () => ({
+    unlocked: await window.VDB.Settings.get("achievements_unlocked"),
+    notified: await window.VDB.Settings.get("ach_notified")
+  }));
+  assert.ok(Array.isArray(importedAchievementState.unlocked) && importedAchievementState.unlocked.includes(1),
+    "successful backup restore should unlock achievement 1 from imported diary records");
+  assert.ok(Array.isArray(importedAchievementState.notified) && importedAchievementState.notified.includes(1),
+    "successful backup restore should immediately notify the newly earned achievement");
+  await page.evaluate(async (old) => {
+    await window.VDB.Settings.set("achievements_unlocked", old.unlocked);
+    await window.VDB.Settings.set("ach_notified", old.notified);
+  }, priorAchievementState);
 
   // A failed full replacement must roll back atomically and preserve the old entry.
   const atomicReplace = await page.evaluate(async () => {
