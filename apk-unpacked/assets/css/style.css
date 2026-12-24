@@ -1577,6 +1577,8 @@ body.light .bub.me, body.light .ai-send { color: var(--on-primary); }
 }
 
 /* ================= ДОСТИЖЕНИЯ ================= */
+/* Keep the achievements back control above its scrollable content layer. */
+#screen-achieve > .topbar { position: sticky; top: 0; z-index: 12; }
 .achieve-wrap {
   flex: 1;
   padding: 16px 20px 40px;
