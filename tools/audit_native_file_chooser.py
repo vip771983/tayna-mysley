@@ -66,11 +66,11 @@ def audit(dex: bytes) -> list[str]:
     methods = []
     for index in range(method_size):
         class_idx, proto_idx, name_idx = struct.unpack_from("<HHI", dex, method_off + 8 * index)
-        methods.append((class_idx, strings[name_idx]))
+        methods.append((class_idx, proto_idx, strings[name_idx]))
 
     target_class_idx = descriptors.index(TARGET_CLASS)
     target_method_idx = next(
-        i for i, (class_idx, name) in enumerate(methods)
+        i for i, (class_idx, _, name) in enumerate(methods)
         if class_idx == target_class_idx and name == TARGET_METHOD
     )
 
