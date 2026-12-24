@@ -1994,12 +1994,11 @@ function emojiImgHtml(emoji, cls) {
     const totals = {};
     entries.forEach((entry) => {
       const key = statsEntryDayKey(entry), mood = entry && typeof entry.mood === "string" ? entry.mood : "";
-      if (!key || key > today || key < startKey || (cutoffKey && key < cutoffKey)) return;
+      if (!key || key > today || (cutoffKey && key < cutoffKey)) return;
+      if (mood) totals[mood] = (totals[mood] || 0) + 1;
+      if (key < startKey) return;
       if (!byDay[key]) byDay[key] = {};
-      if (mood) {
-        byDay[key][mood] = (byDay[key][mood] || 0) + 1;
-        totals[mood] = (totals[mood] || 0) + 1;
-      }
+      if (mood) byDay[key][mood] = (byDay[key][mood] || 0) + 1;
     });
     timeline.innerHTML = "";
     timeline.dataset.days = String(days);
