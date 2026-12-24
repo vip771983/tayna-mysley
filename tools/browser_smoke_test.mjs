@@ -1711,6 +1711,57 @@ try {
     delete window.__qaAchievementNotifications;
   }, achievementState);
 
+  // Invalid calendar dates must never inflate unique diary days or unlock
+  // the 30/100-day achievements merely because the date field is non-empty.
+  const dateBoundaryState = await page.evaluate(async () => {
+    const old = {
+      entries: await window.VDB.Entries.all(),
+      unlocked: await window.VDB.Settings.get("achievements_unlocked"),
+      notified: await window.VDB.Settings.get("ach_notified")
+    };
+    const makeValid = (count) => Array.from({ length: count }, (_, index) => {
+      const d = new Date();
+      d.setHours(12, 0, 0, 0);
+      d.setDate(d.getDate() - index);
+      const date = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      return { id: 92000 + index, date, created_at: d.getTime(), text: "Valid date fixture " + index, mood: null };
+    });
+    const invalid = { id: 92999, date: "2026-02-31", created_at: 0, text: "Invalid calendar date fixture", mood: null };
+    await window.VDB.Entries.clear();
+    await window.VDB.Entries.saveMany([...makeValid(29), invalid]);
+    await window.VDB.Settings.set("achievements_unlocked", []);
+    await window.VDB.Settings.set("ach_notified", []);
+    await window.VedaApp.openAchievementsScreen();
+    const underThirty = {
+      unlocked: await window.VDB.Settings.get("achievements_unlocked"),
+      progress: document.querySelector('.ach-card[data-id="3"] .ach-card-progress span')?.textContent || ""
+    };
+    await window.VDB.Entries.clear();
+    await window.VDB.Entries.saveMany([...makeValid(99), invalid]);
+    await window.VDB.Settings.set("achievements_unlocked", []);
+    await window.VDB.Settings.set("ach_notified", []);
+    await window.VedaApp.openAchievementsScreen();
+    const underHundred = {
+      unlocked: await window.VDB.Settings.get("achievements_unlocked"),
+      progress: document.querySelector('.ach-card[data-id="4"] .ach-card-progress span')?.textContent || ""
+    };
+    await window.VDB.Entries.clear();
+    await window.VDB.Entries.saveMany(old.entries);
+    await window.VDB.Settings.set("achievements_unlocked", old.unlocked);
+    await window.VDB.Settings.set("ach_notified", old.notified);
+    return { underThirty, underHundred };
+  });
+  assert.ok(!Array.isArray(dateBoundaryState.underThirty.unlocked) ||
+    !dateBoundaryState.underThirty.unlocked.includes(3),
+    "an impossible date must not unlock achievement 3");
+  assert.equal(dateBoundaryState.underThirty.progress, "29 / 30",
+    "invalid date must not count toward the 30 unique-day threshold");
+  assert.ok(!Array.isArray(dateBoundaryState.underHundred.unlocked) ||
+    !dateBoundaryState.underHundred.unlocked.includes(4),
+    "an impossible date must not unlock achievement 4");
+  assert.equal(dateBoundaryState.underHundred.progress, "99 / 100",
+    "invalid date must not count toward the 100 unique-day threshold");
+
   // Full catalogue threshold audit: every achievement must unlock from its
   // documented source, with no dependency on opening a particular screen first.
   await page.evaluate(async () => {
