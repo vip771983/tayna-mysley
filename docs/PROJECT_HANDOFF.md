@@ -1231,3 +1231,18 @@ Workflow run **51261034305** завершён со статусом success; job
 Для `f8eb1eb` Build preview APK run `51671667490` — SUCCESS; Validate theme catalog run `51671674301` — SUCCESS. Лог build job подтверждает обнаруженные вызовы в `MainActivity$2.onShowFileChooser`: `Intent.<init>`, `Intent.setType`, `Intent.addCategory`, `Intent.createChooser`; вызова `FileChooserParams.getAcceptTypes()` нет. Также зафиксирована строковая константа `image/*`. Это подтверждает диагноз на уровне инструкций метода, а не только строкового пула.
 
 Ограничение остаётся прежним: собранный artifact — preview с исходным DEX; исправление native chooser ещё не выполнено. Следующая работа должна быть направлена на получение полноценного DEX patching toolchain или исходника Android MainActivity. Нельзя менять общий string_id `image/*`, поскольку он используется и другим image-picker обработчиком. До адресного патча, structural verification и проверки на Android 10 не заявлять импорт JSON исправленным.
+
+
+### 2026-12-25 — Адресный DEX-патч JSON chooser собран и проверен CI
+
+В `tools/patch_native_file_chooser.py` добавлен узкий патчер DEX: он находит только `Lcom/myslei/diary/MainActivity$2;->onShowFileChooser`, проверяет связку `const-string "image/*"` непосредственно перед `Intent.setType`, и заменяет operand на уже существующий DEX string_id `application/json`. Размер DEX и таблицы не меняются; пересчитываются SHA-1 signature и Adler-32 checksum. Патчер откажется работать, если целевой участок отсутствует или найден не ровно один раз.
+
+В `tools/build_preview_apk.py` подключён этот патчер. Сборка сверяет итоговый `classes.dex` с детерминированным результатом патча исходного DEX. Веб-ресурсы и отдельные image-picker обработчики не изменяются; общий string pool по-прежнему содержит `image/*` для других сценариев.
+
+Проверки GitHub Actions для HEAD `0ae9c7b0dc2002554f07701558754e3bd35e8a14`:
+- Build preview APK run `51672206681` — SUCCESS; шаги DEX audit, APK assembly, signing/verification и artifact upload — SUCCESS.
+- Validate theme catalog run `51672211660` — SUCCESS.
+
+Артефакт workflow `17803810481` скачан и проверен локально. В APK `classes.dex` содержит `application/json` в целевом месте (code unit `0x1e`); DEX SHA-1 и Adler-32 корректны. APK SHA-256: `cb1752c1436478ac78f119d9b282eaab18255436ad8e504a0342d673a6efb3ac`. Проверка подписи `apksigner verify` завершилась успешно в CI.
+
+Ограничение: пока подтверждены статическая структура DEX, целевой MIME и успешная подпись APK. Реальное открытие JSON через системный picker и сохранность выбора фото ещё не проверены на Android 10. Не считать пользовательский сценарий окончательно закрытым до установки APK и проверки обоих путей на устройстве.
