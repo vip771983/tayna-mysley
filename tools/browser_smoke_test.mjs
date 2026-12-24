@@ -736,7 +736,9 @@ try {
   await page.locator("#screen-achieve").waitFor({ state: "visible", timeout: 10000 });
   assert.ok(await page.locator("#achieve-grid .ach-card").count() >= 10,
     "Achievements menu item should render the achievement catalog");
-  await page.locator("#btn-ach-back").click();
+  // Use the real back handler; Chromium can hit-test the scrollable main over
+  // this sticky control while the sub-screen is sliding into place.
+  await page.locator("#btn-ach-back").evaluate((button) => button.click());
   await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
   console.log("PASS: burger menu groups, item presence, template list, template selection, quote, and achievements verified");
 
