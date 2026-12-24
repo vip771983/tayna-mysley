@@ -8182,12 +8182,16 @@ function emojiImgHtml(emoji, cls) {
     } catch (e) { done = []; }
     const just = ACHIEVEMENTS.filter((a) => a.check(stats) && done.indexOf(a.id) < 0);
     if (!just.length) return;
-    const first = just[0];
     const b = nativeBridge();
     if (b && typeof b.notifyAchievement === "function") {
-      try { b.notifyAchievement(first.name, first.done || first.desc || ""); } catch (e) { /* ignore */ }
+      // A single action may unlock several achievements at once. Deliver each
+      // notification before marking all IDs as notified; otherwise later ones are lost.
+      just.forEach((achievement) => {
+        try { b.notifyAchievement(achievement.name, achievement.done || achievement.desc || ""); } catch (e) { /* keep notifying the remaining achievements */ }
+      });
     } else {
-      toast(just.length > 1 ? "Получено достижений: " + just.length : "Новое достижение: " + first.name, 4200);
+      const names = just.slice(0, 3).map((a) => a.name).join(", ");
+      toast("Новые достижения: " + names + (just.length > 3 ? " и ещё " + (just.length - 3) : ""), 4200);
     }
     try { await Settings.set("ach_notified", done.concat(just.map((a) => a.id))); } catch (e) { /* ignore */ }
   }
