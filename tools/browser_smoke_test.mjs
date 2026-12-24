@@ -1119,7 +1119,7 @@ try {
   }, undefined, { timeout: 35000 });
   await page.locator("#ai-text").fill("Проверка обработки ошибки ИИ");
   const aiRequestPromise = page.waitForRequest(request => request.url().includes("/api/ai/chat"), { timeout: 15000 });
-  await page.locator("#ai-text").press("Enter");
+  await page.locator("#ai-send").click();
   const aiRequest = await aiRequestPromise;
   assert.equal(aiRequest.method(), "POST", "AI chat should issue a POST request");
   await page.waitForFunction(() => {
