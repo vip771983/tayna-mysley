@@ -2957,7 +2957,7 @@ function emojiImgHtml(emoji, cls) {
 
   async function shareApp() {
     const text = "🌿 Тайна мыслей — дневник: личный дневник. Все записи хранятся только на устройстве.";
-    await shareText(text, "Тайна мыслей — дневник", true);
+    return await shareText(text, "Тайна мыслей — дневник", true);
   }
 
   // ---------------------------------------------------------------- редактор: медиа-блоки
