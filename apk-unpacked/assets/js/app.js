@@ -2292,13 +2292,19 @@ function emojiImgHtml(emoji, cls) {
   }
 
   function countVoiceNotes(e) {
-    const blocks = e && Array.isArray(e.blocks) ? e.blocks.filter((b) => b && b.type === "voice").length : 0;
-    return blocks || (e && e.voice ? 1 : 0);
+    const blocks = e && Array.isArray(e.blocks)
+      ? e.blocks.filter((b) => b && b.type === "voice" && typeof b.src === "string" && b.src.trim()).length
+      : 0;
+    return blocks || (e && typeof e.voice === "string" && e.voice.trim() ? 1 : 0);
   }
 
   function countPhotos(e) {
-    const blocks = e && Array.isArray(e.blocks) ? e.blocks.filter((b) => b && b.type === "photo").length : 0;
-    return blocks || (e && Array.isArray(e.photos) ? e.photos.length : 0);
+    const blocks = e && Array.isArray(e.blocks)
+      ? e.blocks.filter((b) => b && b.type === "photo" && typeof b.src === "string" && b.src.trim()).length
+      : 0;
+    return blocks || (e && Array.isArray(e.photos)
+      ? e.photos.filter((src) => typeof src === "string" && src.trim()).length
+      : 0);
   }
 
   async function computeAchStats() {
