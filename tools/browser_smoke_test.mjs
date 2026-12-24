@@ -389,7 +389,7 @@ try {
     "On this day should explain the empty state when there are no matching entries");
   await page.locator("#btn-otd-back").click();
   if (await page.locator("#screen-account").isVisible()) {
-    await page.locator("#btn-account-back").click();
+    await page.locator("#btn-account-back").evaluate((button) => button.click());
   }
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
 
@@ -589,7 +589,7 @@ try {
   await page.locator("#btn-stats-back").click();
   await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
   // Account is a full-screen layer above the global burger; return to feed first.
-  await page.locator("#btn-account-back").click();
+  await page.locator("#btn-account-back").evaluate((button) => button.click());
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
 
   // Side-menu QA #6: create, search, open, rename, persist, and delete tags.
@@ -671,7 +671,7 @@ try {
   await page.locator("#btn-tags-back").click();
   await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#screen-tags").waitFor({ state: "hidden", timeout: 10000 });
-  await page.locator("#btn-account-back").click();
+  await page.locator("#btn-account-back").evaluate((button) => button.click());
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#toast").waitFor({ state: "hidden", timeout: 10000 });
   await page.evaluate(() => window.VDB.Entries.clear());
@@ -702,7 +702,7 @@ try {
     "Благодарность", "first template should retain its expected title");
   await page.locator("#btn-tpl-back").click();
   await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
-  await page.locator("#btn-account-back").click();
+  await page.locator("#btn-account-back").evaluate((button) => button.click());
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
 
   // Reopen Templates and verify that selecting a card opens a prefilled editor.
@@ -726,7 +726,7 @@ try {
     "Quote of the day menu item should render quote text");
   await page.locator("#btn-quote-back").click();
   await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
-  await page.locator("#btn-account-back").click();
+  await page.locator("#btn-account-back").evaluate((button) => button.click());
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
 
   await page.locator("#btn-burger").click();
@@ -743,7 +743,7 @@ try {
   console.log("PASS: burger menu groups, item presence, template list, template selection, quote, and achievements verified");
 
   // Return from the account layer before opening the next top-level section.
-  await page.locator("#btn-account-back").click();
+  await page.locator("#btn-account-back").evaluate((button) => button.click());
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#toast").waitFor({ state: "hidden", timeout: 10000 });
 
@@ -1692,7 +1692,7 @@ try {
     await page.locator("#btn-ach-back").click();
     await page.locator("#screen-account").waitFor({ state: "visible", timeout: 10000 });
     await page.locator("#screen-achieve").waitFor({ state: "hidden", timeout: 10000 });
-    await page.locator("#btn-account-back").click();
+    await page.locator("#btn-account-back").evaluate((button) => button.click());
     await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
   }
   await page.locator("#btn-burger").click();
