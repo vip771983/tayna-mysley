@@ -1151,3 +1151,13 @@ Workflow run **51261034305** завершён со статусом success; job
 - В JavaScript актуального `app.js` экспорт по-прежнему ожидает `window.__vedaExportCb(ok)`, обнуляет callback после ответа и считает экспорт успешным только при `ok=true`; таймаут — 15 секунд. Импорт запускает `#backup-file.click()`.
 - Ограничение аудита: локально доступен только DEX; декомпилятор JADX/Apktool в окружении отсутствует. По строкам DEX нельзя надёжно восстановить тело методов, обработку исключений, путь сохранения, выдачу URI и поведение callback при отмене. Поэтому это дополнительное подтверждение наличия символов, а не функциональный Android QA.
 - Следующий безопасный шаг не требует изменения production: получить от владельца устройства результаты шести Android QA-пунктов из предыдущего раздела. До получения этих данных нельзя закрывать Android backup/restore.
+
+
+### 2026-12-24 — Уточнённый инвентаризационный аудит DEX и Android file I/O
+
+- Локально проверен APK `Tayna-mysley-preview-sapphire-night.apk` из artifact `17796210342`: внутри один `classes.dex`, размер DEX `51,932 bytes`, SHA-256 `6c2a9493bd295507d90c18a0162c0201ffa666f924c4a3aa7cd83228d48fab75`. SHA-256 APK остаётся `016e85a830dc681940b1705a01ed928cb4f77fa1bbbae28b7c412ac081745cb7`.
+- Статический string inventory DEX подтвердил символы `MainActivity$VedaBridge`, вложенные классы `VedaBridge$1…$19`, `exportBackupFile`, `onShowFileChooser`, `onActivityResult`, `MediaStore$Downloads`, `DIRECTORY_DOWNLOADS`, `FileOutputStream`, `openOutputStream`, `mkdirs` и `mindlog-backup.json`.
+- Эти строки указывают, что в DEX есть реализации/ветви для Android file I/O и chooser, но по string inventory нельзя доказать, что конкретный экспорт вызывает нужную ветвь, корректно создаёт каталог, закрывает поток, возвращает callback true только после flush/close, или что chooser возвращает URI в WebView. Нельзя считать это функциональным тестом.
+- Исходников Java/Kotlin/Smali в Git tree нет; инструменты JADX, Apktool, baksmali и dex2jar в окружении не обнаружены. Полная проверка control flow остаётся заблокированной отсутствием исходников/декомпилятора и реального устройства.
+- Последний CI на commit `fd91b2027d11c6b29f10d90378068a2d1c447c33`: Build preview APK run `51660689534` — SUCCESS; Validate theme catalog run `51660698227` — SUCCESS. PR #1 открыт, PR #2 открыт; merge не выполнялся.
+- Следующий шаг прежний: Android 10 device QA. Проверить создание файла и callback, отмену/ошибку экспорта, системный picker, неверный PIN/повреждённый файл, успешное восстановление записей и медиа, сохранность после force-stop/relaunch.
