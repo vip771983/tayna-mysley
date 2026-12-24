@@ -2878,7 +2878,7 @@ function emojiImgHtml(emoji, cls) {
    *    Intent.createChooser — системный share-sheet с иконками приложений;
    *  • веб: navigator.share (тот же системный лист), фолбэк — копирование в буфер.
    *  «Копировать» остаётся ДОПОЛНИТЕЛЬНЫМ пунктом меню (не заменой). */
-  async function shareText(text, title) {
+  async function shareText(text, title, countAppRecommendation) {
     const body = String(text == null ? "" : text);
     const head = title || "Тайна мыслей — дневник";
     if (!body.trim()) { toast("Нечего отправить"); return false; }
@@ -2886,14 +2886,14 @@ function emojiImgHtml(emoji, cls) {
     if (br && typeof br.shareText === "function") {
       try {
         br.shareText(body, head);
-        await incFact("facts_share");
+        if (countAppRecommendation) await incFact("facts_share");
         return true;
       } catch (e) { /* мост не сработал — пробуем веб-путь */ }
     }
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({ title: head, text: body });
-        await incFact("facts_share");
+        if (countAppRecommendation) await incFact("facts_share");
         return true;
       } catch (e) { return false; /* юзер закрыл share-sheet — это не ошибка */ }
     }
@@ -2907,7 +2907,7 @@ function emojiImgHtml(emoji, cls) {
       return false;
     }
   }
-  window.VedaShare = { text: (t, title) => shareText(t, title) };
+  window.VedaShare = { text: (t, title) => shareText(t, title), app: () => shareApp() };
 
   // v0.90 (ТЗ 08.10): публичная конфигурация приложения с сервера — имя бота для диплинка
   // «Получить код», ссылка на донат (Boosty/СБП), контакты Центра помощи, дневной лимит ИИ.
@@ -2957,7 +2957,7 @@ function emojiImgHtml(emoji, cls) {
 
   async function shareApp() {
     const text = "🌿 Тайна мыслей — дневник: личный дневник. Все записи хранятся только на устройстве.";
-    await shareText(text, "Тайна мыслей — дневник");
+    await shareText(text, "Тайна мыслей — дневник", true);
   }
 
   // ---------------------------------------------------------------- редактор: медиа-блоки
