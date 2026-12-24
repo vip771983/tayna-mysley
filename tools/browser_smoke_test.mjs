@@ -193,11 +193,32 @@ try {
     "achievement 1 must remain unlocked after a cold page reload");
   assert.ok(Array.isArray(persistedImportAchievements.notified) && persistedImportAchievements.notified.includes(1),
     "notification de-duplication state must survive a cold page reload");
-  await page.evaluate(async (old) => {
-    await window.VDB.Settings.set("achievements_unlocked", old.unlocked);
-    await window.VDB.Settings.set("ach_notified", old.notified);
+  // Already-earned IDs must not be revoked by editing or deleting their source records.
+  await page.locator("#backup-close").click();
+  await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
+  await page.evaluate(() => window.VedaApp.openAchievementsScreen());
+  await page.locator("#screen-achieve").waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.locator('.ach-card.active[data-id="1"]').count(), 1,
+    "imported achievement 1 should be visible after reload");
+  await page.evaluate(async () => { await window.VDB.Entries.clear(); });
+  await page.evaluate(() => window.VedaApp.openAchievementsScreen());
+  assert.equal(await page.locator('.ach-card.active[data-id="1"]').count(), 1,
+    "deleting the source entry must not revoke an already-earned achievement");
+  await page.evaluate(async (entries) => { await window.VDB.Entries.replaceAll(entries); }, backupJson.entries);
+  await page.evaluate(async () => {
+    const rows = await window.VDB.Entries.all();
+    const row = rows[0];
+    await window.VDB.Entries.save({ ...row, topic: (row.topic || "") + " · QA edit" });
+    await window.VedaApp.openAchievementsScreen();
+  });
+  assert.equal(await page.locator('.ach-card.active[data-id="1"]').count(), 1,
+    "editing the source entry must not revoke an already-earned achievement");
+  await page.evaluate(async (args) => {
+    await window.VDB.Entries.replaceAll(args.entries);
+    await window.VDB.Settings.set("achievements_unlocked", args.old.unlocked);
+    await window.VDB.Settings.set("ach_notified", args.old.notified);
     window.VedaApp.openBackupScreen();
-  }, priorAchievementState);
+  }, { entries: backupJson.entries, old: priorAchievementState });
   await page.locator("#backup-popup").waitFor({ state: "visible", timeout: 10000 });
 
   // A failed full replacement must roll back atomically and preserve the old entry.
