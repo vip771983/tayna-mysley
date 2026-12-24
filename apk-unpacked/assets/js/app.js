@@ -2263,11 +2263,21 @@ function emojiImgHtml(emoji, cls) {
     catch (e) { /* achievement feedback must not interrupt the primary action */ }
   }
 
+  let factUpdateQueue = Promise.resolve();
+
   async function incFact(key) {
-    const cur = Number(await Settings.get(key)) || 0;
-    await Settings.set(key, cur + 1);
+    // Theme/AI/share actions can arrive close together; serialize the
+    // read-modify-write sequence so two increments cannot collapse into one.
+    const update = factUpdateQueue.then(async () => {
+      const cur = Number(await Settings.get(key)) || 0;
+      const value = cur + 1;
+      await Settings.set(key, value);
+      return value;
+    });
+    factUpdateQueue = update.catch(() => 0);
+    const value = await update;
     await refreshAchievementState();
-    return cur + 1;
+    return value;
   }
 
   function countVoiceNotes(e) {
