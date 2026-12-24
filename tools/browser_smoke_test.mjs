@@ -1100,6 +1100,11 @@ try {
       body: JSON.stringify({ error: "QA simulated AI service failure" })
     });
   };
+  // The browser smoke test must exercise the browser fetch path, not an Android native bridge.
+  // If a bridge stub leaked from an earlier scenario, API.aiChat would bypass Playwright routing.
+  await page.evaluate(() => { window.VedaBridge = undefined; });
+  assert.equal(await page.evaluate(() => window.VEDA_API.native), false,
+    "AI failure test should use browser fetch so Playwright can intercept the request");
   await page.route("**/*", aiFailureRoute);
   const aiRequestPromise = page.waitForRequest(request => request.url().includes("/api/ai/chat"), { timeout: 15000 });
   await page.evaluate(() => window.VedaApp.openEditor(null));
