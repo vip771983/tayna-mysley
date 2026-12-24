@@ -109,6 +109,7 @@ def audit(dex: bytes) -> list[str]:
     insns_off = code_off + 16
     words = struct.unpack_from("<" + "H" * insns_size, dex, insns_off)
     literals = []
+    invokes = []
     i = 0
     while i < len(words):
         word = words[i]
@@ -121,8 +122,15 @@ def audit(dex: bytes) -> list[str]:
             string_idx = words[i + 1] | (words[i + 2] << 16)
             literals.append(strings[string_idx])
             i += 3
+        elif opcode in (0x6E, 0x6F, 0x70, 0x71, 0x72, 0x74, 0x75, 0x76, 0x77, 0x78):
+            method_ref = words[i + 1]
+            if method_ref >= method_size:
+                raise ValueError(f"invalid method reference {method_ref} at code unit {i}")
+            owner_idx, _, name = methods[method_ref]
+            invokes.append((descriptors[owner_idx], name))
+            i += 3
         else:
-            # This audit only needs string constants; skip by known instruction width.
+            # Skip non-string, non-invoke instructions by their DEX format width.
             widths = {
                 0x00: 1, 0x01: 1, 0x02: 2, 0x03: 3, 0x04: 1, 0x05: 2, 0x06: 3,
                 0x07: 1, 0x08: 2, 0x09: 3, 0x0A: 1, 0x0B: 1, 0x0C: 1, 0x0D: 1,
@@ -157,19 +165,27 @@ def audit(dex: bytes) -> list[str]:
         raise ValueError("hardcoded image/* literal not found in target method")
     if "Выбрать фото" not in literals:
         raise ValueError("photo-only chooser title not found in target method")
-    return literals
+    if ("Landroid/content/Intent;", "setType") not in invokes:
+        raise ValueError("Intent.setType call not found in target method")
+    if ("Landroid/webkit/WebChromeClient$FileChooserParams;", "getAcceptTypes") in invokes:
+        raise ValueError("getAcceptTypes is present; chooser behavior needs manual review")
+    return literals, invokes
 
 
 def main() -> None:
     with zipfile.ZipFile(APK) as archive:
         dex = archive.read("classes.dex")
-    literals = audit(dex)
+    literals, invokes = audit(dex)
     print(f"APK: {APK.name}")
     print(f"Class/method: {TARGET_CLASS}->{TARGET_METHOD}")
     print("Observed string constants:")
     for value in literals:
         print(f"  {value}")
-    print("CONFIRMED: native chooser hardcodes image/* and ignores HTML accept types in this method.")
+    print("Observed method calls:")
+    for owner, name in invokes:
+        print(f"  {owner}->{name}")
+    print("CONFIRMED: this method calls Intent.setType with hardcoded image/*.")
+    print("CONFIRMED: no FileChooserParams.getAcceptTypes() invoke exists in this method.")
 
 
 if __name__ == "__main__":
