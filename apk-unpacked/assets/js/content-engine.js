@@ -1556,7 +1556,11 @@ class FilterEngine {
     app.state.skin = identify;
     applyCover(identify);          // v0.54: обложка скина — в hero дневника и в шапку меню
     // v0.55: приложение перерисовывает фон ленты/меню под скин (app.js слушает событие)
-    try { window.dispatchEvent(new CustomEvent('mindlog-skin-change', { detail: { identify, light: p.light } })); } catch (e) {}
+    try {
+      window.dispatchEvent(new CustomEvent('mindlog-skin-change', {
+        detail: { identify, light: p.light, userInitiated: !opts.silent, changed: previousSkin !== identify }
+      }));
+    } catch (e) {}
     if (!opts.silent) { toast(`Скин «${prettifyName(identify)}» применён`); persist(); markSelected(); }
     return p;
   }
