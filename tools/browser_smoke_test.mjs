@@ -1967,6 +1967,30 @@ try {
   assert.equal(duplicateAchievementNotices.notified.length, 15,
     "notification IDs should remain persisted after reload");
 
+  // A dismissed native share sheet is not a completed share and must not
+  // increment the app-recommendation achievement counter.
+  const cancelledShareState = await page.evaluate(async () => {
+    const before = Number(await window.VDB.Settings.get("facts_share")) || 0;
+    const oldBridge = window.VedaBridge;
+    const oldShare = Object.getOwnPropertyDescriptor(navigator, "share");
+    window.VedaBridge = { shareText: () => { throw new Error("native share unavailable"); } };
+    Object.defineProperty(navigator, "share", {
+      configurable: true,
+      value: async () => { const error = new Error("share dismissed"); error.name = "AbortError"; throw error; }
+    });
+    let result = true;
+    try { result = await window.VedaShare.app(); }
+    finally {
+      if (oldShare) Object.defineProperty(navigator, "share", oldShare);
+      else delete navigator.share;
+      window.VedaBridge = oldBridge;
+    }
+    return { result, before, after: Number(await window.VDB.Settings.get("facts_share")) || 0 };
+  });
+  assert.equal(cancelledShareState.result, false, "dismissed share sheet should report an incomplete share");
+  assert.equal(cancelledShareState.after, cancelledShareState.before,
+    "cancelled share must not increment the app-recommendation counter");
+
   // Deleting/editing source records must not revoke already earned IDs.
   await page.evaluate(async () => {
     await window.VDB.Entries.clear();
