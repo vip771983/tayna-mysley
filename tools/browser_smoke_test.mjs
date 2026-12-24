@@ -1090,18 +1090,24 @@ try {
     return old;
   });
   let aiChatRequestSeen = false;
-  await page.route("**/api/ai/chat**", async route => {
+  const aiFailureRoute = async route => {
+    const requestUrl = route.request().url();
+    if (!requestUrl.includes("/api/ai/chat")) return route.continue();
     aiChatRequestSeen = true;
     await route.fulfill({
       status: 503,
       contentType: "application/json",
       body: JSON.stringify({ error: "QA simulated AI service failure" })
     });
-  });
+  };
+  await page.route("**/*", aiFailureRoute);
+  const aiRequestPromise = page.waitForRequest(request => request.url().includes("/api/ai/chat"), { timeout: 15000 });
   await page.evaluate(() => window.VedaApp.openEditor(null));
   await page.locator("#screen-editor").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#ai-ico-editor-field").click();
   await page.locator("#ai-dialog").waitFor({ state: "visible", timeout: 10000 });
+  const aiRequest = await aiRequestPromise;
+  assert.equal(aiRequest.method(), "POST", "AI chat should issue a POST request");
   await page.waitForFunction(() => {
     const chat = document.querySelector("#ai-chat");
     return !!chat && Array.from(chat.querySelectorAll(".bub.ai"))
@@ -1117,7 +1123,7 @@ try {
   assert.equal(aiFailureState.count, 0, "failed AI response must not increment facts_ai");
   await page.locator("#ai-close").click();
   await page.locator("#ai-dialog").waitFor({ state: "hidden", timeout: 10000 });
-  await page.unroute("**/api/ai/chat");
+  await page.unroute("**/*", aiFailureRoute);
   await page.locator("#btn-editor-back").click();
   await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
   await page.evaluate(async old => {
