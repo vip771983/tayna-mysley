@@ -1986,6 +1986,10 @@ function emojiImgHtml(emoji, cls) {
     const timeline = $("stats-mood-timeline"), frequent = $("stats-frequent-moods");
     if (!timeline || !frequent) return;
     const days = selected === "all" ? 30 : Number(selected);
+    const note = $("stats-trends-note");
+    if (note) note.textContent = selected === "all"
+      ? "Лента показывает последние 30 дней; частые настроения рассчитаны за всё время."
+      : "Лента и частые настроения за последние " + days + " " + plural(days, ["день", "дня", "дней"]) + ".";
     const start = new Date();
     start.setHours(12, 0, 0, 0);
     start.setDate(start.getDate() - (days - 1));
