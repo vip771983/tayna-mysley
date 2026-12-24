@@ -1454,6 +1454,10 @@ try {
       lockCrypto: await window.VDB.Settings.get("lock_crypto"),
       lockPin: await window.VDB.Settings.get("lock_pin"),
       backupLastAt: await window.VDB.Settings.get("backup_last_at"),
+      factsShare: await window.VDB.Settings.get("facts_share"),
+      factsTheme: await window.VDB.Settings.get("facts_theme"),
+      factsTemplates: await window.VDB.Settings.get("facts_templates"),
+      factsAi: await window.VDB.Settings.get("facts_ai"),
       unlocked: await window.VDB.Settings.get("achievements_unlocked")
     };
     await window.VDB.Entries.clear();
@@ -1472,6 +1476,10 @@ try {
     // Save disposable records before enabling the lock fixture: locked writes are rejected.
     await window.VDB.Settings.set("lock_crypto", { qa: true });
     await window.VDB.Settings.set("backup_last_at", Date.now());
+    await window.VDB.Settings.set("facts_share", 0);
+    await window.VDB.Settings.set("facts_theme", 0);
+    await window.VDB.Settings.set("facts_templates", 0);
+    await window.VDB.Settings.set("facts_ai", 0);
     await window.VDB.Settings.set("achievements_unlocked", []);
     return old;
   });
@@ -1508,6 +1516,10 @@ try {
     await window.VDB.Settings.set("lock_crypto", old.lockCrypto);
     await window.VDB.Settings.set("lock_pin", old.lockPin);
     await window.VDB.Settings.set("backup_last_at", old.backupLastAt);
+    await window.VDB.Settings.set("facts_share", old.factsShare);
+    await window.VDB.Settings.set("facts_theme", old.factsTheme);
+    await window.VDB.Settings.set("facts_templates", old.factsTemplates);
+    await window.VDB.Settings.set("facts_ai", old.factsAi);
     await window.VDB.Settings.set("achievements_unlocked", old.unlocked);
   }, achievementState);
 
