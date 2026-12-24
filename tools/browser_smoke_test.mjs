@@ -1762,6 +1762,43 @@ try {
   assert.equal(dateBoundaryState.underHundred.progress, "99 / 100",
     "invalid date must not count toward the 100 unique-day threshold");
 
+  // Unknown mood IDs and unregistered strings must not inflate mood
+  // diversity or positive-mood achievements.
+  const moodBoundaryState = await page.evaluate(async () => {
+    const old = {
+      entries: await window.VDB.Entries.all(),
+      unlocked: await window.VDB.Settings.get("achievements_unlocked"),
+      notified: await window.VDB.Settings.get("ach_notified")
+    };
+    const moods = ["mood1", "mood2", "mood3", "mood4", "mood10", "not-a-real-mood"];
+    await window.VDB.Entries.clear();
+    await window.VDB.Entries.saveMany(moods.map((mood, index) => ({
+      id: 93000 + index, date: "2026-12-24", created_at: Date.now(),
+      text: "Mood validation fixture " + index, mood
+    })));
+    await window.VDB.Settings.set("achievements_unlocked", []);
+    await window.VDB.Settings.set("ach_notified", []);
+    await window.VedaApp.openAchievementsScreen();
+    const result = {
+      unlocked: await window.VDB.Settings.get("achievements_unlocked"),
+      diversity: document.querySelector('.ach-card[data-id="5"] .ach-card-progress span')?.textContent || "",
+      positive: document.querySelector('.ach-card[data-id="6"] .ach-card-progress span')?.textContent || ""
+    };
+    await window.VDB.Entries.clear();
+    await window.VDB.Entries.saveMany(old.entries);
+    await window.VDB.Settings.set("achievements_unlocked", old.unlocked);
+    await window.VDB.Settings.set("ach_notified", old.notified);
+    return result;
+  });
+  assert.ok(!Array.isArray(moodBoundaryState.unlocked) || !moodBoundaryState.unlocked.includes(5),
+    "unknown mood values must not unlock achievement 5");
+  assert.equal(moodBoundaryState.diversity, "4 / 5",
+    "only registered mood values should count toward mood diversity");
+  assert.ok(!Array.isArray(moodBoundaryState.unlocked) || !moodBoundaryState.unlocked.includes(6),
+    "mood10 and unknown strings must not unlock achievement 6");
+  assert.equal(moodBoundaryState.positive, "0 / 7",
+    "only valid positive moods 5 through 9 or known positive emoji may count");
+
   // Full catalogue threshold audit: every achievement must unlock from its
   // documented source, with no dependency on opening a particular screen first.
   await page.evaluate(async () => {
