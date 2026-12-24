@@ -1111,6 +1111,45 @@ try {
     else await window.VDB.Settings.set("ai_warn_seen", old.warnSeen);
   }, aiFactBefore);
 
+  // Cancelling the first lock setup must not persist a lock or earn achievement #8.
+  const lockCancelState = await page.evaluate(async () => {
+    const old = {
+      crypto: await window.VDB.Settings.get("lock_crypto"),
+      pin: await window.VDB.Settings.get("lock_pin"),
+      fact: await window.VDB.Settings.get("facts_lock"),
+      unlocked: await window.VDB.Settings.get("achievements_unlocked"),
+      notified: await window.VDB.Settings.get("ach_notified")
+    };
+    await window.VDB.Settings.set("lock_crypto", null);
+    await window.VDB.Settings.set("lock_pin", null);
+    await window.VDB.Settings.set("facts_lock", false);
+    await window.VDB.Settings.set("achievements_unlocked", []);
+    await window.VDB.Settings.set("ach_notified", []);
+    return old;
+  });
+  await page.evaluate(() => window.VedaApp.openLock());
+  await page.locator("#lock-popup").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator('#lock-popup [data-lock-act="cancel"]').click();
+  await page.locator("#lock-popup").waitFor({ state: "hidden", timeout: 10000 });
+  const lockCancelled = await page.evaluate(async () => ({
+    crypto: await window.VDB.Settings.get("lock_crypto"),
+    pin: await window.VDB.Settings.get("lock_pin"),
+    fact: await window.VDB.Settings.get("facts_lock"),
+    unlocked: await window.VDB.Settings.get("achievements_unlocked")
+  }));
+  assert.equal(lockCancelled.crypto, null, "cancelled lock setup must not persist lock crypto");
+  assert.equal(lockCancelled.pin, null, "cancelled lock setup must not persist a PIN");
+  assert.notEqual(lockCancelled.fact, true, "cancelled lock setup must not set the legacy lock fact");
+  assert.ok(!Array.isArray(lockCancelled.unlocked) || !lockCancelled.unlocked.includes(8),
+    "cancelled lock setup must not unlock achievement 8");
+  await page.evaluate(async old => {
+    await window.VDB.Settings.set("lock_crypto", old.crypto);
+    await window.VDB.Settings.set("lock_pin", old.pin);
+    await window.VDB.Settings.set("facts_lock", old.fact);
+    await window.VDB.Settings.set("achievements_unlocked", old.unlocked);
+    await window.VDB.Settings.set("ach_notified", old.notified);
+  }, lockCancelState);
+
   // Donate: without a configured URL, show the explicit not-yet-configured message.
   const previousAppConfig = await page.evaluate(() => window.VedaAppConfig || null);
   await page.evaluate(() => { window.VedaAppConfig = {}; });
