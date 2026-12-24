@@ -177,10 +177,28 @@ try {
     "successful backup restore should unlock achievement 1 from imported diary records");
   assert.ok(Array.isArray(importedAchievementState.notified) && importedAchievementState.notified.includes(1),
     "successful backup restore should immediately notify the newly earned achievement");
+
+  // Cold reload must preserve both the earned ID and the notification de-duplication state.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => window.__mindlogContentReady === true, null, { timeout: 20000 });
+  await page.waitForFunction(() => {
+    const node = document.querySelector("#screen-main");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 15000 });
+  const persistedImportAchievements = await page.evaluate(async () => ({
+    unlocked: await window.VDB.Settings.get("achievements_unlocked"),
+    notified: await window.VDB.Settings.get("ach_notified")
+  }));
+  assert.ok(Array.isArray(persistedImportAchievements.unlocked) && persistedImportAchievements.unlocked.includes(1),
+    "achievement 1 must remain unlocked after a cold page reload");
+  assert.ok(Array.isArray(persistedImportAchievements.notified) && persistedImportAchievements.notified.includes(1),
+    "notification de-duplication state must survive a cold page reload");
   await page.evaluate(async (old) => {
     await window.VDB.Settings.set("achievements_unlocked", old.unlocked);
     await window.VDB.Settings.set("ach_notified", old.notified);
+    window.VedaApp.openBackupScreen();
   }, priorAchievementState);
+  await page.locator("#backup-popup").waitFor({ state: "visible", timeout: 10000 });
 
   // A failed full replacement must roll back atomically and preserve the old entry.
   const atomicReplace = await page.evaluate(async () => {
