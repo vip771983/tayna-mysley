@@ -1576,11 +1576,20 @@ try {
       shareText: () => true,
       notifyAchievement: (name) => window.__qaAchievementNotifications.push(name)
     };
-    const shared = await window.VedaShare.text("QA share event", "QA");
-    return { shared, count: await window.VDB.Settings.get("facts_share"), notices: window.__qaAchievementNotifications };
+    const genericShared = await window.VedaShare.text("QA private diary text", "QA diary");
+    const genericCount = await window.VDB.Settings.get("facts_share");
+    const appShared = await window.VedaShare.app();
+    return {
+      genericShared, genericCount, appShared,
+      count: await window.VDB.Settings.get("facts_share"),
+      notices: window.__qaAchievementNotifications
+    };
   });
-  assert.equal(shareNotification.shared, true, "fake native share action should complete");
-  assert.equal(shareNotification.count, 3, "successful share should increment the achievement counter");
+  assert.equal(shareNotification.genericShared, true, "generic text share should complete");
+  assert.equal(shareNotification.genericCount, 2,
+    "sharing diary/AI/quote text must not count as recommending the app");
+  assert.equal(shareNotification.appShared, true, "app recommendation share should complete");
+  assert.equal(shareNotification.count, 3, "only a successful app recommendation should increment the achievement counter");
   assert.ok(shareNotification.notices.includes("Щедрый дающий"),
     "reaching the share threshold should notify immediately without waiting for another diary save");
   await page.evaluate(async (old) => {
