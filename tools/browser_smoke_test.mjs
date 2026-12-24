@@ -1106,26 +1106,40 @@ try {
   assert.equal(await page.evaluate(() => window.VEDA_API.native), false,
     "AI failure test should use browser fetch so Playwright can intercept the request");
   await page.route("**/*", aiFailureRoute);
+  // Capture the automatic opening request before opening the dialog. The app
+  // starts this request asynchronously; merely seeing an enabled input does
+  // not mean the startup call has finished, so sending immediately can race
+  // with AI.busy and silently skip the user's second message.
+  const aiStartupRequestPromise = page.waitForRequest(
+    request => request.url().includes("/api/ai/chat"), { timeout: 15000 }
+  );
   await page.evaluate(() => window.VedaApp.openEditor(null));
   await page.locator("#screen-editor").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#ai-ico-editor-field").click();
   await page.locator("#ai-dialog").waitFor({ state: "visible", timeout: 10000 });
-  // Wait for the automatic opening prompt (if any) to settle, then submit an
-  // explicit user message through the chat input. This makes the negative test
-  // independent of the dialog's background auto-start and exercises the real UI.
-  await page.waitForFunction(() => {
-    const input = document.querySelector("#ai-text");
-    return !!input && !input.disabled;
-  }, undefined, { timeout: 35000 });
-  await page.locator("#ai-text").fill("Проверка обработки ошибки ИИ");
-  const aiRequestPromise = page.waitForRequest(request => request.url().includes("/api/ai/chat"), { timeout: 15000 });
-  await page.locator("#ai-send").click();
-  const aiRequest = await aiRequestPromise;
-  assert.equal(aiRequest.method(), "POST", "AI chat should issue a POST request");
+  const aiStartupRequest = await aiStartupRequestPromise;
+  assert.equal(aiStartupRequest.method(), "POST", "AI startup should issue a POST request");
   await page.waitForFunction(() => {
     const chat = document.querySelector("#ai-chat");
     return !!chat && Array.from(chat.querySelectorAll(".bub.ai"))
       .some(node => node.textContent.includes("Не удалось связаться с ИИ"));
+  }, undefined, { timeout: 15000 });
+  await page.waitForFunction(() => {
+    const input = document.querySelector("#ai-text");
+    const send = document.querySelector("#ai-send");
+    return !!input && !input.disabled && !!send && !send.disabled;
+  }, undefined, { timeout: 15000 });
+  await page.locator("#ai-text").fill("Проверка обработки ошибки ИИ");
+  const aiUserRequestPromise = page.waitForRequest(
+    request => request.url().includes("/api/ai/chat"), { timeout: 15000 }
+  );
+  await page.locator("#ai-send").click();
+  const aiUserRequest = await aiUserRequestPromise;
+  assert.equal(aiUserRequest.method(), "POST", "explicit AI message should issue a POST request");
+  await page.waitForFunction(() => {
+    const chat = document.querySelector("#ai-chat");
+    return !!chat && Array.from(chat.querySelectorAll(".bub.ai"))
+      .filter(node => node.textContent.includes("Не удалось связаться с ИИ")).length >= 2;
   }, undefined, { timeout: 15000 });
   assert.equal(aiChatRequestSeen, true, "AI chat request should be intercepted by the simulated failure");
   const aiFailureState = await page.evaluate(async () => ({
