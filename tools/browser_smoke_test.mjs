@@ -194,8 +194,6 @@ try {
   assert.ok(Array.isArray(persistedImportAchievements.notified) && persistedImportAchievements.notified.includes(1),
     "notification de-duplication state must survive a cold page reload");
   // Already-earned IDs must not be revoked by editing or deleting their source records.
-  await page.locator("#backup-close").click();
-  await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
   await page.evaluate(() => window.VedaApp.openAchievementsScreen());
   await page.locator("#screen-achieve").waitFor({ state: "visible", timeout: 10000 });
   assert.equal(await page.locator('.ach-card.active[data-id="1"]').count(), 1,
