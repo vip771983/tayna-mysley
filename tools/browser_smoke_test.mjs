@@ -1592,7 +1592,11 @@ try {
   assert.equal(shareNotification.appShared, true, "app recommendation share should complete");
   assert.equal(shareNotification.count, 3, "only a successful app recommendation should increment the achievement counter");
   assert.ok(shareNotification.notices.includes("Щедрый дающий"),
-    "reaching the share threshold should notify immediately without waiting for another diary save");
+    "reaching the share threshold should notify even when other achievements unlock in the same action");
+  assert.ok(shareNotification.notices.includes("Хранитель тайн") &&
+    shareNotification.notices.includes("Защитник данных") &&
+    shareNotification.notices.includes("Голос души"),
+    "all simultaneously earned achievements should be notified, not only the first one");
   await page.evaluate(async (old) => {
     await window.VDB.Entries.clear();
     await window.VDB.Settings.set("lock_crypto", old.lockCrypto);
