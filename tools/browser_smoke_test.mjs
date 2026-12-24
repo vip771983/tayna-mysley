@@ -1711,6 +1711,39 @@ try {
     delete window.__qaAchievementNotifications;
   }, achievementState);
 
+  // Opening the achievement screen with no qualifying data must not
+  // grant anything by itself.
+  const emptyAchievementState = await page.evaluate(async () => {
+    const keys = ["lock_crypto", "lock_pin", "facts_lock", "backup_last_at",
+      "facts_export", "facts_share", "facts_theme", "facts_templates", "facts_ai",
+      "achievements_unlocked", "ach_notified"];
+    const old = {
+      entries: await window.VDB.Entries.all(),
+      settings: Object.fromEntries(await Promise.all(keys.map(async key =>
+        [key, await window.VDB.Settings.get(key)])))
+    };
+    await window.VDB.Entries.clear();
+    for (const key of keys) {
+      if (key === "achievements_unlocked" || key === "ach_notified") await window.VDB.Settings.set(key, []);
+      else if (key === "backup_last_at" || key === "facts_export" || key === "facts_share" ||
+          key === "facts_theme" || key === "facts_templates" || key === "facts_ai") await window.VDB.Settings.set(key, 0);
+      else await window.VDB.Settings.set(key, null);
+    }
+    await window.VedaApp.openAchievementsScreen();
+    const result = {
+      unlocked: await window.VDB.Settings.get("achievements_unlocked"),
+      activeCards: document.querySelectorAll("#achieve-grid .ach-card.active").length
+    };
+    await window.VDB.Entries.clear();
+    await window.VDB.Entries.saveMany(old.entries);
+    for (const key of keys) await window.VDB.Settings.set(key, old.settings[key]);
+    return result;
+  });
+  assert.deepEqual(emptyAchievementState.unlocked, [],
+    "opening the achievement screen without qualifying facts must not unlock achievements");
+  assert.equal(emptyAchievementState.activeCards, 0,
+    "no achievement card should become active from screen opening alone");
+
   // Invalid calendar dates must never inflate unique diary days or unlock
   // the 30/100-day achievements merely because the date field is non-empty.
   const dateBoundaryState = await page.evaluate(async () => {
