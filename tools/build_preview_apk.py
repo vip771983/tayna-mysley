@@ -84,11 +84,12 @@ def main() -> None:
         manifest = result.read("AndroidManifest.xml")
         if not manifest:
             fail("AndroidManifest.xml is empty")
-        patched_dex, patch_info = patch_dex(result.read("classes.dex"))
+        with zipfile.ZipFile(SOURCE, "r") as base:
+            expected_dex, patch_info = patch_dex(base.read("classes.dex"))
         if patch_info["new_string"] != "application/json":
             fail("Native chooser DEX patch did not select application/json")
-        if patched_dex != result.read("classes.dex"):
-            fail("Native chooser DEX patch is not stable on the built APK")
+        if expected_dex != result.read("classes.dex"):
+            fail("Built APK classes.dex differs from the verified scoped patch")
         digest = hashlib.sha256(OUTPUT.read_bytes()).hexdigest()
         print(f"Patched APK: {OUTPUT}")
         print(f"Assets replaced: {len(asset_files)}")
