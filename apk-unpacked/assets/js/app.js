@@ -1925,6 +1925,7 @@ function emojiImgHtml(emoji, cls) {
 
   let statsCalendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   let statsSelectedDay = null;
+  let statsSelectedMood = null;
 
   function renderStatsCalendar(entries) {
     const grid = $("stats-calendar-grid"), title = $("stats-calendar-title"), dayPanel = $("stats-day-entries");
@@ -1981,6 +1982,40 @@ function emojiImgHtml(emoji, cls) {
     });
   }
 
+  function renderStatsMoodEntries(entries, cutoffKey, today) {
+    const panel = $("stats-mood-entries");
+    if (!panel) return;
+    if (!statsSelectedMood) { panel.hidden = true; panel.innerHTML = ""; return; }
+    const matches = entries.filter((entry) => {
+      const key = statsEntryDayKey(entry), mood = entry && typeof entry.mood === "string" ? entry.mood : "";
+      if (!key || key > today || (cutoffKey && key < cutoffKey) || !mood) return false;
+      if (statsSelectedMood === "other") return !/^mood[1-9]$/.test(mood);
+      return mood === statsSelectedMood;
+    }).sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0));
+    panel.hidden = false;
+    panel.innerHTML = "";
+    const head = document.createElement("div");
+    head.className = "stats-mood-head";
+    const title = document.createElement("div");
+    title.className = "stats-day-heading";
+    title.textContent = "Записи с этим настроением · " + matches.length;
+    const clear = document.createElement("button");
+    clear.type = "button"; clear.className = "stats-mood-clear"; clear.textContent = "Сбросить";
+    clear.addEventListener("click", () => { statsSelectedMood = null; panel.hidden = true; panel.innerHTML = ""; document.querySelectorAll("#stats-chart .stats-col").forEach((col) => col.classList.remove("selected")); });
+    head.appendChild(title); head.appendChild(clear); panel.appendChild(head);
+    if (!matches.length) {
+      const empty = document.createElement("div"); empty.className = "stats-day-empty";
+      empty.textContent = "В выбранном периоде таких записей нет."; panel.appendChild(empty); return;
+    }
+    matches.forEach((entry) => {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "stats-day-entry";
+      button.textContent = (entry.topic || (entry.text || "").trim().slice(0, 72) || "Запись без заголовка") + " · " + formatDayLabel(statsEntryDayKey(entry));
+      button.addEventListener("click", () => openDetail(entry.id));
+      panel.appendChild(button);
+    });
+  }
+
   async function renderStats(period) {
     const selected = String(period);
     document.querySelectorAll("#stats-seg .seg-btn").forEach((b) => {
@@ -2010,7 +2045,7 @@ function emojiImgHtml(emoji, cls) {
       daySet.add(k);
       const m = e.mood;
       if (!m || typeof m !== "string") return;
-      if (/^mood\d+$/.test(m)) { if (counts[m] !== undefined) counts[m]++; }
+      if (/^mood\d+$/.test(m) && counts[m] !== undefined) counts[m]++;
       else otherCounts[m] = (otherCounts[m] || 0) + 1;
     });
 
@@ -2030,28 +2065,46 @@ function emojiImgHtml(emoji, cls) {
     for (let i = 1; i <= 9; i++) {
       const m = "mood" + i;
       const n = counts[m];
-      const col = document.createElement("div");
-      col.className = "stats-col";
+      const col = document.createElement("button");
+      col.type = "button";
+      col.className = "stats-col" + (statsSelectedMood === m ? " selected" : "");
+      col.dataset.mood = m;
+      col.disabled = n === 0;
+      col.setAttribute("aria-label", "Настроение " + i + ": " + n + " записей");
       const h = n > 0 ? Math.max(6, Math.round((n / max) * 100)) : 3;
       col.innerHTML =
         '<div class="stats-bar' + (n === 0 ? " zero" : "") + '" style="height:' + h + '%"></div>' +
         '<div class="stats-count">' + n + "</div>" +
         '<img class="stats-mood-img" src="' + assetUrl("assets/moods/" + m + ".png") + '" alt="mood' + i + '">';
+      col.addEventListener("click", () => {
+        statsSelectedMood = m;
+        chart.querySelectorAll(".stats-col").forEach((item) => item.classList.toggle("selected", item === col));
+        renderStatsMoodEntries(entries, cutoffKey, today);
+      });
       chart.appendChild(col);
     }
     if (othersTotal > 0) {
       // столбец «прочие»: сумма эмодзи из групп «Стиля настроения»
       const topOther = Object.keys(otherCounts).sort((a, b) => otherCounts[b] - otherCounts[a])[0];
-      const col = document.createElement("div");
-      col.className = "stats-col stats-other";
+      const col = document.createElement("button");
+      col.type = "button";
+      col.className = "stats-col stats-other" + (statsSelectedMood === "other" ? " selected" : "");
+      col.dataset.mood = "other";
+      col.setAttribute("aria-label", "Другие настроения: " + othersTotal + " записей");
       const h = Math.max(6, Math.round((othersTotal / max) * 100));
       col.innerHTML =
         '<div class="stats-bar" style="height:' + h + '%"></div>' +
         '<div class="stats-count">' + othersTotal + "</div>" +
         moodValueImg(topOther || "…", "stats-mood-emoji");
       col.title = "Эмодзи из групп настроения";
+      col.addEventListener("click", () => {
+        statsSelectedMood = "other";
+        chart.querySelectorAll(".stats-col").forEach((item) => item.classList.toggle("selected", item === col));
+        renderStatsMoodEntries(entries, cutoffKey, today);
+      });
       chart.appendChild(col);
     }
+    renderStatsMoodEntries(entries, cutoffKey, today);
   }
 
   // ---------------------------------------------------------------- достижения
