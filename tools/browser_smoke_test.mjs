@@ -1488,6 +1488,12 @@ try {
     "ten voice blocks should count as ten voice notes even when the entry has no mood and a legacy voice field");
   assert.equal(await page.locator('.ach-card.active[data-id="15"]').count(), 0,
     "legacy photo array and photo blocks must not double-count the same five photos");
+  assert.equal(await page.locator("#achieve-next").getAttribute("data-id"), "15",
+    "the closest incomplete achievement should be highlighted");
+  assert.equal(await page.locator("#achieve-next-count").innerText(), "5 / 10",
+    "next achievement should show its current progress and target");
+  assert.equal(await page.locator('.ach-card[data-id="15"] .ach-card-progress span').innerText(), "5 / 10",
+    "each locked achievement card should show its own progress");
   const persistedUnlocks = await page.evaluate(async () => {
     await window.VDB.Settings.set("lock_crypto", null);
     await window.VDB.Settings.set("backup_last_at", 0);
