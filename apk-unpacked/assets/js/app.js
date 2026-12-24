@@ -4385,7 +4385,10 @@ function emojiImgHtml(emoji, cls) {
         AI.template    // v0.34: {name, text} | null
       );
       if (!res || typeof res.reply !== "string") throw new Error("пустой ответ ИИ");
-      if (!AI.repliedFact) { AI.repliedFact = true; incFact("facts_ai"); } // достижение «Друг ИИ»
+      if (!AI.repliedFact) {
+        AI.repliedFact = true;
+        await incFact("facts_ai"); // одно засчитанное использование на диалог, после успешного ответа
+      }
       if (res.final) {
         AI.history.push({ role: "assistant", content: res.reply });
         aiSetBusy(false);
