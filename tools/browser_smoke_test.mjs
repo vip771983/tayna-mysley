@@ -1465,8 +1465,8 @@ try {
       voice: "legacy voice field",
       photos: Array.from({ length: 5 }, (_, i) => "legacy-photo-" + i),
       blocks: [
-        ...Array.from({ length: 10 }, (_, i) => ({ type: "voice", src: "qa-voice-" + i })),
-        ...Array.from({ length: 5 }, (_, i) => ({ type: "photo", src: "qa-photo-" + i }))
+        ...Array.from({ length: 10 }, () => ({ type: "voice", src: "data:audio/wav;base64," })),
+        ...Array.from({ length: 5 }, () => ({ type: "photo", src: "data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs=" }))
       ]
     });
     // Save disposable records before enabling the lock fixture: locked writes are rejected.
