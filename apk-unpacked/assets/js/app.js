@@ -1982,6 +1982,84 @@ function emojiImgHtml(emoji, cls) {
     });
   }
 
+  function renderStatsTrends(entries, cutoffKey, today, selected) {
+    const timeline = $("stats-mood-timeline"), frequent = $("stats-frequent-moods");
+    if (!timeline || !frequent) return;
+    const days = selected === "all" ? 30 : Number(selected);
+    const start = new Date();
+    start.setHours(12, 0, 0, 0);
+    start.setDate(start.getDate() - (days - 1));
+    const startKey = dateKey(start);
+    const byDay = {};
+    const totals = {};
+    entries.forEach((entry) => {
+      const key = statsEntryDayKey(entry), mood = entry && typeof entry.mood === "string" ? entry.mood : "";
+      if (!key || key > today || key < startKey || (cutoffKey && key < cutoffKey)) return;
+      if (!byDay[key]) byDay[key] = {};
+      if (mood) {
+        byDay[key][mood] = (byDay[key][mood] || 0) + 1;
+        totals[mood] = (totals[mood] || 0) + 1;
+      }
+    });
+    timeline.innerHTML = "";
+    timeline.dataset.days = String(days);
+    for (let offset = days - 1; offset >= 0; offset--) {
+      const d = new Date();
+      d.setHours(12, 0, 0, 0);
+      d.setDate(d.getDate() - offset);
+      const key = dateKey(d), moodCounts = byDay[key] || {};
+      const ranked = Object.keys(moodCounts).sort((a, b) => moodCounts[b] - moodCounts[a] || a.localeCompare(b));
+      const dominant = ranked[0] || "";
+      const count = Object.values(moodCounts).reduce((sum, n) => sum + n, 0);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "stats-timeline-day" + (count ? " has-mood" : " no-mood");
+      button.dataset.date = key;
+      if (dominant) button.dataset.dominantMood = dominant;
+      button.title = key + " · " + count + " " + plural(count, ["запись с настроением", "записи с настроением", "записей с настроением"]) + (dominant ? " · чаще: " + dominant : "");
+      const icon = document.createElement("span");
+      icon.className = "stats-timeline-icon";
+      icon.innerHTML = dominant ? moodValueImg(dominant, "stats-timeline-img") : '<span class="stats-timeline-empty">—</span>';
+      const label = document.createElement("span");
+      label.className = "stats-timeline-label";
+      label.textContent = String(d.getDate());
+      const amount = document.createElement("span");
+      amount.className = "stats-timeline-count";
+      amount.textContent = count ? String(count) : "";
+      button.appendChild(icon); button.appendChild(label); button.appendChild(amount);
+      button.setAttribute("aria-label", key + (dominant ? ", преобладающее настроение " + dominant : ", без настроения") + ", записей с настроением: " + count);
+      button.addEventListener("click", () => {
+        statsCalendarMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+        statsSelectedDay = key;
+        renderStatsCalendar(entries);
+        $("stats-calendar-card").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+      timeline.appendChild(button);
+    }
+    frequent.innerHTML = "";
+    const rankedMoods = Object.keys(totals).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b)).slice(0, 5);
+    if (!rankedMoods.length) {
+      frequent.innerHTML = '<div class="stats-day-empty">За выбранный период записей с настроением нет.</div>';
+      return;
+    }
+    rankedMoods.forEach((mood) => {
+      const item = document.createElement("div");
+      item.className = "stats-frequent-item";
+      item.dataset.mood = mood;
+      const icon = document.createElement("span");
+      icon.className = "stats-frequent-icon";
+      icon.innerHTML = moodValueImg(mood, "stats-mood-emoji");
+      const name = document.createElement("span");
+      name.className = "stats-frequent-name";
+      name.textContent = /^mood\d+$/.test(mood) ? "Настроение " + mood.slice(4) : mood;
+      const count = document.createElement("b");
+      count.className = "stats-frequent-count";
+      count.textContent = String(totals[mood]);
+      item.appendChild(icon); item.appendChild(name); item.appendChild(count);
+      frequent.appendChild(item);
+    });
+  }
+
   function renderStatsMoodEntries(entries, cutoffKey, today) {
     const panel = $("stats-mood-entries");
     if (!panel) return;
@@ -2060,6 +2138,7 @@ function emojiImgHtml(emoji, cls) {
       "Записей: <b>" + total + "</b> · Активных дней: <b>" + daySet.size + "</b> · Самый частый: " +
       (top ? moodValueImg(top, "top-mood") : "—");
 
+    renderStatsTrends(entries, cutoffKey, today, selected);
     const chart = $("stats-chart");
     chart.innerHTML = "";
     for (let i = 1; i <= 9; i++) {
