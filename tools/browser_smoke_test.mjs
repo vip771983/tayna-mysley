@@ -1832,6 +1832,47 @@ try {
   assert.equal(moodBoundaryState.positive, "0 / 7",
     "only valid positive moods 5 through 9 or known positive emoji may count");
 
+  // Empty or malformed media blocks must not count as voice notes or photos.
+  const mediaBoundaryState = await page.evaluate(async () => {
+    const old = {
+      entries: await window.VDB.Entries.all(),
+      unlocked: await window.VDB.Settings.get("achievements_unlocked"),
+      notified: await window.VDB.Settings.get("ach_notified")
+    };
+    await window.VDB.Entries.clear();
+    await window.VDB.Entries.save({
+      id: 94001, date: "2026-12-24", created_at: Date.now(),
+      text: "Media boundary fixture",
+      blocks: [
+        ...Array.from({ length: 9 }, () => ({ type: "voice", src: "data:audio/wav;base64,AAE=" })),
+        { type: "voice", src: "" },
+        ...Array.from({ length: 9 }, () => ({ type: "photo", src: "data:image/png;base64,AAE=" })),
+        { type: "photo", src: "" },
+        { type: "photo", src: null }
+      ]
+    });
+    await window.VDB.Settings.set("achievements_unlocked", []);
+    await window.VDB.Settings.set("ach_notified", []);
+    await window.VedaApp.openAchievementsScreen();
+    const result = {
+      unlocked: await window.VDB.Settings.get("achievements_unlocked"),
+      voice: document.querySelector('.ach-card[data-id="14"] .ach-card-progress span')?.textContent || "",
+      photos: document.querySelector('.ach-card[data-id="15"] .ach-card-progress span')?.textContent || ""
+    };
+    await window.VDB.Entries.clear();
+    await window.VDB.Entries.saveMany(old.entries);
+    await window.VDB.Settings.set("achievements_unlocked", old.unlocked);
+    await window.VDB.Settings.set("ach_notified", old.notified);
+    return result;
+  });
+  assert.equal(mediaBoundaryState.voice, "9 / 10",
+    "empty voice blocks must not count toward achievement 14");
+  assert.equal(mediaBoundaryState.photos, "9 / 10",
+    "empty or non-string photo blocks must not count toward achievement 15");
+  assert.ok(!Array.isArray(mediaBoundaryState.unlocked) ||
+    (!mediaBoundaryState.unlocked.includes(14) && !mediaBoundaryState.unlocked.includes(15)),
+    "invalid media blocks must not unlock achievements 14 or 15");
+
   // Full catalogue threshold audit: every achievement must unlock from its
   // documented source, with no dependency on opening a particular screen first.
   await page.evaluate(async () => {
