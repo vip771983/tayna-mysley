@@ -2247,9 +2247,16 @@ function emojiImgHtml(emoji, cls) {
     };
   }
 
+  async function refreshAchievementState() {
+    try { await notifyNewAchievements(await computeAchStats()); }
+    catch (e) { /* achievement feedback must not interrupt the primary action */ }
+  }
+
   async function incFact(key) {
-    const cur = await Settings.get(key);
-    await Settings.set(key, (cur || 0) + 1);
+    const cur = Number(await Settings.get(key)) || 0;
+    await Settings.set(key, cur + 1);
+    await refreshAchievementState();
+    return cur + 1;
   }
 
   function countVoiceNotes(e) {
@@ -3823,6 +3830,7 @@ function emojiImgHtml(emoji, cls) {
     const st = $("set-backup-last");
     if (st) st.textContent = backupLastLabel(Date.now());
     toast("Авто-копия сохранена: " + built.name);
+    await refreshAchievementState();
     return true;
   }
 
@@ -6795,6 +6803,7 @@ function emojiImgHtml(emoji, cls) {
       closeLockPopup();
       lockUnlocked = true; // текущая сессия уже открыта
       toast(isCreate ? ("🔒 Блокировка включена — зашифровано записей: " + n) : "🔒 Пин изменён");
+      if (isCreate) await refreshAchievementState();
       return;
     }
     if (act === "change") {
@@ -7070,6 +7079,7 @@ function emojiImgHtml(emoji, cls) {
     await Settings.set("backup_last_at", Date.now());
     const st = $("set-backup-last");
     if (st) st.textContent = backupLastLabel(Date.now());
+    await refreshAchievementState();
   }
 
   // Поддерживаем текущий формат v1 и legacy-файлы без version (включая старый raw array).
