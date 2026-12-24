@@ -507,6 +507,14 @@ try {
   moodCounts = await readMoodCounts();
   assert.equal(Number(moodCounts[3]), 1, "all-time chart should count one mood4 entry");
   assert.equal(Number(moodCounts[9]), 1, "all-time chart should include one legacy emoji mood");
+  assert.equal(await page.locator('#stats-mood-timeline').getAttribute("data-days"), "30",
+    "all-time mood timeline should show the latest 30 calendar days");
+  assert.equal(await page.locator('#stats-mood-timeline [data-date="' + await page.evaluate(() => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }) + '"]').getAttribute("data-dominant-mood"), "mood1",
+    "daily timeline should expose the dominant mood for the current day");
+  assert.equal(await page.locator("#stats-frequent-moods .stats-frequent-item").first().getAttribute("data-mood"), "mood2",
+    "frequent moods should be sorted by occurrence count");
+  assert.equal(await page.locator("#stats-frequent-moods .stats-frequent-item").first().locator(".stats-frequent-count").innerText(), "2",
+    "frequent mood summary should show the correct count");
   await page.locator('#stats-chart [data-mood="mood4"]').click();
   assert.match(await page.locator("#stats-mood-entries").innerText(), /QA статистика 5/,
     "clicking a mood bar should list matching diary entries");
