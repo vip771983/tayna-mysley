@@ -843,16 +843,25 @@ try {
     const choices = ["darkblue", "pinkcloud", "sakura", "forest"].filter((id) => id !== original).slice(0, 2);
     if (choices.length !== 2) throw new Error("not enough distinct theme fixtures");
     await window.VDB.Settings.set("facts_theme", 0);
+    const waitForCount = async (target) => {
+      for (let attempt = 0; attempt < 100; attempt++) {
+        if ((Number(await window.VDB.Settings.get("facts_theme")) || 0) === target) return;
+        await new Promise((resolve) => setTimeout(resolve, 25));
+      }
+      throw new Error("theme achievement counter did not reach " + target);
+    };
     const first = window.MindLogContent.applySkin(choices[0]);
     const second = window.MindLogContent.applySkin(choices[1]);
     if (!first || !second) throw new Error("theme fixture not found in catalog");
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await waitForCount(2);
     const afterTwo = Number(await window.VDB.Settings.get("facts_theme")) || 0;
     window.MindLogContent.applySkin(choices[1]);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await new Promise((resolve) => setTimeout(resolve, 100));
     const afterSame = Number(await window.VDB.Settings.get("facts_theme")) || 0;
-    if (original) window.MindLogContent.applySkin(original);
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    if (original) {
+      window.MindLogContent.applySkin(original);
+      await waitForCount(3);
+    }
     await window.VDB.Settings.set("facts_theme", oldCount);
     return { afterTwo, afterSame, oldCount };
   });
