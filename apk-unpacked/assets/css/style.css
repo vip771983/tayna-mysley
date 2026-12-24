@@ -1559,6 +1559,20 @@ body.light .bub.me, body.light .ai-send { color: var(--on-primary); }
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
 }
+.achieve-next { margin-bottom:14px; padding:14px; border:1px solid var(--card-border); border-radius:15px; background:var(--card); }
+.achieve-next[hidden] { display:none; }
+.achieve-next-kicker { color:var(--text-dim); font-size:10px; font-weight:800; letter-spacing:.04em; text-transform:uppercase; }
+.achieve-next-name { margin-top:4px; color:var(--text); font-size:15px; font-weight:800; }
+.achieve-next-desc { margin-top:4px; color:var(--text-dim); font-size:12px; line-height:1.35; }
+.achieve-next-bottom { display:flex; align-items:center; gap:10px; margin-top:11px; }
+.achieve-next-track, .ach-card-track { overflow:hidden; height:7px; border-radius:99px; background:var(--bg-soft); border:1px solid var(--card-border); }
+.achieve-next-track { flex:1; }
+.achieve-next-track i, .ach-card-track i { display:block; height:100%; border-radius:inherit; background:var(--accent-2); }
+#achieve-next-count { flex:none; color:var(--text); font-size:11px; font-weight:800; font-variant-numeric:tabular-nums; }
+.ach-card-progress { width:100%; margin-top:2px; color:var(--text-dim); font-size:10px; line-height:1; }
+.ach-card-progress span { display:block; margin-bottom:4px; font-variant-numeric:tabular-nums; }
+.ach-card-track { height:4px; border:0; }
+.ach-card.locked .ach-card-track i { background:var(--accent-2); opacity:.75; }
 .ach-card {
   position: relative;
   aspect-ratio: 1;
