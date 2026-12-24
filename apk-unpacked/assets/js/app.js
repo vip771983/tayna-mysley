@@ -2686,6 +2686,13 @@ function emojiImgHtml(emoji, cls) {
   // мини-статистика и превью достижений на экране «Моё»
   async function renderAccountStats() {
     const stats = await computeAchStats();
+    const stored = await Settings.get("achievements_unlocked");
+    const unlocked = new Set(Array.isArray(stored) ? stored.map(Number).filter((id) => Number.isInteger(id)) : []);
+    let changed = false;
+    ACHIEVEMENTS.forEach((a) => {
+      if (a.check(stats) && !unlocked.has(a.id)) { unlocked.add(a.id); changed = true; }
+    });
+    if (changed) await Settings.set("achievements_unlocked", Array.from(unlocked).sort((a, b) => a - b));
     $("stat-records").textContent = String(stats.total);
     $("stat-streak").textContent = String(stats.streak);
     $("stat-moods").textContent = String(stats.moods);
@@ -2694,7 +2701,7 @@ function emojiImgHtml(emoji, cls) {
     // первые 8 достижений + ячейка «…» (остальные в полном списке)
     const shown = ACHIEVEMENTS.slice(0, 8);
     shown.forEach((a) => {
-      const active = a.check(stats);
+      const active = unlocked.has(a.id);
       const cell = document.createElement("div");
       cell.className = "prof-ach-cell" + (active ? " active" : " locked");
       cell.dataset.id = String(a.id);
