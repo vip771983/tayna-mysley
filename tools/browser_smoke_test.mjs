@@ -1707,6 +1707,70 @@ try {
       `achievement ${id} should unlock from its documented source data`);
   }
 
+  // Verify that notification IDs survive a reload and suppress duplicates.
+  const firstAchievementNotices = await page.evaluate(async () => {
+    await window.VDB.Settings.set("ach_notified", []);
+    await window.VDB.Settings.set("facts_share", 2);
+    window.__qaAchievementNotifications = [];
+    window.VedaBridge = {
+      shareText: () => true,
+      notifyAchievement: (name) => window.__qaAchievementNotifications.push(name)
+    };
+    const shared = await window.VedaShare.app();
+    return {
+      shared,
+      notices: window.__qaAchievementNotifications.slice(),
+      notified: await window.VDB.Settings.get("ach_notified")
+    };
+  });
+  assert.equal(firstAchievementNotices.shared, true, "app recommendation should trigger the notification persistence fixture");
+  assert.equal(firstAchievementNotices.notices.length, 15,
+    "all 15 newly earned achievements should be sent to the native bridge");
+  assert.equal(firstAchievementNotices.notified.length, 15,
+    "all 15 notification IDs should be persisted together");
+
+  await page.reload();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
+  const duplicateAchievementNotices = await page.evaluate(async () => {
+    window.__qaAchievementNotifications = [];
+    window.VedaBridge = {
+      shareText: () => true,
+      notifyAchievement: (name) => window.__qaAchievementNotifications.push(name)
+    };
+    await window.VedaShare.app();
+    return {
+      notices: window.__qaAchievementNotifications.slice(),
+      notified: await window.VDB.Settings.get("ach_notified")
+    };
+  });
+  assert.deepEqual(duplicateAchievementNotices.notices, [],
+    "persisted notification IDs should suppress duplicate notices after reload");
+  assert.equal(duplicateAchievementNotices.notified.length, 15,
+    "notification IDs should remain persisted after reload");
+
+  // Deleting/editing source records must not revoke already earned IDs.
+  await page.evaluate(async () => {
+    await window.VDB.Entries.clear();
+    await window.VDB.Settings.set("lock_crypto", null);
+    await window.VDB.Settings.set("lock_pin", null);
+    await window.VDB.Settings.set("facts_lock", false);
+    await window.VDB.Settings.set("backup_last_at", 0);
+    await window.VDB.Settings.set("facts_export", 0);
+    await window.VDB.Settings.set("facts_share", 0);
+    await window.VDB.Settings.set("facts_theme", 0);
+    await window.VDB.Settings.set("facts_templates", 0);
+    await window.VDB.Settings.set("facts_ai", 0);
+  });
+  await page.reload();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#dr-achieve").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  await page.locator("#screen-achieve").waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.locator("#achieve-grid .ach-card.active").count(), 15,
+    "all earned achievement IDs should remain unlocked after deleting source data and reloading");
+
   assert.deepEqual(failedRequests, [], `every asset request should succeed: ${failedRequests.join(", ")}`);
   assert.deepEqual(pageErrors, [], "browser runtime should not throw uncaught errors");
   console.log("Browser smoke test passed: launch, mood selection, create, reload persistence, edit, delete, feed, calendar, theme.");
