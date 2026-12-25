@@ -1289,3 +1289,9 @@ Workflow run **51261034305** завершён со статусом success; job
 - The method-scoped DEX patch now replaces only the `readImageAsDataUrl` invocation in the requestCode `1001` branch with `String.valueOf(Object)`. This converts the already obtained Uri to its original `content://` string; the existing `Uri.parse` and one-element `Uri[]` callback path can then pass the original URI to WebView. The separate image chooser branch and `readImageAsDataUrl` implementation remain unchanged.
 - The patcher validates the exact target method, requestCode `1001`, unique image-decoder call, and `String.valueOf(Object) -> String` prototype before writing. It recalculates and verifies DEX SHA-1 and Adler-32. Preview build validation also asserts the URI-preserving patch metadata.
 - Static patch and CI build are not a device-level proof. The Android 10 runtime test must still verify that the JSON file reaches the JavaScript `change` listener and that the restore preview opens; image selection must also be regression-tested.
+
+## DEX invoke register correctness follow-up
+
+- Follow-up review caught an important DEX calling-convention detail: changing invoke-virtual to invoke-static also requires changing the 35c register list. The original instance call supplies `{receiver, Uri}`, while `String.valueOf(Object)` must receive only the Uri.
+- The patcher now asserts the original invoke has exactly two arguments, extracts the second register (Uri), rewrites the invoke count to one, and writes that Uri register as the sole static argument. This prevents accidentally passing the Activity receiver to `String.valueOf`.
+- This refinement supersedes the first draft of the URI conversion patch. The newest build must be used; earlier successful APK builds from commits before this register-list correction are not the final candidate.
