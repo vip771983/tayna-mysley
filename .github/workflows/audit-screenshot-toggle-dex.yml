@@ -26,7 +26,7 @@ jobs:
           sudo apt-get install -y apktool
       - name: Disassemble the exact screenshots APK
         run: |
-          apktool d -f -s release/Tayna-mysley-0.95-screenshots.apk -o build/screenshots-apk-smali
+          apktool d -f release/Tayna-mysley-0.95-screenshots.apk -o build/screenshots-apk-smali
           MAIN="build/screenshots-apk-smali/smali/com/myslei/diary/MainActivity.smali"
           test -s "$MAIN"
           grep -n -A100 -B10 'onCreate(Landroid/os/Bundle;)V' "$MAIN" | tee build/mainactivity-oncreate-smali.txt
