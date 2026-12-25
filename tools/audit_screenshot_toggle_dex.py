@@ -89,7 +89,7 @@ def inspect(dex):
         registers, ins, outs, tries, debug, size = struct.unpack_from("<HHHHII", dex, code)
         off = code + 16
         words = struct.unpack_from("<" + "H"*size, dex, off)
-        calls, constants = [], []
+        calls, constants, window_flag_args, const_by_reg = [], [], [], {}
         i = 0
         while i < size:
             word = words[i]; op = word & 0xff
@@ -98,23 +98,33 @@ def inspect(dex):
                 if ref < len(methods):
                     call_owner, call_name, pi = methods[ref]
                     calls.append((call_owner, call_name))
+                    if call_owner == "Landroid/view/Window;" and call_name in ("addFlags", "clearFlags", "setFlags"):
+                        count = (word >> 12) & 0x0f
+                        rw = words[i+2]
+                        regs = [rw & 0x0f, (rw >> 4) & 0x0f, (rw >> 8) & 0x0f,
+                                (rw >> 12) & 0x0f, (word >> 8) & 0x0f][:count]
+                        window_flag_args.append((call_name, regs[1:], [const_by_reg.get(r) for r in regs[1:]]))
                 i += 3; continue
             if op == 0x12:
                 value = (word >> 12) & 0x0f
                 if value & 0x08: value -= 0x10
-                constants.append((i, value, "const/4"))
+                reg = (word >> 8) & 0x0f
+                constants.append((i, value, "const/4", reg)); const_by_reg[reg] = value
                 i += 1; continue
             if op == 0x13:
                 value = struct.unpack("<h", struct.pack("<H", words[i+1]))[0]
-                constants.append((i, value, "const/16"))
+                reg = (word >> 8) & 0x0f
+                constants.append((i, value, "const/16", reg)); const_by_reg[reg] = value
                 i += 2; continue
             if op == 0x14:
                 value = struct.unpack("<i", struct.pack("<I", words[i+1] | (words[i+2] << 16)))[0]
-                constants.append((i, value, "const"))
+                reg = (word >> 8) & 0x0f
+                constants.append((i, value, "const", reg)); const_by_reg[reg] = value
                 i += 3; continue
             if op == 0x15:
                 value = struct.unpack("<h", struct.pack("<H", words[i+1]))[0] << 16
-                constants.append((i, value, "const/high16"))
+                reg = (word >> 8) & 0x0f
+                constants.append((i, value, "const/high16", reg)); const_by_reg[reg] = value
                 i += 2; continue
             if op == 0x1a:
                 i += 2; continue
@@ -166,8 +176,10 @@ def main():
         print(f"METHOD {owner}->{name}")
         for o,n in calls: print(f"  INVOKE {o}->{n}")
         if window_calls:
-            for pos,val,kind in constants:
-                print(f"  {kind} code_unit={pos} value={val} (0x{val & 0xffffffff:08x})")
+            for pos,val,kind,reg in constants:
+                print(f"  {kind} code_unit={pos} v{reg}={val} (0x{val & 0xffffffff:08x})")
+            for method_name,regs,values in window_flag_args:
+                print(f"  WINDOW_{method_name.upper()} args={regs} values={values}")
     print("READ_ONLY_AUDIT_COMPLETE")
 
 if __name__ == "__main__":
