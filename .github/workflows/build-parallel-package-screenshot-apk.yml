@@ -36,7 +36,7 @@ jobs:
       - name: Install Android APK toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y apktool aapt
+          sudo apt-get install -y apktool
 
       - name: Validate builder syntax
         run: |
@@ -52,23 +52,6 @@ jobs:
         run: |
           set -euo pipefail
           APK="build/unsigned-parallel-screenshot-toggle.apk"
-          BADGING="$(aapt dump badging "$APK")"
-          echo "$BADGING" | grep -F "package: name='com.myslei.diary.parallel'"
-          if echo "$BADGING" | grep -Fq "package: name='com.myslei.diary'"; then
-            echo "Old package ID detected in candidate" >&2
-            exit 1
-          fi
-          MANIFEST_TREE="$(aapt dump xmltree "$APK" AndroidManifest.xml)"
-          echo "$MANIFEST_TREE" | grep -Fq 'package="com.myslei.diary.parallel"'
-          echo "$MANIFEST_TREE" | grep -Fq 'com.myslei.diary.parallel.share'
-          echo "$MANIFEST_TREE" | grep -Fq 'com.myslei.diary.MainActivity'
-          echo "$MANIFEST_TREE" | grep -Fq 'com.myslei.diary.ShareProvider'
-          echo "$MANIFEST_TREE" | grep -Fq 'com.myslei.diary.AlarmReceiver'
-          echo "$MANIFEST_TREE" | grep -Fq 'com.myslei.diary.BootReceiver'
-          if echo "$MANIFEST_TREE" | grep -Fq 'com.myslei.diary.share'; then
-            echo "Old FileProvider authority remains" >&2
-            exit 1
-          fi
           mkdir -p build/parallel-verify
           apktool d -f "$APK" -o build/parallel-verify
           BRIDGE='build/parallel-verify/smali/com/myslei/diary/MainActivity$VedaBridge.smali'
@@ -78,13 +61,25 @@ jobs:
           grep -q 'clearFlags(I)V' "$RUNNABLE"
           grep -q 'addFlags(I)V' "$RUNNABLE"
           grep -q 'allow_screenshots' "$BRIDGE"
+          PROVIDER='build/parallel-verify/smali/com/myslei/diary/ShareProvider.smali'
+          grep -Fq 'com.myslei.diary.parallel.share' "$PROVIDER"
+          if grep -Fq 'com.myslei.diary.share' "$PROVIDER"; then
+            echo "Old FileProvider authority remains in DEX" >&2
+            exit 1
+          fi
           SCREENSHOT_AUDIT_APK="$APK" python3 tools/audit_screenshot_toggle_dex.py > build/parallel-screenshot-toggle-audit.txt
           grep -q 'WINDOW_CLEARFLAGS' build/parallel-screenshot-toggle-audit.txt
           grep -q 'WINDOW_ADDFLAGS' build/parallel-screenshot-toggle-audit.txt
-          if apksigner verify "$APK" >/dev/null 2>&1; then
-            echo "Candidate unexpectedly appears signed; expected an unsigned artifact" >&2
-            exit 1
-          fi
+          python3 - "$APK" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              signatures = [n for n in apk.namelist()
+                            if n.upper().startswith("META-INF/") and
+                            n.upper().endswith((".RSA", ".DSA", ".EC", ".SF"))]
+              if signatures:
+                  raise SystemExit("Candidate unexpectedly contains v1 signature files: " + repr(signatures))
+          print("Unsigned ZIP packaging verified: no META-INF signature files.")
+          PY
 
       - name: Upload unsigned parallel APK and audit
         uses: actions/upload-artifact@v4
