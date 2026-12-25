@@ -88,6 +88,8 @@ def main() -> None:
             expected_dex, patch_info = patch_dex(base.read("classes.dex"))
         if patch_info["new_string"] != "application/json":
             fail("Native chooser DEX patch did not select application/json")
+        if patch_info["uri_result_new_method"] != "String.valueOf(Object)":
+            fail("Native chooser DEX patch did not preserve the original content URI")
         if expected_dex != result.read("classes.dex"):
             fail("Built APK classes.dex differs from the verified scoped patch")
         digest = hashlib.sha256(OUTPUT.read_bytes()).hexdigest()
