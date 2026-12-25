@@ -8,6 +8,8 @@ import zlib
 
 TARGET_CLASS = "Lcom/myslei/diary/MainActivity$2;"
 TARGET_METHOD = "onShowFileChooser"
+MAIN_CLASS = "Lcom/myslei/diary/MainActivity;"
+RESULT_METHOD = "onActivityResult"
 
 
 def _uleb(data: bytes | bytearray, pos: int) -> tuple[int, int]:
@@ -166,6 +168,81 @@ def patch_dex(original: bytes) -> tuple[bytes, dict[str, int | str]]:
     code_unit, old_string_idx = matches[0]
     struct.pack_into("<H", dex, insns_off + 2 * (code_unit + 1), json_string_idx)
 
+    # Keep the original content:// URI for the WebView file input.
+    # The legacy requestCode 1001 branch decodes every file as a Bitmap,
+    # so JSON produces null and never reaches the JavaScript change handler.
+    main_class_idx = descriptors.index(MAIN_CLASS)
+    result_method_idx = next(i for i, method in enumerate(methods)
+        if method[0] == main_class_idx and method[2] == RESULT_METHOD)
+    string_value_of_idx = next(i for i, method in enumerate(methods)
+        if descriptors[method[0]] == "Ljava/lang/String;" and method[2] == "valueOf")
+    proto_size, proto_off = struct.unpack_from("<II", dex, 72)
+    value_of_proto = methods[string_value_of_idx][1]
+    if value_of_proto >= proto_size:
+        raise ValueError("String.valueOf has an invalid prototype index")
+    _, return_type_idx, parameters_off = struct.unpack_from("<III", dex, proto_off + 12 * value_of_proto)
+    if descriptors[return_type_idx] != "Ljava/lang/String;" or not parameters_off:
+        raise ValueError("String.valueOf prototype is not Object -> String")
+    parameter_count = struct.unpack_from("<I", dex, parameters_off)[0]
+    parameter_types = [descriptors[struct.unpack_from("<H", dex, parameters_off + 4 + 2 * i)[0]] for i in range(parameter_count)]
+    if parameter_types != ["Ljava/lang/Object;"]:
+        raise ValueError("String.valueOf prototype is not Object -> String")
+
+    result_code_off = 0
+    for class_i in range(class_size):
+        class_idx, _, _, _, _, _, class_data_off, _ = struct.unpack_from("<8I", dex, class_off + 32 * class_i)
+        if class_idx != main_class_idx:
+            continue
+        pos = class_data_off
+        counts = []
+        for _ in range(4):
+            value, pos = _uleb(dex, pos)
+            counts.append(value)
+        static_fields, instance_fields, direct_methods, virtual_methods = counts
+        for _ in range(static_fields + instance_fields):
+            _, pos = _uleb(dex, pos)
+            _, pos = _uleb(dex, pos)
+        for method_count in (direct_methods, virtual_methods):
+            method_idx = 0
+            for _ in range(method_count):
+                diff, pos = _uleb(dex, pos)
+                _, pos = _uleb(dex, pos)
+                current_code_off, pos = _uleb(dex, pos)
+                method_idx += diff
+                if method_idx == result_method_idx:
+                    result_code_off = current_code_off
+        break
+    if not result_code_off:
+        raise ValueError("MainActivity.onActivityResult code_item was not found")
+
+    _, _, _, _, _, result_insns_size = struct.unpack_from("<HHHHII", dex, result_code_off)
+    result_insns_off = result_code_off + 16
+    result_words = list(struct.unpack_from("<" + "H" * result_insns_size, dex, result_insns_off))
+    uri_conversion_sites = []
+    for i in range(result_insns_size - 2):
+        if (result_words[i] & 0xFF) != 0x13 or result_words[i + 1] != 1001:
+            continue
+        for j in range(i + 2, min(i + 40, result_insns_size - 2)):
+            opcode = result_words[j] & 0xFF
+            if opcode not in (0x6E, 0x6F, 0x70, 0x71, 0x72):
+                continue
+            method_ref = result_words[j + 1]
+            if method_ref >= method_size:
+                raise ValueError("invalid invoke method reference in requestCode 1001 branch")
+            owner_idx, _, name = methods[method_ref]
+            if descriptors[owner_idx] == MAIN_CLASS and name == "readImageAsDataUrl":
+                uri_conversion_sites.append(j)
+    if len(uri_conversion_sites) != 1:
+        raise ValueError("expected exactly one image-decoder call in requestCode 1001 branch; found " + str(len(uri_conversion_sites)))
+
+    result_code_unit = uri_conversion_sites[0]
+    original_invoke = result_words[result_code_unit]
+    if (original_invoke & 0xFF) != 0x70:
+        raise ValueError("requestCode 1001 URI conversion is not invoke-virtual")
+    # String.valueOf(Object) preserves the content:// URI via Uri.toString().
+    struct.pack_into("<H", dex, result_insns_off + 2 * result_code_unit, (original_invoke & 0xFF00) | 0x71)
+    struct.pack_into("<H", dex, result_insns_off + 2 * (result_code_unit + 1), string_value_of_idx)
+
     # DEX SHA-1 signature must be updated before the Adler-32 checksum.
     dex[12:32] = hashlib.sha1(dex[32:]).digest()
     struct.pack_into("<I", dex, 8, zlib.adler32(dex[12:]) & 0xFFFFFFFF)
@@ -180,4 +257,6 @@ def patch_dex(original: bytes) -> tuple[bytes, dict[str, int | str]]:
         "new_string": strings[json_string_idx],
         "code_unit": code_unit,
         "string_index": json_string_idx,
+        "uri_result_code_unit": result_code_unit,
+        "uri_result_new_method": "String.valueOf(Object)",
     }
