@@ -8,6 +8,7 @@ on:
     paths:
       - "tools/build_screenshot_toggle_apk.py"
       - "tools/preflight_screenshot_toggle_update.sh"
+      - "tools/verify_release_keystore.sh"
       - "tools/smali/**"
       - "apk-unpacked/assets/index.html"
       - "apk-unpacked/assets/js/app.js"
@@ -39,6 +40,7 @@ jobs:
       - name: Validate read-only device preflight script syntax
         run: |
           bash -n tools/preflight_screenshot_toggle_update.sh
+          bash -n tools/verify_release_keystore.sh
 
       - name: Build unsigned APK with native screenshot bridge
         run: |
