@@ -9,6 +9,8 @@ on:
       - "tools/audit_screenshot_toggle_dex.py"
       - "release/Tayna-mysley-0.95-screenshots.apk"
       - "release/Tayna-mysley-0.95.apk"
+      - "release/Tayna-mysley-0.95-server-fix.apk"
+      - "release/Tayna-mysley-0.95-server-fix2.apk"
       - ".github/workflows/audit-screenshot-toggle-dex.yml"
 
 permissions:
@@ -28,8 +30,13 @@ jobs:
       - name: Disassemble both exact APK variants and inspect signing
         run: |
           mkdir -p build
-          for variant in original screenshots; do
-            if [ "$variant" = "original" ]; then APK="release/Tayna-mysley-0.95.apk"; else APK="release/Tayna-mysley-0.95-screenshots.apk"; fi
+          for variant in original screenshots server-fix server-fix2; do
+            case "$variant" in
+              original) APK="release/Tayna-mysley-0.95.apk" ;;
+              screenshots) APK="release/Tayna-mysley-0.95-screenshots.apk" ;;
+              server-fix) APK="release/Tayna-mysley-0.95-server-fix.apk" ;;
+              server-fix2) APK="release/Tayna-mysley-0.95-server-fix2.apk" ;;
+            esac
             ROOT="build/$variant-apk-smali"
             apktool d -f "$APK" -o "$ROOT"
             MAIN="$ROOT/smali/com/myslei/diary/MainActivity.smali"
