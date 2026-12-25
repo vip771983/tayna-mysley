@@ -156,6 +156,8 @@ def main() -> None:
     runnable_smali = WORK / "smali" / "com" / "myslei" / "diary" / "MainActivity$ScreenshotFlagRunnable.smali"
     if not main_smali.is_file() or not bridge_smali.is_file():
         fail("Expected MainActivity or VedaBridge smali class is missing")
+    if runnable_smali.exists():
+        fail("Screenshot runnable class already exists; refusing to overwrite it")
 
     patch_main_activity(main_smali)
     patch_bridge(bridge_smali)
