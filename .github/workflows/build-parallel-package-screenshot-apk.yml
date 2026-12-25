@@ -7,6 +7,7 @@ on:
       - feature/theme-system-v1
     paths:
       - "tools/build_parallel_package_screenshot_apk.py"
+      - "tools/preflight_parallel_package_install.sh"
       - "tools/build_screenshot_toggle_apk.py"
       - "tools/patch_native_file_chooser.py"
       - "tools/smali/**"
@@ -41,6 +42,7 @@ jobs:
         run: |
           python3 -m py_compile tools/build_parallel_package_screenshot_apk.py tools/build_screenshot_toggle_apk.py
           bash -n tools/preflight_screenshot_toggle_update.sh
+          bash -n tools/preflight_parallel_package_install.sh
 
       - name: Build unsigned isolated-package APK
         run: python3 tools/build_parallel_package_screenshot_apk.py
