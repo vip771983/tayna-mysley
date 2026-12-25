@@ -1493,3 +1493,15 @@ Workflow run **51261034305** завершён со статусом success; job
 - Добавлен `docs/SCREENSHOT_TOGGLE_NO_KEY_MIGRATION_PLAN.md`: описан вариант отдельного приложения с новым package ID и новой подписью, которое сосуществует с исходным приложением. Перенос возможен только через проверенную резервную копию.
 - План отдельно предупреждает, что JSON backup не гарантирует перенос Android SharedPreferences, биометрии, уведомлений и других native-only настроек.
 - Никаких изменений package ID, сборки отдельного приложения, установки, удаления или изменения данных пока не выполнялось. Для перехода к отдельному package ID требуется явное подтверждение владельца.
+
+
+### Отдельная сборка с новым package ID — 2026-12-26
+
+- Владелец явно разрешил подготовить отдельный APK с условием не затрагивать установленный `com.myslei.diary` и его данные.
+- Выбран новый Android application ID: `com.myslei.diary.parallel`. Старый Java namespace `com.myslei.diary` остаётся внутренним namespace классов; Android data sandbox определяется application ID.
+- Добавлен `tools/build_parallel_package_screenshot_apk.py`: сборка на базе `server-fix2`, нативный переключатель скриншотов, обновление binary AndroidManifest.xml string pool без пересборки ресурсов, новая FileProvider authority `com.myslei.diary.parallel.share`, unsigned output. Скрипт отказывает при несовпадении ожидаемого формата манифеста или оставшемся старом dotted ID.
+- Добавлен workflow `.github/workflows/build-parallel-package-screenshot-apk.yml` для сборки и проверки package ID, provider authority, DEX bridge и unsigned artifact.
+- Добавлен read-only `tools/preflight_parallel_package_install.sh`: проверяет наличие исходного пакета, новый package ID, подпись новой сборки и zipalign; никогда не устанавливает и не очищает данные.
+- Добавлен `docs/PARALLEL_PACKAGE_BUILD_AND_MIGRATION.md` с генерацией и сохранением новой подписи, локальной подписью APK, preflight и безопасной процедурой переноса.
+- Проверено по коду backup importer: plain/encrypted envelope использует маркер `veda-diary`, а не Android package ID; импорт поддерживает v1. Это подтверждает форматную совместимость на уровне кода, но не заменяет тест на отдельном Android профиле, включая PIN/recovery и media.
+- Текущий статус: build/CI и физическое Android тестирование ожидаются. Никакая установка, удаление, очистка данных или миграция не выполнялись. Установка и импорт требуют отдельного подтверждения после успешного CI и read-only preflight.
