@@ -1305,3 +1305,13 @@ Workflow run **51261034305** завершён со статусом success; job
 - Downloaded the exact artifact `17830177186` (`tayna-mysley-preview-sapphire-night`) and inspected its ZIP. It contains `Tayna-mysley-preview-sapphire-night.apk` (34,677,734 bytes). APK SHA-256: `277f04f4e0d124e01b66f0d27be20247c4c10465216abffe949bc6356b808c98`.
 - This is the first artifact built on the commit containing the corrected invoke-static register list. Earlier artifacts must not be used for this test.
 - Important limitation: CI success, DEX patch validation, and APK signature verification do not prove Android runtime behavior. The remaining acceptance test is on Android 10: install this exact preview APK, choose a JSON backup, confirm the JS file-selection diagnostic and restore preview appear, then test restore and image selection separately. Do not mark backup restoration complete until the device test passes.
+
+
+## DEX patcher overload selection hardening — 2026-12-25
+
+- Commit: `e926bfaa892f6a646d0c7da857a6e7e5a01267ad` on `feature/theme-system-v1`.
+- Hardened `tools/patch_native_file_chooser.py`: it now searches for the exact `java.lang.String.valueOf(java.lang.Object): java.lang.String` prototype instead of selecting the first method named `valueOf`. It fails closed unless exactly one matching method is found.
+- Added post-rewrite assertions that the instruction is `invoke-static`, its argument count is exactly one, and its sole register is the URI register taken from the original instance invocation.
+- Build preview APK run `51739299683` completed with `success` on commit `e926bfaa892f6a646d0c7da857a6e7e5a01267ad`. The job completed DEX audit, APK assembly, signing, signature verification, and artifact upload. apksigner reported v1/v2/v3 verification as true.
+- Artifact ID: `17830721622`. Downloaded and checked the ZIP and nested APK archive integrity. APK SHA-256: `5bb428dd580a6238a0eaac0ec3ab0b5a7802d982420eb3d4f186fe2cf4496a3a` (34,677,734 bytes).
+- This is the current candidate after overload-selection hardening. Android 10 runtime acceptance is still outstanding: select a JSON backup and confirm that the WebView receives it, the restore preview opens, and restore completes. Also regression-test image selection. CI does not substitute for this device test.
