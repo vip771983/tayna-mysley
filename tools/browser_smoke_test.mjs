@@ -943,17 +943,17 @@ try {
       tileLoaded: !!tile && tile.complete && tile.naturalWidth > 0
     };
   });
-  assert.match(lavenderSurfaces.cover, /lavender_dawn_art\.svg/,
+  assert.ok(lavenderSurfaces.cover.includes("lavender_dawn_art.svg"),
     "Lavender Dawn feed artwork should be applied as the main cover");
-  assert.match(lavenderSurfaces.menu, /lavender_dawn_menu\.svg/,
+  assert.ok(lavenderSurfaces.menu.includes("lavender_dawn_menu.svg"),
     "Lavender Dawn should use its dedicated side-menu artwork");
-  assert.match(lavenderSurfaces.tile, /lavender_dawn_tile\.svg/,
+  assert.ok(lavenderSurfaces.tile.includes("lavender_dawn_tile.svg"),
     "Lavender Dawn catalog tile should use its dedicated portrait artwork");
   assert.equal(lavenderSurfaces.tileLoaded, true,
     "Lavender Dawn catalog tile SVG should load successfully");
-  assert.match(lavenderSurfaces.calendar, /lavender_dawn_calendar\.svg/,
+  assert.ok(lavenderSurfaces.calendar.includes("lavender_dawn_calendar.svg"),
     "Lavender Dawn calendar should use its dedicated illustration");
-  assert.match(lavenderSurfaces.editor, /lavender_dawn_editor\.svg/,
+  assert.ok(lavenderSurfaces.editor.includes("lavender_dawn_editor.svg"),
     "Lavender Dawn editor should use its dedicated illustration");
 
   const persistedTheme = await page.evaluate(() => {
