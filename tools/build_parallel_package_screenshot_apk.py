@@ -147,8 +147,13 @@ def patch_manifest_package(manifest: bytes) -> bytes:
         if ctype == 0x0001:
             values, flags, _, _, _ = decode_string_pool(chunk)
             updated = []
+            component_names = {".MainActivity", ".AlarmReceiver", ".BootReceiver", ".ShareProvider"}
             for value in values:
                 new_value = value.replace(OLD_ID, NEW_ID)
+                # Manifest component names are package-relative in the original APK.
+                # Make them absolute so the Java class namespace stays unchanged.
+                if value in component_names:
+                    new_value = OLD_ID + value
                 if new_value != value:
                     replaced += 1
                 updated.append(new_value)
@@ -170,6 +175,9 @@ def patch_manifest_package(manifest: bytes) -> bytes:
         cursor += size
     if NEW_ID not in all_strings or NEW_ID + ".share" not in all_strings:
         fail("New application ID or FileProvider authority is missing from manifest string pool")
+    for component in (".MainActivity", ".AlarmReceiver", ".BootReceiver", ".ShareProvider"):
+        if component in all_strings or OLD_ID + component not in all_strings:
+            fail(f"Manifest component class was not preserved as an absolute Java name: {component}")
     if any(value == OLD_ID or (value.startswith(OLD_ID + ".") and value != NEW_ID and not value.startswith(NEW_ID + ".")) for value in all_strings):
         fail("Old application ID or old provider authority remains in manifest string pool")
     return bytes(result)
@@ -263,6 +271,9 @@ def main() -> None:
         manifest_strings = decode_manifest_strings(final.read("AndroidManifest.xml"))
         if NEW_ID not in manifest_strings or NEW_ID + ".share" not in manifest_strings:
             fail("Parallel package manifest validation failed")
+        for component in (".MainActivity", ".AlarmReceiver", ".BootReceiver", ".ShareProvider"):
+            if component in manifest_strings or OLD_ID + component not in manifest_strings:
+                fail(f"Manifest component class was not preserved: {component}")
         if any(value == OLD_ID or (value.startswith(OLD_ID + ".") and value != NEW_ID and not value.startswith(NEW_ID + ".")) for value in manifest_strings):
             fail("Old package ID or provider authority remains in manifest")
 
