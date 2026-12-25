@@ -145,7 +145,7 @@ def inspect(dex):
                           "Landroid/content/SharedPreferences$Editor;")
                     or any(k in o+n for k in ("Window", "SharedPreferences", "FLAG_SECURE"))]
         window_calls = [(o, n) for o, n in calls if o == "Landroid/view/Window;"]
-        if relevant or any(v == FLAG for _, v, _ in constants):
+        if relevant or any(v == FLAG for _, v, _, _ in constants):
             findings.append((owner, name, relevant, window_calls, constants))
     secure_strings = [s for s in strings if "FLAG_SECURE" in s or "screenshot" in s.lower() or "screen_capture" in s.lower()]
     return activities, secure_strings, findings
