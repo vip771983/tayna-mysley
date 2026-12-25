@@ -170,7 +170,7 @@ def patch_manifest_package(manifest: bytes) -> bytes:
         cursor += size
     if NEW_ID not in all_strings or NEW_ID + ".share" not in all_strings:
         fail("New application ID or FileProvider authority is missing from manifest string pool")
-    if any(value == OLD_ID or (value.startswith(OLD_ID + ".") and not value.startswith(NEW_ID + ".")) for value in all_strings):
+    if any(value == OLD_ID or (value.startswith(OLD_ID + ".") and value != NEW_ID and not value.startswith(NEW_ID + ".")) for value in all_strings):
         fail("Old application ID or old provider authority remains in manifest string pool")
     return bytes(result)
 
@@ -242,7 +242,7 @@ def main() -> None:
         manifest_strings = decode_manifest_strings(final.read("AndroidManifest.xml"))
         if NEW_ID not in manifest_strings or NEW_ID + ".share" not in manifest_strings:
             fail("Parallel package manifest validation failed")
-        if any(value == OLD_ID or (value.startswith(OLD_ID + ".") and not value.startswith(NEW_ID + ".")) for value in manifest_strings):
+        if any(value == OLD_ID or (value.startswith(OLD_ID + ".") and value != NEW_ID and not value.startswith(NEW_ID + ".")) for value in manifest_strings):
             fail("Old package ID or provider authority remains in manifest")
 
     print(f"Unsigned parallel APK: {OUTPUT}")
