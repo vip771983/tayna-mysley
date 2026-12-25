@@ -7,6 +7,8 @@ on:
       - feature/theme-system-v1
     paths:
       - "tools/audit_screenshot_toggle_dex.py"
+      - "tools/build_screenshot_toggle_apk.py"
+      - "tools/smali/**"
       - "release/Tayna-mysley-0.95-screenshots.apk"
       - "release/Tayna-mysley-0.95.apk"
       - "release/Tayna-mysley-0.95-server-fix.apk"
