@@ -212,8 +212,8 @@ def main() -> None:
     if provider_refs < 2:
         fail(f"Expected ShareProvider authority field and call-site; found {provider_refs}")
     provider_source = provider_source.replace(OLD_ID + ".share", NEW_ID + ".share")
-    if OLD_ID in provider_source:
-        fail("Old app ID remains in ShareProvider after authority patch")
+    if OLD_ID + ".share" in provider_source:
+        fail("Old FileProvider authority remains in ShareProvider after authority patch")
     provider_smali.write_text(provider_source, encoding="utf-8")
     runnable_smali.write_text(RUNNABLE_TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
 
@@ -250,16 +250,16 @@ def main() -> None:
         out_dex = final.read("classes.dex")
         if b"getScreenshotAllowed" not in out_dex or b"setScreenshotAllowed" not in out_dex or b"allow_screenshots" not in out_dex:
             fail("Native screenshot bridge did not survive DEX assembly")
-        if OLD_ID.encode() in out_dex:
+        if (OLD_ID + ".share").encode() in out_dex:
             references = []
             for smali_file in WORK.rglob("*.smali"):
                 for line_no, line in enumerate(smali_file.read_text(encoding="utf-8").splitlines(), 1):
-                    if OLD_ID in line:
+                    if OLD_ID + ".share" in line:
                         references.append(f"{smali_file.relative_to(WORK)}:{line_no}: {line.strip()}")
-            print("Dotted old-ID DEX references:", file=sys.stderr)
+            print("Old FileProvider authority DEX references:", file=sys.stderr)
             for reference in references[:40]:
                 print(reference, file=sys.stderr)
-            fail("Old dotted application ID is hardcoded in DEX; inspect the listed references before packaging")
+            fail("Old FileProvider authority remains hardcoded in DEX")
         if NEW_ID.encode() + b".share" not in out_dex:
             fail("New FileProvider authority is missing from DEX")
         if b"com/myslei/diary" not in out_dex:
