@@ -8,6 +8,7 @@ on:
     paths:
       - "tools/build_screenshot_toggle_apk.py"
       - "tools/preflight_screenshot_toggle_update.sh"
+      - "tools/sign_screenshot_toggle_with_serverfix2_key.sh"
       - "tools/verify_release_keystore.sh"
       - "tools/smali/**"
       - "apk-unpacked/assets/index.html"
@@ -39,6 +40,7 @@ jobs:
 
       - name: Validate read-only device preflight script syntax
         run: |
+          bash -n tools/sign_screenshot_toggle_with_serverfix2_key.sh
           bash -n tools/preflight_screenshot_toggle_update.sh
           bash -n tools/verify_release_keystore.sh
 
