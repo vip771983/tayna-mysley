@@ -1315,3 +1315,13 @@ Workflow run **51261034305** завершён со статусом success; job
 - Build preview APK run `51739299683` completed with `success` on commit `e926bfaa892f6a646d0c7da857a6e7e5a01267ad`. The job completed DEX audit, APK assembly, signing, signature verification, and artifact upload. apksigner reported v1/v2/v3 verification as true.
 - Artifact ID: `17830721622`. Downloaded and checked the ZIP and nested APK archive integrity. APK SHA-256: `5bb428dd580a6238a0eaac0ec3ab0b5a7802d982420eb3d4f186fe2cf4496a3a` (34,677,734 bytes).
 - This is the current candidate after overload-selection hardening. Android 10 runtime acceptance is still outstanding: select a JSON backup and confirm that the WebView receives it, the restore preview opens, and restore completes. Also regression-test image selection. CI does not substitute for this device test.
+
+## Диагностика структуры JSON при восстановлении — 2026-12-25
+
+- Коммит: `355e4996f01dbc5626fd19d4b48968e3dbfd7feb` в `feature/theme-system-v1`.
+- В `apk-unpacked/assets/js/app.js` добавлена диагностическая подсказка для случая, когда JSON читается, но валидатор не находит записи.
+- Подсказка показывает только имена полей корневого объекта, имена массивов и количество элементов, а также имена полей первого объекта в найденном массиве. Значения полей и тексты дневника не выводятся.
+- Импортная схема намеренно не расширялась: до получения реального обезличенного файла нельзя безопасно предполагать названия полей и преобразовывать записи.
+- Workflow runs для нового push-коммита пока не возвращены; проверка CI не объявляется успешной. После появления run необходимо проверить фактический conclusion и логи.
+- Следующий шаг: собрать с устройства диагностическую строку и обезличенную структуру JSON (ключи сохранить, тексты/личные значения удалить), затем добавить отдельный адаптер только для подтверждённой схемы и тесты.
+- Восстановление на Android 10 не подтверждено; никакие действия «Дополнить» или «Заменить всё» для неподтверждённого файла не выполнять.
