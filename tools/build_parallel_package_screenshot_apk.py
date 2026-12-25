@@ -196,6 +196,17 @@ def main() -> None:
     from build_screenshot_toggle_apk import patch_main_activity, patch_bridge
     patch_main_activity(main_smali)
     patch_bridge(bridge_smali)
+    provider_smali = WORK / "smali" / "com" / "myslei" / "diary" / "ShareProvider.smali"
+    if not provider_smali.is_file():
+        fail("ShareProvider smali class is missing")
+    provider_source = provider_smali.read_text(encoding="utf-8")
+    provider_refs = provider_source.count(OLD_ID + ".share")
+    if provider_refs < 2:
+        fail(f"Expected ShareProvider authority field and call-site; found {provider_refs}")
+    provider_source = provider_source.replace(OLD_ID + ".share", NEW_ID + ".share")
+    if OLD_ID in provider_source:
+        fail("Old app ID remains in ShareProvider after authority patch")
+    provider_smali.write_text(provider_source, encoding="utf-8")
     runnable_smali.write_text(RUNNABLE_TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
 
     sys.path.insert(0, str(ROOT / "tools"))
@@ -241,6 +252,8 @@ def main() -> None:
             for reference in references[:40]:
                 print(reference, file=sys.stderr)
             fail("Old dotted application ID is hardcoded in DEX; inspect the listed references before packaging")
+        if NEW_ID.encode() + b".share" not in out_dex:
+            fail("New FileProvider authority is missing from DEX")
         if b"com/myslei/diary" not in out_dex:
             fail("Expected native Java namespace disappeared unexpectedly")
         html = final.read("assets/index.html").decode("utf-8")
