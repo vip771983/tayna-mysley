@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "release" / "Tayna-mysley-0.95-server-fix2.apk"
 ASSETS = ROOT / "apk-unpacked" / "assets"
 WORK = ROOT / "build" / "screenshot-toggle-apktool"
-REBUILT = ROOT / "build" / "screenshot-toggle-apktool-unsigned.apk"
+ASSEMBLED_DEX = ROOT / "build" / "screenshot-toggle-classes.dex"
 OUTPUT = ROOT / "build" / "unsigned-screenshot-toggle.apk"
 RUNNABLE_TEMPLATE = ROOT / "tools" / "smali" / "MainActivity$ScreenshotFlagRunnable.smali"
 PREFS = "veda_prefs"
@@ -168,24 +168,34 @@ def main() -> None:
         shutil.rmtree(decoded_assets)
     shutil.copytree(ASSETS, decoded_assets)
 
-    run("apktool", "b", str(WORK), "-o", str(REBUILT))
+    # Assemble only DEX. Rebuilding Android resources with the distro's old aapt
+    # can corrupt modern resource tables; all original manifest/resources remain byte-identical.
+    run("java", "-cp", "/usr/share/java/*", "org.jf.smali.Main",
+        "assemble", "-o", str(ASSEMBLED_DEX), str(WORK / "smali"))
+    if not ASSEMBLED_DEX.is_file():
+        fail("smali assembler did not produce classes.dex")
 
     # Preserve the existing, independently verified native file-chooser fix.
     sys.path.insert(0, str(ROOT / "tools"))
     from patch_native_file_chooser import patch_dex
+    dex, chooser_info = patch_dex(ASSEMBLED_DEX.read_bytes())
 
-    with zipfile.ZipFile(REBUILT, "r") as rebuilt:
-        if rebuilt.testzip():
-            fail("apktool output ZIP failed integrity validation")
-        if "classes.dex" not in rebuilt.namelist():
-            fail("apktool output has no classes.dex")
-        dex, chooser_info = patch_dex(rebuilt.read("classes.dex"))
+    with zipfile.ZipFile(SOURCE, "r") as original:
+        if original.testzip():
+            fail("Original APK ZIP failed integrity validation")
+        if "classes.dex" not in original.namelist():
+            fail("Original APK has no classes.dex")
         with zipfile.ZipFile(OUTPUT, "w", compression=zipfile.ZIP_DEFLATED) as final:
-            for info in rebuilt.infolist():
-                payload = dex if info.filename == "classes.dex" else rebuilt.read(info.filename)
-                if info.filename.upper().startswith("META-INF/"):
+            for info in original.infolist():
+                if (info.filename == "classes.dex"
+                        or info.filename.startswith("assets/")
+                        or info.filename.upper().startswith("META-INF/")):
                     continue
-                final.writestr(info, payload)
+                final.writestr(info, original.read(info.filename))
+            for path in sorted(p for p in ASSETS.rglob("*") if p.is_file()):
+                relative = path.relative_to(ASSETS).as_posix()
+                final.write(path, "assets/" + relative)
+            final.writestr("classes.dex", dex)
 
     with zipfile.ZipFile(OUTPUT, "r") as final:
         bad = final.testzip()
