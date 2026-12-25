@@ -95,6 +95,8 @@ def inspect(dex):
                 chunk = words[start:start+8]
                 print("ONCREATE_WORDS " + str(start) + ": " + " ".join(f"{w:04x}" for w in chunk))
         calls, constants, window_flag_args, const_by_reg = [], [], [], {}
+        if owner in ("Lcom/myslei/diary/MainActivity;", "Lcom/myslei/diary/MainActivity$VedaBridge;"):
+            print(f"CLASS_METHOD owner={owner} name={name} proto={protos[proto_idx]}")
         i = 0
         while i < size:
             word = words[i]; op = word & 0xff
@@ -103,6 +105,8 @@ def inspect(dex):
                 if ref < len(methods):
                     call_owner, call_name, pi = methods[ref]
                     calls.append((call_owner, call_name))
+                    if owner == "Lcom/myslei/diary/MainActivity;" and name == "onCreate":
+                        print(f"ONCREATE_INVOKE code_unit={i} target={call_owner}->{call_name} proto={protos[pi]} word=0x{word:04x} regs_word=0x{words[i+2]:04x}")
                     if call_owner == "Landroid/view/Window;" and call_name in ("addFlags", "clearFlags", "setFlags"):
                         count = (word >> 12) & 0x0f
                         rw = words[i+2]
