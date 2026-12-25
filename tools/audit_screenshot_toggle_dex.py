@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import struct
 import zipfile
 from pathlib import Path
@@ -10,7 +11,7 @@ from pathlib import Path
 from patch_native_file_chooser import _read_string, _uleb
 
 ROOT = Path(__file__).resolve().parents[1]
-TARGET = ROOT / "release" / "Tayna-mysley-0.95-screenshots.apk"
+TARGET = Path(os.environ.get("SCREENSHOT_AUDIT_APK", ROOT / "release" / "Tayna-mysley-0.95-screenshots.apk"))
 BASE = ROOT / "release" / "Tayna-mysley-0.95.apk"
 UNPACKED = ROOT / "apk-unpacked" / "classes.dex"
 FLAG = 0x2000
