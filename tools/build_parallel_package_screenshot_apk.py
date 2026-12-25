@@ -178,7 +178,7 @@ def patch_manifest_package(manifest: bytes) -> bytes:
     for component in (".MainActivity", ".AlarmReceiver", ".BootReceiver", ".ShareProvider"):
         if component in all_strings or OLD_ID + component not in all_strings:
             fail(f"Manifest component class was not preserved as an absolute Java name: {component}")
-    if any(value == OLD_ID or (value.startswith(OLD_ID + ".") and value not in {OLD_ID + ".MainActivity", OLD_ID + ".AlarmReceiver", OLD_ID + ".BootReceiver", OLD_ID + ".ShareProvider"}) for value in all_strings):
+    if any(value == OLD_ID or (value.startswith(OLD_ID + ".") and value not in {NEW_ID, NEW_ID + ".share", OLD_ID + ".MainActivity", OLD_ID + ".AlarmReceiver", OLD_ID + ".BootReceiver", OLD_ID + ".ShareProvider"} and not value.startswith(NEW_ID + ".")) for value in all_strings):
         fail("Old application ID or old provider authority remains in manifest string pool")
     return bytes(result)
 
@@ -274,7 +274,7 @@ def main() -> None:
         for component in (".MainActivity", ".AlarmReceiver", ".BootReceiver", ".ShareProvider"):
             if component in manifest_strings or OLD_ID + component not in manifest_strings:
                 fail(f"Manifest component class was not preserved: {component}")
-        if any(value == OLD_ID or (value.startswith(OLD_ID + ".") and value not in {OLD_ID + ".MainActivity", OLD_ID + ".AlarmReceiver", OLD_ID + ".BootReceiver", OLD_ID + ".ShareProvider"}) for value in manifest_strings):
+        if any(value == OLD_ID or (value.startswith(OLD_ID + ".") and value not in {NEW_ID, NEW_ID + ".share", OLD_ID + ".MainActivity", OLD_ID + ".AlarmReceiver", OLD_ID + ".BootReceiver", OLD_ID + ".ShareProvider"} and not value.startswith(NEW_ID + ".")) for value in manifest_strings):
             fail("Old package ID or provider authority remains in manifest")
 
     print(f"Unsigned parallel APK: {OUTPUT}")
