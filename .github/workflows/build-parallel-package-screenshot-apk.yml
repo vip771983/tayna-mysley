@@ -1,0 +1,90 @@
+name: Build parallel-package screenshot APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/theme-system-v1
+    paths:
+      - "tools/build_parallel_package_screenshot_apk.py"
+      - "tools/build_screenshot_toggle_apk.py"
+      - "tools/patch_native_file_chooser.py"
+      - "tools/smali/**"
+      - "apk-unpacked/assets/index.html"
+      - "apk-unpacked/assets/js/app.js"
+      - "release/Tayna-mysley-0.95-server-fix2.apk"
+      - ".github/workflows/build-parallel-package-screenshot-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/theme-system-v1
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android APK toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool aapt
+
+      - name: Validate builder syntax
+        run: |
+          python3 -m py_compile tools/build_parallel_package_screenshot_apk.py tools/build_screenshot_toggle_apk.py
+          bash -n tools/preflight_screenshot_toggle_update.sh
+
+      - name: Build unsigned isolated-package APK
+        run: python3 tools/build_parallel_package_screenshot_apk.py
+
+      - name: Verify package identity, FileProvider authority and native bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/unsigned-parallel-screenshot-toggle.apk"
+          BADGING="$(aapt dump badging "$APK")"
+          echo "$BADGING" | grep -F "package: name='com.myslei.diary.parallel'"
+          if echo "$BADGING" | grep -Fq "package: name='com.myslei.diary'"; then
+            echo "Old package ID detected in candidate" >&2
+            exit 1
+          fi
+          mkdir -p build/parallel-verify
+          apktool d -f "$APK" -o build/parallel-verify
+          grep -Fq 'package="com.myslei.diary.parallel"' build/parallel-verify/AndroidManifest.xml
+          grep -Fq 'com.myslei.diary.parallel.share' build/parallel-verify/AndroidManifest.xml
+          if grep -Fq 'com.myslei.diary.share' build/parallel-verify/AndroidManifest.xml; then
+            echo "Old FileProvider authority remains" >&2
+            exit 1
+          fi
+          BRIDGE='build/parallel-verify/smali/com/myslei/diary/MainActivity$VedaBridge.smali'
+          RUNNABLE='build/parallel-verify/smali/com/myslei/diary/MainActivity$ScreenshotFlagRunnable.smali'
+          grep -q 'getScreenshotAllowed()Z' "$BRIDGE"
+          grep -q 'setScreenshotAllowed(Z)Z' "$BRIDGE"
+          grep -q 'clearFlags(I)V' "$RUNNABLE"
+          grep -q 'addFlags(I)V' "$RUNNABLE"
+          grep -q 'allow_screenshots' "$BRIDGE"
+          SCREENSHOT_AUDIT_APK="$APK" python3 tools/audit_screenshot_toggle_dex.py > build/parallel-screenshot-toggle-audit.txt
+          grep -q 'WINDOW_CLEARFLAGS' build/parallel-screenshot-toggle-audit.txt
+          grep -q 'WINDOW_ADDFLAGS' build/parallel-screenshot-toggle-audit.txt
+          if apksigner verify "$APK" >/dev/null 2>&1; then
+            echo "Candidate unexpectedly appears signed; expected an unsigned artifact" >&2
+            exit 1
+          fi
+
+      - name: Upload unsigned parallel APK and audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: veda-diary-parallel-package-screenshot-toggle-unsigned
+          path: |
+            build/unsigned-parallel-screenshot-toggle.apk
+            build/parallel-screenshot-toggle-audit.txt
+          if-no-files-found: error
+          retention-days: 30
