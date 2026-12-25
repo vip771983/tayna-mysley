@@ -90,3 +90,35 @@ Record Android version/build, device model, APK SHA-256, signer fingerprint, and
 - No install or data migration has been performed by this procedure.
 
 Stop if the original keystore is missing, either signer fingerprint differs, package ID differs, APK signature/alignment fails, or the backup cannot be validated.
+
+
+## Confirmed original signing key on the OpenClaw host — 2026-12-26
+
+The owner has confirmed that the original server-fix2 signing key is available on the OpenClaw host:
+
+- Keystore: `/root/.openclaw/secrets/tayna-mysley-release.jks`
+- Alias: `tayna`
+- Password file: `/root/.openclaw/secrets/tayna-mysley-release.pass`
+- Both files are expected to have mode `600`.
+- Certificate identity: CN=Tayna Mysley Dev, OU=Dev, O=Myslei, L=Moscow, C=RU.
+- Expected SHA-256: `DA981CE795348F2225DFA0A412F8DC243B218044EB019ADF0EA56BBA442D85CB`.
+
+The owner has verified that this certificate matches `release/Tayna-mysley-0.95-server-fix2.apk`. The older base `Tayna-mysley-0.95.apk` is signed by a different Veda Diary Dev certificate and is not the signing source for this in-place update.
+
+A guarded signing helper has been added at `tools/sign_screenshot_toggle_with_serverfix2_key.sh`. On the OpenClaw host, after downloading the unsigned artifact from workflow run `51841017124`, run:
+
+```bash
+bash tools/sign_screenshot_toggle_with_serverfix2_key.sh \
+  /path/to/unsigned-screenshot-toggle.apk \
+  /path/to/veda-diary-screenshot-toggle-signed.apk
+```
+
+The helper checks the package ID, keystore/password-file permissions, aligns the APK, signs with alias `tayna`, verifies the signature against the expected SHA-256, verifies alignment, and prints the final APK SHA-256. It does not install the APK or alter the phone. It does not read or print the password. Keep the keystore and password file on the OpenClaw host; do not copy them into the repository, GitHub Actions artifacts, or chat.
+
+After signing, run the read-only device preflight from a machine with the phone connected:
+
+```bash
+bash tools/preflight_screenshot_toggle_update.sh /path/to/veda-diary-screenshot-toggle-signed.apk
+```
+
+Only if that check reports `PREFLIGHT PASS`, take a fresh validated in-app backup and obtain explicit approval before running an update install. Never uninstall or clear app data as a workaround. Device runtime checks remain pending.
