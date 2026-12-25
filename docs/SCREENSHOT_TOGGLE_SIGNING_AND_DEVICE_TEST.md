@@ -25,8 +25,9 @@ On a trusted local machine with Android build-tools installed:
    ```
 3. Sign using the original keystore. Enter secrets through environment variables or a protected prompt; never put passwords literally in shell history:
    ```bash
-   export KS_PASS='(enter locally, do not paste into chat)'
-   export KEY_PASS='(enter locally, do not paste into chat)'
+   read -rsp 'Keystore password: ' KS_PASS; echo
+   read -rsp 'Key password: ' KEY_PASS; echo
+   export KS_PASS KEY_PASS
    apksigner sign --ks /secure/path/original-release.jks --ks-key-alias YOUR_ALIAS \
      --ks-pass env:KS_PASS --key-pass env:KEY_PASS \
      --out veda-diary-screenshot-toggle-signed.apk aligned-screenshot-toggle.apk
