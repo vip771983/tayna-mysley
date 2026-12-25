@@ -40,8 +40,29 @@ jobs:
             cp "$BRIDGE" "build/$variant-vedabridge-smali.txt"
             find "$ROOT/smali/com/myslei/diary" -maxdepth 1 -type f -name 'MainActivity\$VedaBridge\$*.smali' -printf '%f\n' | sort -V > "build/$variant-bridge-inner-classes.txt"
             grep -RniE 'FLAG_SECURE|0x2000|8192|setSecure|addFlags|clearFlags|setFlags|screen.?capture|screenshot' "$ROOT/smali" "$ROOT/AndroidManifest.xml" > "build/$variant-screenshot-security-smali-hits.txt" || true
-            unzip -p "$APK" META-INF/VEDADIAR.RSA > "build/$variant-original-cert.der"
-            keytool -printcert -file "build/$variant-original-cert.der" > "build/$variant-signing-certificate.txt"
+            CERT_ENTRY="$(unzip -Z1 "$APK" | grep -Ei '^META-INF/[^/]+\.(RSA|DSA|EC)
+            SCREENSHOT_AUDIT_APK="$APK" python3 tools/audit_screenshot_toggle_dex.py > "build/$variant-screenshot-toggle-dex-audit.txt"
+          done
+      - name: Upload audit reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-toggle-dex-audit
+          path: |
+            build/*-mainactivity-oncreate-smali.txt
+            build/*-vedabridge-smali.txt
+            build/*-bridge-inner-classes.txt
+            build/*-screenshot-security-smali-hits.txt
+            build/*-signing-certificate.txt
+            build/*-screenshot-toggle-dex-audit.txt
+          if-no-files-found: error
+          retention-days: 30
+ | head -n 1)"
+            if [ -n "$CERT_ENTRY" ]; then
+              unzip -p "$APK" "$CERT_ENTRY" > "build/$variant-original-cert.der"
+              keytool -printcert -file "build/$variant-original-cert.der" > "build/$variant-signing-certificate.txt"
+            else
+              echo "No JAR signing certificate entry found" > "build/$variant-signing-certificate.txt"
+            fi
             SCREENSHOT_AUDIT_APK="$APK" python3 tools/audit_screenshot_toggle_dex.py > "build/$variant-screenshot-toggle-dex-audit.txt"
           done
       - name: Upload audit reports
