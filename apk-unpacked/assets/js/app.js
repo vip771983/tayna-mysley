@@ -7145,6 +7145,32 @@ function emojiImgHtml(emoji, cls) {
     return "";
   }
 
+  // Диагностика неизвестной структуры: показываем только имена полей и количество элементов,
+  // никогда не читаем и не выводим пользовательский текст записей.
+  function backupStructureHint(data) {
+    const safeKeys = (value) => {
+      if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+      return Object.keys(value).slice(0, 20).map((key) =>
+        String(key).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]))
+      );
+    };
+    if (Array.isArray(data)) {
+      const first = data.find((item) => item && typeof item === "object" && !Array.isArray(item));
+      return "Корень: массив (" + data.length + ")." +
+        (first ? " Поля первой записи: " + (safeKeys(first).join(", ") || "нет") + "." : " Объекты записей не найдены.");
+    }
+    const rootKeys = safeKeys(data);
+    const arrays = rootKeys.filter((key) => Array.isArray(data[key])).map((key) =>
+      key + ": " + data[key].length
+    );
+    const candidate = Array.isArray(data.entries) ? data.entries :
+      rootKeys.map((key) => data[key]).find((value) => Array.isArray(value));
+    const first = candidate && candidate.find((item) => item && typeof item === "object" && !Array.isArray(item));
+    return "Поля корня: " + (rootKeys.join(", ") || "нет") + "." +
+      (arrays.length ? " Массивы: " + arrays.join("; ") + "." : " Массивы верхнего уровня не найдены.") +
+      (first ? " Поля первого элемента массива: " + (safeKeys(first).join(", ") || "нет") + "." : "");
+  }
+
   function backupValidate(data) {
     const formatError = backupFormatError(data);
     if (formatError) return { entries: [], error: formatError };
@@ -7209,7 +7235,8 @@ function emojiImgHtml(emoji, cls) {
         return;
       }
       if (!clean || !clean.entries.length) {
-        backupStatus("В файле не найдено записей или это не файл «Тайна мыслей».", "backup-err");
+        backupStatus("Записи не распознаны. " + backupStructureHint(data) +
+          " Пришлите эту информацию вместе с обезличенным JSON — текст записей не нужен.", "backup-err");
         return;
       }
       backupImportRecords = clean.entries;
