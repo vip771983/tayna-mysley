@@ -96,39 +96,53 @@ def patch_bridge(path: Path) -> None:
 
 
 .method public setScreenshotAllowed(Z)Z
-    .locals 3
+    .locals 4
     .annotation runtime Landroid/webkit/JavascriptInterface;
     .end annotation
 
-    # Persist synchronously in memory; apply() flushes asynchronously without blocking the bridge thread.
     iget-object v0, p0, Lcom/myslei/diary/MainActivity$VedaBridge;->activity:Lcom/myslei/diary/MainActivity;
-
     const-string v1, "{PREFS}"
-    const/4 v2, 0x0
-    invoke-virtual {{v0, v1, v2}}, Lcom/myslei/diary/MainActivity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
-    move-result-object v0
-
-    invoke-interface {{v0}}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    const/4 v3, 0x0
+    invoke-virtual {{v0, v1, v3}}, Lcom/myslei/diary/MainActivity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
     move-result-object v0
 
     const-string v1, "{PREF_KEY}"
+    const/4 v3, 0x0
+    invoke-interface {{v0, v1, v3}}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+    move-result v2
+
+    invoke-interface {{v0}}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v0
+    const-string v1, "{PREF_KEY}"
     invoke-interface {{v0, v1, p1}}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
     move-result-object v0
-
     invoke-interface {{v0}}, Landroid/content/SharedPreferences$Editor;->apply()V
 
-    # WebView JavaScript bridge methods run off the UI thread; Window changes are posted to main.
     iget-object v0, p0, Lcom/myslei/diary/MainActivity$VedaBridge;->handler:Landroid/os/Handler;
-
     new-instance v1, Lcom/myslei/diary/MainActivity$ScreenshotFlagRunnable;
-
-    iget-object v2, p0, Lcom/myslei/diary/MainActivity$VedaBridge;->activity:Lcom/myslei/diary/MainActivity;
-
-    invoke-direct {{v1, v2, p1}}, Lcom/myslei/diary/MainActivity$ScreenshotFlagRunnable;-><init>(Lcom/myslei/diary/MainActivity;Z)V
-
+    iget-object v3, p0, Lcom/myslei/diary/MainActivity$VedaBridge;->activity:Lcom/myslei/diary/MainActivity;
+    invoke-direct {{v1, v3, p1}}, Lcom/myslei/diary/MainActivity$ScreenshotFlagRunnable;-><init>(Lcom/myslei/diary/MainActivity;Z)V
     invoke-virtual {{v0, v1}}, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
     move-result v0
+    if-eqz v0, :ss_restore_screenshot_pref
 
+    const/4 v0, 0x1
+    return v0
+
+    :ss_restore_screenshot_pref
+    iget-object v0, p0, Lcom/myslei/diary/MainActivity$VedaBridge;->activity:Lcom/myslei/diary/MainActivity;
+    const-string v1, "{PREFS}"
+    const/4 v3, 0x0
+    invoke-virtual {{v0, v1, v3}}, Lcom/myslei/diary/MainActivity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    move-result-object v0
+    invoke-interface {{v0}}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v0
+    const-string v1, "{PREF_KEY}"
+    invoke-interface {{v0, v1, v2}}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
+    move-result-object v0
+    invoke-interface {{v0}}, Landroid/content/SharedPreferences$Editor;->apply()V
+
+    const/4 v0, 0x0
     return v0
 .end method
 """
