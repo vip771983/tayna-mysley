@@ -25,36 +25,35 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y apktool
-      - name: Disassemble both exact APK variants
+      - name: Disassemble both exact APK variants and inspect signing
         run: |
-          apktool d -f release/Tayna-mysley-0.95-screenshots.apk -o build/screenshots-apk-smali
-          apktool d -f release/Tayna-mysley-0.95.apk -o build/base-apk-smali
-          for variant in screenshots base; do
-            ROOT="build/${variant}-apk-smali"
+          mkdir -p build
+          for variant in original screenshots; do
+            if [ "$variant" = "original" ]; then APK="release/Tayna-mysley-0.95.apk"; else APK="release/Tayna-mysley-0.95-screenshots.apk"; fi
+            ROOT="build/$variant-apk-smali"
+            apktool d -f "$APK" -o "$ROOT"
             MAIN="$ROOT/smali/com/myslei/diary/MainActivity.smali"
             BRIDGE="$ROOT/smali/com/myslei/diary/MainActivity\$VedaBridge.smali"
             test -s "$MAIN"
             test -s "$BRIDGE"
-            {
-              echo "===== $variant MainActivity.onCreate ====="
-              grep -n -A100 -B10 'onCreate(Landroid/os/Bundle;)V' "$MAIN"
-              echo "===== $variant VedaBridge ====="
-              cat "$BRIDGE"
-              echo "===== $variant security matches ====="
-              grep -RniE 'FLAG_SECURE|0x2000|8192|setSecure|addFlags|clearFlags|setFlags|screen.?capture|screenshot' "$ROOT/smali" "$ROOT/AndroidManifest.xml" || true
-            } | tee "build/${variant}-apk-native-report.txt"
+            grep -n -A100 -B10 'onCreate(Landroid/os/Bundle;)V' "$MAIN" > "build/$variant-mainactivity-oncreate-smali.txt"
+            cp "$BRIDGE" "build/$variant-vedabridge-smali.txt"
+            find "$ROOT/smali/com/myslei/diary" -maxdepth 1 -type f -name 'MainActivity\$VedaBridge\$*.smali' -printf '%f\n' | sort -V > "build/$variant-bridge-inner-classes.txt"
+            grep -RniE 'FLAG_SECURE|0x2000|8192|setSecure|addFlags|clearFlags|setFlags|screen.?capture|screenshot' "$ROOT/smali" "$ROOT/AndroidManifest.xml" > "build/$variant-screenshot-security-smali-hits.txt" || true
+            unzip -p "$APK" META-INF/VEDADIAR.RSA > "build/$variant-original-cert.der"
+            keytool -printcert -file "build/$variant-original-cert.der" > "build/$variant-signing-certificate.txt"
+            SCREENSHOT_AUDIT_APK="$APK" python3 tools/audit_screenshot_toggle_dex.py > "build/$variant-screenshot-toggle-dex-audit.txt"
           done
-      - name: Run read-only DEX audit against the exact screenshots APK
-        run: |
-          mkdir -p build
-          python3 tools/audit_screenshot_toggle_dex.py | tee build/screenshot-toggle-dex-audit.txt
       - name: Upload audit reports
         uses: actions/upload-artifact@v4
         with:
           name: screenshot-toggle-dex-audit
           path: |
-            build/screenshot-toggle-dex-audit.txt
-            build/screenshots-apk-native-report.txt
-            build/base-apk-native-report.txt
+            build/*-mainactivity-oncreate-smali.txt
+            build/*-vedabridge-smali.txt
+            build/*-bridge-inner-classes.txt
+            build/*-screenshot-security-smali-hits.txt
+            build/*-signing-certificate.txt
+            build/*-screenshot-toggle-dex-audit.txt
           if-no-files-found: error
           retention-days: 30
