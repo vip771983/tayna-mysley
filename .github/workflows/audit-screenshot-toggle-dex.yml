@@ -30,7 +30,10 @@ jobs:
           MAIN="build/screenshots-apk-smali/smali/com/myslei/diary/MainActivity.smali"
           test -s "$MAIN"
           grep -n -A100 -B10 'onCreate(Landroid/os/Bundle;)V' "$MAIN" | tee build/mainactivity-oncreate-smali.txt
-          grep -RniE 'FLAG_SECURE|addFlags|clearFlags|setFlags|screen.?capture|screenshot' build/screenshots-apk-smali/smali | tee build/screenshot-security-smali-hits.txt || true
+          grep -RniE 'FLAG_SECURE|0x2000|8192|setSecure|addFlags|clearFlags|setFlags|screen.?capture|screenshot' build/screenshots-apk-smali/smali build/screenshots-apk-smali/AndroidManifest.xml | tee build/screenshot-security-smali-hits.txt || true
+          BRIDGE="build/screenshots-apk-smali/smali/com/myslei/diary/MainActivity\$VedaBridge.smali"
+          test -s "$BRIDGE"
+          cat "$BRIDGE" | tee build/vedabridge-smali.txt
       - name: Run read-only DEX audit against the exact screenshots APK
         run: |
           mkdir -p build
