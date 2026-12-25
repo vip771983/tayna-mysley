@@ -89,6 +89,11 @@ def inspect(dex):
         registers, ins, outs, tries, debug, size = struct.unpack_from("<HHHHII", dex, code)
         off = code + 16
         words = struct.unpack_from("<" + "H"*size, dex, off)
+        if owner == "Lcom/myslei/diary/MainActivity;" and name == "onCreate":
+            print(f"ONCREATE_REGISTERS={registers} INS={ins} OUTS={outs} CODE_UNITS={size}")
+            for start in range(0, size, 8):
+                chunk = words[start:start+8]
+                print("ONCREATE_WORDS " + str(start) + ": " + " ".join(f"{w:04x}" for w in chunk))
         calls, constants, window_flag_args, const_by_reg = [], [], [], {}
         i = 0
         while i < size:
