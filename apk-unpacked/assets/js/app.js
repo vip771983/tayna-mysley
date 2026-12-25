@@ -6999,7 +6999,7 @@ function emojiImgHtml(emoji, cls) {
     const ex = $("backup-do-export");
     if (ex) ex.addEventListener("click", doBackupExport);
     const im = $("backup-do-import");
-    if (im) im.addEventListener("click", () => $("backup-file").click());
+    if (im) im.addEventListener("click", () => { backupStatus("Ожидаю результат выбора JSON-файла…"); $("backup-file").click(); });
     const cl = $("backup-close");
     if (cl) cl.addEventListener("click", closeBackup);
   }
@@ -8561,9 +8561,15 @@ function emojiImgHtml(emoji, cls) {
       if (btn) backupAct(btn.dataset.backupAct);
     });
     $("backup-file").addEventListener("change", (ev) => {
-      const f = ev.target.files && ev.target.files[0];
-      ev.target.value = "";
-      if (f) onBackupFile(f);
+      const input = ev.target;
+      const f = input.files && input.files[0];
+      input.value = "";
+      if (!f) {
+        backupStatus("Android вернул пустой результат выбора файла: событие change пришло без файла. Повторите выбор JSON.", "backup-err");
+        return;
+      }
+      backupStatus("Файл получен (" + f.size + " байт). Проверяю резервную копию…");
+      onBackupFile(f);
     });
 
     $("btn-logout").addEventListener("click", logout);
