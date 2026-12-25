@@ -25,34 +25,36 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y apktool
-      - name: Disassemble original and screenshots APKs
+      - name: Disassemble both exact APK variants
         run: |
-          mkdir -p build
-          for ITEM in "original:Tayna-mysley-0.95.apk" "screenshots:Tayna-mysley-0.95-screenshots.apk"; do
-            LABEL="${ITEM%%:*}"
-            APK="${ITEM#*:}"
-            apktool d -f "release/$APK" -o "build/$LABEL-apk-smali"
-            MAIN="build/$LABEL-apk-smali/smali/com/myslei/diary/MainActivity.smali"
-            BRIDGE="build/$LABEL-apk-smali/smali/com/myslei/diary/MainActivity\$VedaBridge.smali"
+          apktool d -f release/Tayna-mysley-0.95-screenshots.apk -o build/screenshots-apk-smali
+          apktool d -f release/Tayna-mysley-0.95.apk -o build/base-apk-smali
+          for variant in screenshots base; do
+            ROOT="build/${variant}-apk-smali"
+            MAIN="$ROOT/smali/com/myslei/diary/MainActivity.smali"
+            BRIDGE="$ROOT/smali/com/myslei/diary/MainActivity\$VedaBridge.smali"
             test -s "$MAIN"
             test -s "$BRIDGE"
-            grep -n -A100 -B10 'onCreate(Landroid/os/Bundle;)V' "$MAIN" > "build/$LABEL-mainactivity-oncreate-smali.txt"
-            grep -RniE 'FLAG_SECURE|0x2000|8192|setSecure|addFlags|clearFlags|setFlags|screen.?capture|screenshot' "build/$LABEL-apk-smali/smali" "build/$LABEL-apk-smali/AndroidManifest.xml" > "build/$LABEL-screenshot-security-smali-hits.txt" || true
-            cp "$BRIDGE" "build/$LABEL-vedabridge-smali.txt"
-            SCREENSHOT_AUDIT_APK="release/$APK" python3 tools/audit_screenshot_toggle_dex.py > "build/$LABEL-screenshot-toggle-dex-audit.txt"
+            {
+              echo "===== $variant MainActivity.onCreate ====="
+              grep -n -A100 -B10 'onCreate(Landroid/os/Bundle;)V' "$MAIN"
+              echo "===== $variant VedaBridge ====="
+              cat "$BRIDGE"
+              echo "===== $variant security matches ====="
+              grep -RniE 'FLAG_SECURE|0x2000|8192|setSecure|addFlags|clearFlags|setFlags|screen.?capture|screenshot' "$ROOT/smali" "$ROOT/AndroidManifest.xml" || true
+            } | tee "build/${variant}-apk-native-report.txt"
           done
+      - name: Run read-only DEX audit against the exact screenshots APK
+        run: |
+          mkdir -p build
+          python3 tools/audit_screenshot_toggle_dex.py | tee build/screenshot-toggle-dex-audit.txt
       - name: Upload audit reports
         uses: actions/upload-artifact@v4
         with:
           name: screenshot-toggle-dex-audit
           path: |
-            build/original-screenshot-toggle-dex-audit.txt
-            build/original-mainactivity-oncreate-smali.txt
-            build/original-screenshot-security-smali-hits.txt
-            build/original-vedabridge-smali.txt
-            build/screenshots-screenshot-toggle-dex-audit.txt
-            build/screenshots-mainactivity-oncreate-smali.txt
-            build/screenshots-screenshot-security-smali-hits.txt
-            build/screenshots-vedabridge-smali.txt
+            build/screenshot-toggle-dex-audit.txt
+            build/screenshots-apk-native-report.txt
+            build/base-apk-native-report.txt
           if-no-files-found: error
           retention-days: 30
