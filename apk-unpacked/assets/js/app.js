@@ -3919,6 +3919,20 @@ function emojiImgHtml(emoji, cls) {
     }
     const nh = $("set-notif-hide");
     if (nh) { notifHidePreview = !!(await Settings.get("notif_hide_preview")); nh.checked = notifHidePreview; }
+    const screenshotsRow = $("set-screenshots-row");
+    const screenshotsToggle = $("set-screenshots-allow");
+    const nativeBridge = window.VedaBridge;
+    const nativeScreenshotControl = !!(nativeBridge &&
+      typeof nativeBridge.getScreenshotAllowed === "function" &&
+      typeof nativeBridge.setScreenshotAllowed === "function");
+    if (screenshotsRow && screenshotsToggle) {
+      screenshotsRow.classList.toggle("hidden", !nativeScreenshotControl);
+      screenshotsToggle.disabled = !nativeScreenshotControl;
+      if (nativeScreenshotControl) {
+        try { screenshotsToggle.checked = !!nativeBridge.getScreenshotAllowed(); }
+        catch (e) { screenshotsToggle.disabled = true; }
+      }
+    }
     const alv = $("set-autolock-val");
     if (alv) {
       const raw = Number(await Settings.get("lock_auto_min"));
@@ -4052,6 +4066,31 @@ function emojiImgHtml(emoji, cls) {
       if (t.id === "set-bio") {
         LockBox.setBiometry(!!t.checked).then(() => toast(t.checked ? "Вход по отпечатку включён" : "Вход по отпечатку выключен"))
           .catch(() => toast("Биометрия недоступна"));
+        return;
+      }
+      if (t.id === "set-screenshots-allow") {
+        const bridge = window.VedaBridge;
+        if (!bridge || typeof bridge.setScreenshotAllowed !== "function" ||
+            typeof bridge.getScreenshotAllowed !== "function") {
+          t.checked = false;
+          t.disabled = true;
+          toast("Нативное управление скриншотами недоступно");
+          return;
+        }
+        const requested = !!t.checked;
+        try {
+          bridge.setScreenshotAllowed(requested);
+          const actual = !!bridge.getScreenshotAllowed();
+          if (actual !== requested) {
+            t.checked = actual;
+            toast("Не удалось применить настройку скриншотов");
+            return;
+          }
+          toast(actual ? "Скриншоты разрешены" : "Скриншоты запрещены");
+        } catch (e) {
+          try { t.checked = !!bridge.getScreenshotAllowed(); } catch (_) {}
+          toast("Не удалось изменить разрешение скриншотов");
+        }
         return;
       }
       if (t.id === "set-notif-hide") {
