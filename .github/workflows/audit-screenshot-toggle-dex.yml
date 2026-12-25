@@ -1,0 +1,33 @@
+name: Audit screenshot toggle DEX
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/theme-system-v1
+    paths:
+      - "tools/audit_screenshot_toggle_dex.py"
+      - "release/Tayna-mysley-0.95-screenshots.apk"
+      - ".github/workflows/audit-screenshot-toggle-dex.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/theme-system-v1
+      - name: Run read-only DEX audit against the exact screenshots APK
+        run: |
+          mkdir -p build
+          python3 tools/audit_screenshot_toggle_dex.py | tee build/screenshot-toggle-dex-audit.txt
+      - name: Upload audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-toggle-dex-audit
+          path: build/screenshot-toggle-dex-audit.txt
+          if-no-files-found: error
+          retention-days: 30
