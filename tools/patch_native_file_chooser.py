@@ -242,6 +242,9 @@ def patch_dex(original: bytes) -> tuple[bytes, dict[str, int | str]]:
     # String.valueOf(Object) preserves the content:// URI via Uri.toString().
     # invoke-virtual {receiver, uri} -> invoke-static {uri}; 35c register list
     # is encoded in the first and third code units.
+    invoke_count = (original_invoke >> 12) & 0x0F
+    if invoke_count != 2:
+        raise ValueError("expected receiver + Uri in the original invoke-virtual register list")
     invoke_registers = result_words[result_code_unit + 2]
     uri_register = (invoke_registers >> 4) & 0x0F
     static_invoke_first = (original_invoke & 0xFF00) | 0x71
