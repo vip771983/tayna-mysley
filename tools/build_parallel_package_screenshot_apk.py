@@ -128,6 +128,89 @@ def encode_string_pool(values: list[str], flags: int, header_size: int = 28) -> 
     return header + offsets_blob + strings_blob
 
 
+def parse_manifest_contract(manifest: bytes) -> dict[str, object]:
+    root_type, root_header, root_size = struct.unpack_from("<HHI", manifest, 0)
+    if root_type != 0x0003 or root_header != 8 or root_size != len(manifest):
+        fail("Unsupported Android binary XML root chunk")
+    strings: list[str] = []
+    chunks: list[tuple[int, int, int]] = []
+    cursor = root_header
+    while cursor < root_size:
+        ctype, header_size, size = struct.unpack_from("<HHI", manifest, cursor)
+        if size < header_size or cursor + size > root_size:
+            fail("Invalid Android XML child chunk while parsing manifest contract")
+        chunks.append((cursor, ctype, size))
+        if ctype == 0x0001:
+            strings, _, _, _, _ = decode_string_pool(manifest[cursor:cursor + size])
+        cursor += size
+    if not strings:
+        fail("Manifest string pool is missing")
+
+    package_name = None
+    providers: list[dict[str, str]] = []
+    components: dict[str, list[str]] = {"activity": [], "receiver": []}
+    for pos, ctype, size in chunks:
+        if ctype != 0x0102:  # RES_XML_START_ELEMENT_TYPE
+            continue
+        if size < 36:
+            fail("Truncated start-element chunk in Android manifest")
+        element_index = struct.unpack_from("<I", manifest, pos + 20)[0]
+        if element_index >= len(strings):
+            fail("Invalid manifest element string index")
+        element = strings[element_index]
+        attribute_start, attribute_size, attribute_count = struct.unpack_from("<HHH", manifest, pos + 24)
+        if attribute_size < 20:
+            fail("Unsupported Android manifest attribute layout")
+        attr_pos = pos + 16 + attribute_start
+        attrs: dict[str, str] = {}
+        for index in range(attribute_count):
+            at = attr_pos + index * attribute_size
+            if at + 20 > pos + size:
+                fail("Manifest attribute extends beyond its XML chunk")
+            name_index = struct.unpack_from("<I", manifest, at + 4)[0]
+            raw_index = struct.unpack_from("<I", manifest, at + 8)[0]
+            data_type = manifest[at + 15]
+            data_index = struct.unpack_from("<I", manifest, at + 16)[0]
+            if name_index >= len(strings):
+                fail("Invalid manifest attribute-name index")
+            if raw_index != 0xFFFFFFFF:
+                if raw_index >= len(strings):
+                    fail("Invalid raw manifest attribute value index")
+                value = strings[raw_index]
+            elif data_type == 0x03:
+                if data_index >= len(strings):
+                    fail("Invalid typed manifest string index")
+                value = strings[data_index]
+            else:
+                value = ""
+            attrs[strings[name_index]] = value
+        if element == "manifest":
+            package_name = attrs.get("package")
+        elif element == "provider":
+            providers.append(attrs)
+        elif element in components:
+            if attrs.get("name"):
+                components[element].append(attrs["name"])
+    return {"package": package_name, "providers": providers, "components": components}
+
+
+def validate_manifest_contract(manifest: bytes) -> None:
+    contract = parse_manifest_contract(manifest)
+    if contract["package"] != NEW_ID:
+        fail(f"Manifest package attribute is not {NEW_ID}: {contract['package']}")
+    providers = contract["providers"]
+    if not any(p.get("authorities") == NEW_ID + ".share" and
+               p.get("name") == OLD_ID + ".ShareProvider" for p in providers):
+        fail("Manifest FileProvider name/authority contract is incorrect")
+    components = contract["components"]
+    if OLD_ID + ".MainActivity" not in components["activity"]:
+        fail("MainActivity Java class was not preserved after package rename")
+    if OLD_ID + ".AlarmReceiver" not in components["receiver"]:
+        fail("AlarmReceiver Java class was not preserved after package rename")
+    if OLD_ID + ".BootReceiver" not in components["receiver"]:
+        fail("BootReceiver Java class was not preserved after package rename")
+
+
 def patch_manifest_package(manifest: bytes) -> bytes:
     if len(manifest) < 8:
         fail("AndroidManifest.xml is truncated")
@@ -164,22 +247,7 @@ def patch_manifest_package(manifest: bytes) -> bytes:
         fail(f"Manifest package strings were not safely patched (replacements={replaced})")
     result = bytearray(manifest[:root_header] + b"".join(chunks))
     struct.pack_into("<I", result, 4, len(result))
-    # Decode the rewritten pool again and assert the package and provider authority changed.
-    cursor = root_header
-    all_strings: list[str] = []
-    while cursor < len(result):
-        ctype, _, size = struct.unpack_from("<HHI", result, cursor)
-        if ctype == 0x0001:
-            vals, _, _, _, _ = decode_string_pool(bytes(result[cursor:cursor + size]))
-            all_strings.extend(vals)
-        cursor += size
-    if NEW_ID not in all_strings or NEW_ID + ".share" not in all_strings:
-        fail("New application ID or FileProvider authority is missing from manifest string pool")
-    for component in (".MainActivity", ".AlarmReceiver", ".BootReceiver", ".ShareProvider"):
-        if component in all_strings or OLD_ID + component not in all_strings:
-            fail(f"Manifest component class was not preserved as an absolute Java name: {component}")
-    if any(value == OLD_ID or (value.startswith(OLD_ID + ".") and value not in {NEW_ID, NEW_ID + ".share", OLD_ID + ".MainActivity", OLD_ID + ".AlarmReceiver", OLD_ID + ".BootReceiver", OLD_ID + ".ShareProvider"} and not value.startswith(NEW_ID + ".")) for value in all_strings):
-        fail("Old application ID or old provider authority remains in manifest string pool")
+    validate_manifest_contract(bytes(result))
     return bytes(result)
 
 
@@ -268,14 +336,7 @@ def main() -> None:
         js = final.read("assets/js/app.js").decode("utf-8")
         if "set-screenshots-allow" not in html or "getScreenshotAllowed" not in js:
             fail("Screenshot settings UI is missing")
-        manifest_strings = decode_manifest_strings(final.read("AndroidManifest.xml"))
-        if NEW_ID not in manifest_strings or NEW_ID + ".share" not in manifest_strings:
-            fail("Parallel package manifest validation failed")
-        for component in (".MainActivity", ".AlarmReceiver", ".BootReceiver", ".ShareProvider"):
-            if component in manifest_strings or OLD_ID + component not in manifest_strings:
-                fail(f"Manifest component class was not preserved: {component}")
-        if any(value == OLD_ID or (value.startswith(OLD_ID + ".") and value not in {NEW_ID, NEW_ID + ".share", OLD_ID + ".MainActivity", OLD_ID + ".AlarmReceiver", OLD_ID + ".BootReceiver", OLD_ID + ".ShareProvider"} and not value.startswith(NEW_ID + ".")) for value in manifest_strings):
-            fail("Old package ID or provider authority remains in manifest")
+        validate_manifest_contract(final.read("AndroidManifest.xml"))
 
     print(f"Unsigned parallel APK: {OUTPUT}")
     print(f"Application ID: {NEW_ID}")
