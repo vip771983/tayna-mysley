@@ -240,8 +240,15 @@ def patch_dex(original: bytes) -> tuple[bytes, dict[str, int | str]]:
     if (original_invoke & 0xFF) != 0x70:
         raise ValueError("requestCode 1001 URI conversion is not invoke-virtual")
     # String.valueOf(Object) preserves the content:// URI via Uri.toString().
-    struct.pack_into("<H", dex, result_insns_off + 2 * result_code_unit, (original_invoke & 0xFF00) | 0x71)
+    # invoke-virtual {receiver, uri} -> invoke-static {uri}; 35c register list
+    # is encoded in the first and third code units.
+    invoke_registers = result_words[result_code_unit + 2]
+    uri_register = (invoke_registers >> 4) & 0x0F
+    static_invoke_first = (original_invoke & 0xFF00) | 0x71
+    static_invoke_first = (static_invoke_first & 0x0FFF) | (1 << 12)
+    struct.pack_into("<H", dex, result_insns_off + 2 * result_code_unit, static_invoke_first)
     struct.pack_into("<H", dex, result_insns_off + 2 * (result_code_unit + 1), string_value_of_idx)
+    struct.pack_into("<H", dex, result_insns_off + 2 * (result_code_unit + 2), uri_register)
 
     # DEX SHA-1 signature must be updated before the Adler-32 checksum.
     dex[12:32] = hashlib.sha1(dex[32:]).digest()
