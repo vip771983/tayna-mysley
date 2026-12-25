@@ -89,7 +89,7 @@ def inspect(dex):
         registers, ins, outs, tries, debug, size = struct.unpack_from("<HHHHII", dex, code)
         off = code + 16
         words = struct.unpack_from("<" + "H"*size, dex, off)
-        calls, secure_constants = [], []
+        calls, constants = [], []
         i = 0
         while i < size:
             word = words[i]; op = word & 0xff
@@ -99,17 +99,22 @@ def inspect(dex):
                     call_owner, call_name, pi = methods[ref]
                     calls.append((call_owner, call_name))
                 i += 3; continue
+            if op == 0x12:
+                value = (word >> 12) & 0x0f
+                if value & 0x08: value -= 0x10
+                constants.append((i, value, "const/4"))
+                i += 1; continue
             if op == 0x13:
                 value = struct.unpack("<h", struct.pack("<H", words[i+1]))[0]
-                if value == FLAG: secure_constants.append((i, value))
+                constants.append((i, value, "const/16"))
                 i += 2; continue
             if op == 0x14:
-                value = words[i+1] | (words[i+2] << 16)
-                if value == FLAG: secure_constants.append((i, value))
+                value = struct.unpack("<i", struct.pack("<I", words[i+1] | (words[i+2] << 16)))[0]
+                constants.append((i, value, "const"))
                 i += 3; continue
             if op == 0x15:
                 value = struct.unpack("<h", struct.pack("<H", words[i+1]))[0] << 16
-                if value == FLAG: secure_constants.append((i, value))
+                constants.append((i, value, "const/high16"))
                 i += 2; continue
             if op == 0x1a:
                 i += 2; continue
@@ -129,8 +134,9 @@ def inspect(dex):
                           "Landroid/content/Context;", "Landroid/content/SharedPreferences;",
                           "Landroid/content/SharedPreferences$Editor;")
                     or any(k in o+n for k in ("Window", "SharedPreferences", "FLAG_SECURE"))]
-        if relevant or secure_constants:
-            findings.append((owner, name, relevant, secure_constants))
+        window_calls = [(o, n) for o, n in calls if o == "Landroid/view/Window;"]
+        if relevant or any(v == FLAG for _, v, _ in constants):
+            findings.append((owner, name, relevant, window_calls, constants))
     secure_strings = [s for s in strings if "FLAG_SECURE" in s or "screenshot" in s.lower() or "screen_capture" in s.lower()]
     return activities, secure_strings, findings
 
@@ -156,10 +162,12 @@ def main():
     for n,p in activities: print(f"ACTIVITY {n} extends {p}")
     print(f"SECURITY_STRINGS={secure_strings}")
     print(f"RELEVANT_METHODS={len(findings)}")
-    for owner,name,calls,constants in findings:
+    for owner,name,calls,window_calls,constants in findings:
         print(f"METHOD {owner}->{name}")
         for o,n in calls: print(f"  INVOKE {o}->{n}")
-        for pos,val in constants: print(f"  CONST code_unit={pos} value={val} (0x{val:04x})")
+        if window_calls:
+            for pos,val,kind in constants:
+                print(f"  {kind} code_unit={pos} value={val} (0x{val & 0xffffffff:08x})")
     print("READ_ONLY_AUDIT_COMPLETE")
 
 if __name__ == "__main__":
