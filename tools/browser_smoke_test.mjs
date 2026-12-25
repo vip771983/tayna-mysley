@@ -159,6 +159,15 @@ try {
   });
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 0,
     "test database should be empty before restore");
+
+  // Empty exports must fail visibly instead of producing a valid-looking backup
+  // with entries: []. The previously exported non-empty file remains available.
+  await page.locator("#backup-do-export").click();
+  await page.waitForFunction(() => /Пустая резервная копия не создана/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
+  assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 0,
+    "refusing an empty export must not mutate the database");
+
   await page.locator("#backup-file").setInputFiles({
     name: "smoke-backup.json",
     mimeType: "application/json",
@@ -302,7 +311,7 @@ try {
     name: "foreign.json", mimeType: "application/json",
     buffer: Buffer.from(JSON.stringify({ unrelated: true }), "utf8")
   });
-  await page.waitForFunction(() => /не найдено записей/.test(document.querySelector("#backup-status")?.textContent || ""));
+  await page.waitForFunction(() => /Записи не распознаны/.test(document.querySelector("#backup-status")?.textContent || ""));
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 4,
     "foreign JSON must not change local entries");
   await page.locator("#backup-do-import").click();
