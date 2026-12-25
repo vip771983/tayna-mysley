@@ -1295,3 +1295,13 @@ Workflow run **51261034305** завершён со статусом success; job
 - Follow-up review caught an important DEX calling-convention detail: changing invoke-virtual to invoke-static also requires changing the 35c register list. The original instance call supplies `{receiver, Uri}`, while `String.valueOf(Object)` must receive only the Uri.
 - The patcher now asserts the original invoke has exactly two arguments, extracts the second register (Uri), rewrites the invoke count to one, and writes that Uri register as the sole static argument. This prevents accidentally passing the Activity receiver to `String.valueOf`.
 - This refinement supersedes the first draft of the URI conversion patch. The newest build must be used; earlier successful APK builds from commits before this register-list correction are not the final candidate.
+
+
+## Preview APK after DEX register-list correction — 2026-12-25
+
+- Latest branch HEAD at this checkpoint: `1ea9d861481e54d79de44715305a6ab8094421fd`.
+- Build preview APK workflow run `51738237452` completed with `success` on that exact HEAD. Validate theme catalog run `51738242133` also completed with `success` on the same HEAD.
+- Inspected the build job steps and log: native chooser DEX audit, APK assembly, temporary preview signing-key creation, APK signing, `apksigner verify`, and artifact upload all completed successfully. Signature verification reported v1, v2 and v3 schemes as true.
+- Downloaded the exact artifact `17830177186` (`tayna-mysley-preview-sapphire-night`) and inspected its ZIP. It contains `Tayna-mysley-preview-sapphire-night.apk` (34,677,734 bytes). APK SHA-256: `277f04f4e0d124e01b66f0d27be20247c4c10465216abffe949bc6356b808c98`.
+- This is the first artifact built on the commit containing the corrected invoke-static register list. Earlier artifacts must not be used for this test.
+- Important limitation: CI success, DEX patch validation, and APK signature verification do not prove Android runtime behavior. The remaining acceptance test is on Android 10: install this exact preview APK, choose a JSON backup, confirm the JS file-selection diagnostic and restore preview appear, then test restore and image selection separately. Do not mark backup restoration complete until the device test passes.
