@@ -72,8 +72,6 @@ def patch_bridge(path: Path) -> None:
     source = path.read_text(encoding="utf-8")
     if "getScreenshotAllowed" in source or "setScreenshotAllowed" in source:
         fail("Screenshot bridge methods already exist; refusing to duplicate them")
-    if not source.rstrip().endswith(".end class"):
-        fail("Unexpected VedaBridge smali terminator")
     methods = f"""
 
 .method public getScreenshotAllowed()Z
@@ -134,7 +132,7 @@ def patch_bridge(path: Path) -> None:
     return v0
 .end method
 """
-    path.write_text(source.rstrip()[:-len(".end class")] + methods + "\n.end class\n", encoding="utf-8")
+    path.write_text(source.rstrip() + methods + "\n", encoding="utf-8")
 
 
 def main() -> None:
