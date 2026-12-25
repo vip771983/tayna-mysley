@@ -1,0 +1,219 @@
+#!/usr/bin/env python3
+"""Build a native screenshot-permission switch into the original 0.95 APK.
+
+The build is deliberately unsigned. Signing with a different key would make Android
+reject an update over the installed app and could put local diary data at risk.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE = ROOT / "release" / "Tayna-mysley-0.95.apk"
+ASSETS = ROOT / "apk-unpacked" / "assets"
+WORK = ROOT / "build" / "screenshot-toggle-apktool"
+REBUILT = ROOT / "build" / "screenshot-toggle-apktool-unsigned.apk"
+OUTPUT = ROOT / "build" / "unsigned-screenshot-toggle.apk"
+RUNNABLE_TEMPLATE = ROOT / "tools" / "smali" / "MainActivity$ScreenshotFlagRunnable.smali"
+PREFS = "veda_prefs"
+PREF_KEY = "allow_screenshots"
+FLAG = "0x2000"
+
+
+def fail(message: str) -> None:
+    print(f"ERROR: {message}", file=sys.stderr)
+    raise SystemExit(1)
+
+
+def run(*args: str) -> None:
+    print("+", " ".join(args))
+    subprocess.run(args, cwd=ROOT, check=True)
+
+
+def patch_main_activity(path: Path) -> None:
+    source = path.read_text(encoding="utf-8")
+    if "allow_screenshots" in source:
+        fail("MainActivity already contains the screenshot preference hook")
+    anchor = "    invoke-virtual {p1, v0}, Landroid/view/Window;->addFlags(I)V"
+    if source.count(anchor) != 1:
+        fail(f"Expected one original FLAG_SECURE addFlags site; found {source.count(anchor)}")
+    addition = f"""{anchor}
+
+    # Apply the persisted user choice. Default false preserves the original secure behavior.
+    const-string v0, "{PREFS}"
+    const/4 v1, 0x0
+    invoke-virtual {{p0, v0, v1}}, Lcom/myslei/diary/MainActivity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    move-result-object v0
+
+    const-string v1, "{PREF_KEY}"
+    const/4 v2, 0x0
+    invoke-interface {{v0, v1, v2}}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+    move-result v0
+
+    if-eqz v0, :ss_allow_screenshot_flag_done
+
+    invoke-virtual {{p0}}, Lcom/myslei/diary/MainActivity;->getWindow()Landroid/view/Window;
+    move-result-object v0
+
+    const/16 v1, {FLAG}
+    invoke-virtual {{v0, v1}}, Landroid/view/Window;->clearFlags(I)V
+
+    :ss_allow_screenshot_flag_done"""
+    path.write_text(source.replace(anchor, addition), encoding="utf-8")
+
+
+def patch_bridge(path: Path) -> None:
+    source = path.read_text(encoding="utf-8")
+    if "getScreenshotAllowed" in source or "setScreenshotAllowed" in source:
+        fail("Screenshot bridge methods already exist; refusing to duplicate them")
+    if not source.rstrip().endswith(".end class"):
+        fail("Unexpected VedaBridge smali terminator")
+    methods = f"""
+
+.method public getScreenshotAllowed()Z
+    .locals 3
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    iget-object v0, p0, Lcom/myslei/diary/MainActivity$VedaBridge;->activity:Lcom/myslei/diary/MainActivity;
+
+    const-string v1, "{PREFS}"
+    const/4 v2, 0x0
+    invoke-virtual {{v0, v1, v2}}, Lcom/myslei/diary/MainActivity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    move-result-object v0
+
+    const-string v1, "{PREF_KEY}"
+    const/4 v2, 0x0
+    invoke-interface {{v0, v1, v2}}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
+    move-result v0
+
+    return v0
+.end method
+
+
+.method public setScreenshotAllowed(Z)Z
+    .locals 3
+    .annotation runtime Landroid/webkit/JavascriptInterface;
+    .end annotation
+
+    # Persist synchronously in memory; apply() flushes asynchronously without blocking the bridge thread.
+    iget-object v0, p0, Lcom/myslei/diary/MainActivity$VedaBridge;->activity:Lcom/myslei/diary/MainActivity;
+
+    const-string v1, "{PREFS}"
+    const/4 v2, 0x0
+    invoke-virtual {{v0, v1, v2}}, Lcom/myslei/diary/MainActivity;->getSharedPreferences(Ljava/lang/String;I)Landroid/content/SharedPreferences;
+    move-result-object v0
+
+    invoke-interface {{v0}}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v0
+
+    const-string v1, "{PREF_KEY}"
+    invoke-interface {{v0, v1, p1}}, Landroid/content/SharedPreferences$Editor;->putBoolean(Ljava/lang/String;Z)Landroid/content/SharedPreferences$Editor;
+    move-result-object v0
+
+    invoke-interface {{v0}}, Landroid/content/SharedPreferences$Editor;->apply()V
+
+    # WebView JavaScript bridge methods run off the UI thread; Window changes are posted to main.
+    iget-object v0, p0, Lcom/myslei/diary/MainActivity$VedaBridge;->handler:Landroid/os/Handler;
+
+    new-instance v1, Lcom/myslei/diary/MainActivity$ScreenshotFlagRunnable;
+
+    iget-object v2, p0, Lcom/myslei/diary/MainActivity$VedaBridge;->activity:Lcom/myslei/diary/MainActivity;
+
+    invoke-direct {{v1, v2, p1}}, Lcom/myslei/diary/MainActivity$ScreenshotFlagRunnable;-><init>(Lcom/myslei/diary/MainActivity;Z)V
+
+    invoke-virtual {{v0, v1}}, Landroid/os/Handler;->post(Ljava/lang/Runnable;)Z
+    move-result v0
+
+    return v0
+.end method
+"""
+    path.write_text(source.rstrip()[:-len(".end class")] + methods + "\n.end class\n", encoding="utf-8")
+
+
+def main() -> None:
+    if not SOURCE.is_file():
+        fail(f"Original base APK missing: {SOURCE}")
+    if not ASSETS.is_dir() or not (ASSETS / "index.html").is_file():
+        fail(f"WebView assets are incomplete: {ASSETS}")
+    if not RUNNABLE_TEMPLATE.is_file():
+        fail(f"Runnable smali template missing: {RUNNABLE_TEMPLATE}")
+    for command in ("apktool",):
+        if shutil.which(command) is None:
+            fail(f"Required command not found: {command}")
+
+    if WORK.exists():
+        shutil.rmtree(WORK)
+    WORK.parent.mkdir(parents=True, exist_ok=True)
+    run("apktool", "d", "-f", str(SOURCE), "-o", str(WORK))
+
+    main_smali = WORK / "smali" / "com" / "myslei" / "diary" / "MainActivity.smali"
+    bridge_smali = WORK / "smali" / "com" / "myslei" / "diary" / "MainActivity$VedaBridge.smali"
+    runnable_smali = WORK / "smali" / "com" / "myslei" / "diary" / "MainActivity$ScreenshotFlagRunnable.smali"
+    if not main_smali.is_file() or not bridge_smali.is_file():
+        fail("Expected MainActivity or VedaBridge smali class is missing")
+
+    patch_main_activity(main_smali)
+    patch_bridge(bridge_smali)
+    runnable_smali.write_text(RUNNABLE_TEMPLATE.read_text(encoding="utf-8"), encoding="utf-8")
+
+    decoded_assets = WORK / "assets"
+    if decoded_assets.exists():
+        shutil.rmtree(decoded_assets)
+    shutil.copytree(ASSETS, decoded_assets)
+
+    run("apktool", "b", str(WORK), "-o", str(REBUILT))
+
+    # Preserve the existing, independently verified native file-chooser fix.
+    sys.path.insert(0, str(ROOT / "tools"))
+    from patch_native_file_chooser import patch_dex
+
+    with zipfile.ZipFile(REBUILT, "r") as rebuilt:
+        if rebuilt.testzip():
+            fail("apktool output ZIP failed integrity validation")
+        if "classes.dex" not in rebuilt.namelist():
+            fail("apktool output has no classes.dex")
+        dex, chooser_info = patch_dex(rebuilt.read("classes.dex"))
+        with zipfile.ZipFile(OUTPUT, "w", compression=zipfile.ZIP_DEFLATED) as final:
+            for info in rebuilt.infolist():
+                payload = dex if info.filename == "classes.dex" else rebuilt.read(info.filename)
+                if info.filename.upper().startswith("META-INF/"):
+                    continue
+                final.writestr(info, payload)
+
+    with zipfile.ZipFile(OUTPUT, "r") as final:
+        bad = final.testzip()
+        if bad:
+            fail(f"Final APK ZIP integrity error at {bad}")
+        names = set(final.namelist())
+        required = {"classes.dex", "AndroidManifest.xml", "assets/index.html", "assets/js/app.js"}
+        missing = sorted(required - names)
+        if missing:
+            fail("Final APK is missing: " + ", ".join(missing))
+        dex = final.read("classes.dex")
+        if b"getScreenshotAllowed" not in dex or b"setScreenshotAllowed" not in dex:
+            fail("Native screenshot bridge methods were not assembled into DEX")
+        if b"allow_screenshots" not in dex:
+            fail("Screenshot preference key is missing from DEX")
+        app_js = final.read("assets/js/app.js").decode("utf-8")
+        index_html = final.read("assets/index.html").decode("utf-8")
+        if "set-screenshots-allow" not in app_js or "getScreenshotAllowed" not in app_js:
+            fail("WebView settings do not call the native screenshot bridge")
+        if "set-screenshots-allow" not in index_html:
+            fail("Screenshot switch UI is missing from settings HTML")
+
+    print(f"Unsigned APK: {OUTPUT}")
+    print(f"Bytes: {OUTPUT.stat().st_size}")
+    print(f"SHA-256: {hashlib.sha256(OUTPUT.read_bytes()).hexdigest()}")
+    print(f"Native file-chooser patch: {chooser_info['old_string']} -> {chooser_info['new_string']}")
+    print("Screenshot policy: default DENY; persisted ALLOW clears FLAG_SECURE on main thread")
+
+
+if __name__ == "__main__":
+    main()
