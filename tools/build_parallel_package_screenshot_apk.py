@@ -232,7 +232,15 @@ def main() -> None:
         if b"getScreenshotAllowed" not in out_dex or b"setScreenshotAllowed" not in out_dex or b"allow_screenshots" not in out_dex:
             fail("Native screenshot bridge did not survive DEX assembly")
         if OLD_ID.encode() in out_dex:
-            fail("Old dotted application ID is hardcoded in DEX; inspect before packaging")
+            references = []
+            for smali_file in WORK.rglob("*.smali"):
+                for line_no, line in enumerate(smali_file.read_text(encoding="utf-8").splitlines(), 1):
+                    if OLD_ID in line:
+                        references.append(f"{smali_file.relative_to(WORK)}:{line_no}: {line.strip()}")
+            print("Dotted old-ID DEX references:", file=sys.stderr)
+            for reference in references[:40]:
+                print(reference, file=sys.stderr)
+            fail("Old dotted application ID is hardcoded in DEX; inspect the listed references before packaging")
         if b"com/myslei/diary" not in out_dex:
             fail("Expected native Java namespace disappeared unexpectedly")
         html = final.read("assets/index.html").decode("utf-8")
