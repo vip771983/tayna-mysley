@@ -7,6 +7,7 @@ on:
       - feature/theme-system-v1
     paths:
       - "tools/build_screenshot_toggle_apk.py"
+      - "tools/preflight_screenshot_toggle_update.sh"
       - "tools/smali/**"
       - "apk-unpacked/assets/index.html"
       - "apk-unpacked/assets/js/app.js"
@@ -34,6 +35,10 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y apktool
+
+      - name: Validate read-only device preflight script syntax
+        run: |
+          bash -n tools/preflight_screenshot_toggle_update.sh
 
       - name: Build unsigned APK with native screenshot bridge
         run: |
