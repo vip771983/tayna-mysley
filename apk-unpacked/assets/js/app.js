@@ -4079,7 +4079,12 @@ function emojiImgHtml(emoji, cls) {
         }
         const requested = !!t.checked;
         try {
-          bridge.setScreenshotAllowed(requested);
+          const queued = bridge.setScreenshotAllowed(requested);
+          if (queued === false) {
+            t.checked = !!bridge.getScreenshotAllowed();
+            toast("Не удалось применить настройку скриншотов");
+            return;
+          }
           const actual = !!bridge.getScreenshotAllowed();
           if (actual !== requested) {
             t.checked = actual;
