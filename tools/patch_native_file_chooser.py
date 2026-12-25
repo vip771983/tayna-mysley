@@ -174,19 +174,32 @@ def patch_dex(original: bytes) -> tuple[bytes, dict[str, int | str]]:
     main_class_idx = descriptors.index(MAIN_CLASS)
     result_method_idx = next(i for i, method in enumerate(methods)
         if method[0] == main_class_idx and method[2] == RESULT_METHOD)
-    string_value_of_idx = next(i for i, method in enumerate(methods)
-        if descriptors[method[0]] == "Ljava/lang/String;" and method[2] == "valueOf")
     proto_size, proto_off = struct.unpack_from("<II", dex, 72)
-    value_of_proto = methods[string_value_of_idx][1]
-    if value_of_proto >= proto_size:
-        raise ValueError("String.valueOf has an invalid prototype index")
-    _, return_type_idx, parameters_off = struct.unpack_from("<III", dex, proto_off + 12 * value_of_proto)
-    if descriptors[return_type_idx] != "Ljava/lang/String;" or not parameters_off:
-        raise ValueError("String.valueOf prototype is not Object -> String")
-    parameter_count = struct.unpack_from("<I", dex, parameters_off)[0]
-    parameter_types = [descriptors[struct.unpack_from("<H", dex, parameters_off + 4 + 2 * i)[0]] for i in range(parameter_count)]
-    if parameter_types != ["Ljava/lang/Object;"]:
-        raise ValueError("String.valueOf prototype is not Object -> String")
+    value_of_candidates = []
+    for method_idx, method in enumerate(methods):
+        if descriptors[method[0]] != "Ljava/lang/String;" or method[2] != "valueOf":
+            continue
+        proto_idx = method[1]
+        if proto_idx >= proto_size:
+            raise ValueError("String.valueOf has an invalid prototype index")
+        _, return_type_idx, parameters_off = struct.unpack_from(
+            "<III", dex, proto_off + 12 * proto_idx
+        )
+        if descriptors[return_type_idx] != "Ljava/lang/String;" or not parameters_off:
+            continue
+        parameter_count = struct.unpack_from("<I", dex, parameters_off)[0]
+        parameter_types = [
+            descriptors[struct.unpack_from("<H", dex, parameters_off + 4 + 2 * i)[0]]
+            for i in range(parameter_count)
+        ]
+        if parameter_types == ["Ljava/lang/Object;"]:
+            value_of_candidates.append(method_idx)
+    if len(value_of_candidates) != 1:
+        raise ValueError(
+            "expected exactly one String.valueOf(Object) -> String method; found "
+            + str(len(value_of_candidates))
+        )
+    string_value_of_idx = value_of_candidates[0]
 
     result_code_off = 0
     for class_i in range(class_size):
@@ -252,6 +265,17 @@ def patch_dex(original: bytes) -> tuple[bytes, dict[str, int | str]]:
     struct.pack_into("<H", dex, result_insns_off + 2 * result_code_unit, static_invoke_first)
     struct.pack_into("<H", dex, result_insns_off + 2 * (result_code_unit + 1), string_value_of_idx)
     struct.pack_into("<H", dex, result_insns_off + 2 * (result_code_unit + 2), uri_register)
+
+    # Re-read the instruction words to guard the exact static-call contract.
+    patched_invoke = struct.unpack_from(
+        "<HHH", dex, result_insns_off + 2 * result_code_unit
+    )
+    if (patched_invoke[0] & 0xFF) != 0x71:
+        raise ValueError("URI conversion rewrite did not produce invoke-static")
+    if ((patched_invoke[0] >> 12) & 0x0F) != 1:
+        raise ValueError("URI conversion rewrite must pass exactly one argument")
+    if patched_invoke[1] != string_value_of_idx or patched_invoke[2] != uri_register:
+        raise ValueError("URI conversion rewrite did not preserve the selected Uri register")
 
     # DEX SHA-1 signature must be updated before the Adler-32 checksum.
     dex[12:32] = hashlib.sha1(dex[32:]).digest()
