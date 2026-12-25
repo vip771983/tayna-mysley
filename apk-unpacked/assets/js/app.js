@@ -7094,7 +7094,18 @@ function emojiImgHtml(emoji, cls) {
     let text = "";
     let encrypted = false;
     try {
+      // Read both the raw IndexedDB rows and the opened records. A backup must
+      // never silently serialize an empty list when the diary has no readable
+      // records (or when the decrypted view does not match the stored row count).
+      const rawEntries = await Entries.rawAll();
       entries = await Entries.all();
+      if (!entries.length) {
+        throw new Error("Пустая резервная копия не создана: в дневнике нет доступных записей.");
+      }
+      if (rawEntries.length !== entries.length) {
+        throw new Error("Резервная копия отменена: прочитано записей " + entries.length +
+          " из " + rawEntries.length + ". Исходные данные не изменены.");
+      }
       encrypted = await CryptoBox.has();
       if (encrypted) {
         if (!sessionKey) throw new Error("дневник заблокирован");
