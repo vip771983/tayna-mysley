@@ -62,6 +62,10 @@ jobs:
           apktool d -f "$APK" -o build/parallel-verify
           grep -Fq 'package="com.myslei.diary.parallel"' build/parallel-verify/AndroidManifest.xml
           grep -Fq 'com.myslei.diary.parallel.share' build/parallel-verify/AndroidManifest.xml
+          grep -Fq 'android:name="com.myslei.diary.MainActivity"' build/parallel-verify/AndroidManifest.xml
+          grep -Fq 'android:name="com.myslei.diary.ShareProvider"' build/parallel-verify/AndroidManifest.xml
+          grep -Fq 'android:name="com.myslei.diary.AlarmReceiver"' build/parallel-verify/AndroidManifest.xml
+          grep -Fq 'android:name="com.myslei.diary.BootReceiver"' build/parallel-verify/AndroidManifest.xml
           if grep -Fq 'com.myslei.diary.share' build/parallel-verify/AndroidManifest.xml; then
             echo "Old FileProvider authority remains" >&2
             exit 1
