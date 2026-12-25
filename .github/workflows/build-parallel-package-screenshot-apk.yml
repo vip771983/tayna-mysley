@@ -58,18 +58,19 @@ jobs:
             echo "Old package ID detected in candidate" >&2
             exit 1
           fi
-          mkdir -p build/parallel-verify
-          apktool d -f "$APK" -o build/parallel-verify
-          grep -Fq 'package="com.myslei.diary.parallel"' build/parallel-verify/AndroidManifest.xml
-          grep -Fq 'com.myslei.diary.parallel.share' build/parallel-verify/AndroidManifest.xml
-          grep -Fq 'android:name="com.myslei.diary.MainActivity"' build/parallel-verify/AndroidManifest.xml
-          grep -Fq 'android:name="com.myslei.diary.ShareProvider"' build/parallel-verify/AndroidManifest.xml
-          grep -Fq 'android:name="com.myslei.diary.AlarmReceiver"' build/parallel-verify/AndroidManifest.xml
-          grep -Fq 'android:name="com.myslei.diary.BootReceiver"' build/parallel-verify/AndroidManifest.xml
-          if grep -Fq 'com.myslei.diary.share' build/parallel-verify/AndroidManifest.xml; then
+          MANIFEST_TREE="$(aapt dump xmltree "$APK" AndroidManifest.xml)"
+          echo "$MANIFEST_TREE" | grep -Fq 'package="com.myslei.diary.parallel"'
+          echo "$MANIFEST_TREE" | grep -Fq 'com.myslei.diary.parallel.share'
+          echo "$MANIFEST_TREE" | grep -Fq 'com.myslei.diary.MainActivity'
+          echo "$MANIFEST_TREE" | grep -Fq 'com.myslei.diary.ShareProvider'
+          echo "$MANIFEST_TREE" | grep -Fq 'com.myslei.diary.AlarmReceiver'
+          echo "$MANIFEST_TREE" | grep -Fq 'com.myslei.diary.BootReceiver'
+          if echo "$MANIFEST_TREE" | grep -Fq 'com.myslei.diary.share'; then
             echo "Old FileProvider authority remains" >&2
             exit 1
           fi
+          mkdir -p build/parallel-verify
+          apktool d -f "$APK" -o build/parallel-verify
           BRIDGE='build/parallel-verify/smali/com/myslei/diary/MainActivity$VedaBridge.smali'
           RUNNABLE='build/parallel-verify/smali/com/myslei/diary/MainActivity$ScreenshotFlagRunnable.smali'
           grep -q 'getScreenshotAllowed()Z' "$BRIDGE"
