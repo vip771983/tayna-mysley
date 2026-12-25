@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a native screenshot-permission switch into the original 0.95 APK.
+"""Build a native screenshot-permission switch into the current server-fix2 APK variant.
 
 The build is deliberately unsigned. Signing with a different key would make Android
 reject an update over the installed app and could put local diary data at risk.
@@ -15,7 +15,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "release" / "Tayna-mysley-0.95.apk"
+SOURCE = ROOT / "release" / "Tayna-mysley-0.95-server-fix2.apk"
 ASSETS = ROOT / "apk-unpacked" / "assets"
 WORK = ROOT / "build" / "screenshot-toggle-apktool"
 REBUILT = ROOT / "build" / "screenshot-toggle-apktool-unsigned.apk"
@@ -137,7 +137,7 @@ def patch_bridge(path: Path) -> None:
 
 def main() -> None:
     if not SOURCE.is_file():
-        fail(f"Original base APK missing: {SOURCE}")
+        fail(f"Current server-fix2 APK missing: {SOURCE}")
     if not ASSETS.is_dir() or not (ASSETS / "index.html").is_file():
         fail(f"WebView assets are incomplete: {ASSETS}")
     if not RUNNABLE_TEMPLATE.is_file():
