@@ -919,6 +919,43 @@ try {
   await page.waitForFunction(() =>
     document.documentElement.getAttribute("data-content-skin") === "lavender_dawn",
     null, { timeout: 10000 });
+
+  // Verify all five authored Lavender Dawn art slots are actually wired into
+  // the active page, not merely present as files in the repository.
+  await page.waitForFunction(() => {
+    const root = document.documentElement;
+    const tile = document.querySelector('#ct-body .ct-tile[data-skin-id="lavender_dawn"] .ct-thumb');
+    return root.style.getPropertyValue("--content-cover").includes("lavender_dawn_art.svg") &&
+      root.style.getPropertyValue("--content-menu-cover").includes("lavender_dawn_menu.svg") &&
+      tile && (tile.getAttribute("src") || "").includes("lavender_dawn_tile.svg");
+  }, null, { timeout: 10000 });
+  const lavenderSurfaces = await page.evaluate(() => {
+    const drawer = document.querySelector(".drawer-hero");
+    const calendar = document.querySelector("#screen-calendar .calendar-wrap");
+    const editor = document.querySelector("#screen-editor .editor-shell");
+    const tile = document.querySelector('#ct-body .ct-tile[data-skin-id="lavender_dawn"] .ct-thumb');
+    return {
+      cover: document.documentElement.style.getPropertyValue("--content-cover"),
+      menu: getComputedStyle(drawer).backgroundImage,
+      tile: tile && tile.getAttribute("src"),
+      calendar: getComputedStyle(calendar, "::before").backgroundImage,
+      editor: getComputedStyle(editor, "::before").backgroundImage,
+      tileLoaded: !!tile && tile.complete && tile.naturalWidth > 0
+    };
+  });
+  assert.match(lavenderSurfaces.cover, /lavender_dawn_art\\.svg/,
+    "Lavender Dawn feed artwork should be applied as the main cover");
+  assert.match(lavenderSurfaces.menu, /lavender_dawn_menu\\.svg/,
+    "Lavender Dawn should use its dedicated side-menu artwork");
+  assert.match(lavenderSurfaces.tile, /lavender_dawn_tile\\.svg/,
+    "Lavender Dawn catalog tile should use its dedicated portrait artwork");
+  assert.equal(lavenderSurfaces.tileLoaded, true,
+    "Lavender Dawn catalog tile SVG should load successfully");
+  assert.match(lavenderSurfaces.calendar, /lavender_dawn_calendar\\.svg/,
+    "Lavender Dawn calendar should use its dedicated illustration");
+  assert.match(lavenderSurfaces.editor, /lavender_dawn_editor\\.svg/,
+    "Lavender Dawn editor should use its dedicated illustration");
+
   const persistedTheme = await page.evaluate(() => {
     const value = JSON.parse(localStorage.getItem("mindlog_skin_boot") || "null");
     return value && value.identify;
