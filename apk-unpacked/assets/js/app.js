@@ -4117,19 +4117,21 @@ function emojiImgHtml(emoji, cls) {
 
   /** Авто-замок: дневник блокируется, если приложение было в фоне дольше N минут. */
   let hiddenAt = 0;
+  function clearSessionForLifecycle() {
+    lockUnlocked = false;
+    Entries.clearKey();
+    if (sessionDekRaw && typeof sessionDekRaw.fill === "function") sessionDekRaw.fill(0);
+    sessionKey = null;
+    sessionDekRaw = null;
+    hiddenAt = 0;
+  }
   async function autoLockOnVisible() {
     const min = Number(await Settings.get("lock_auto_min"));
     if (!Number.isFinite(min) || min <= 0) { maybeLockApp(); return; }
     if (!hiddenAt || !lockUnlocked) { maybeLockApp(); return; }
     if (Date.now() - hiddenAt >= min * 60000) {
-      lockUnlocked = false;            // требуем пин заново
-      // Авто-замок должен закрывать не только UI: убираем DEK из хранилища
-      // записей и очищаем сырой материал обёрток из памяти текущей сессии.
-      Entries.clearKey();
-      if (sessionDekRaw && typeof sessionDekRaw.fill === "function") sessionDekRaw.fill(0);
-      sessionKey = null;
-      sessionDekRaw = null;
-      hiddenAt = 0;
+      // Закрываем сессию на уровне хранилища, а не только интерфейса.
+      clearSessionForLifecycle();
       maybeLockApp();
       toast("Дневник заблокирован (авто-замок)");
       return;
@@ -6139,19 +6141,53 @@ function emojiImgHtml(emoji, cls) {
     else toast("Отпечаток не распознан");
   }
 
+  let lockSubmitBusy = false;
   async function lockSubmit() {
+    if (lockSubmitBusy) return;
     const pin = $("lock-pin").value;
     const err = $("lock-error");
     if (!pin) return;
-    const res = await unlockWithPin(pin);
-    if (res.ok) {
-      hideLockScreen();
-      releaseUnlock();
-    } else {
-      err.textContent = res.msg || "Неверный пин. Попробуйте ещё раз.";
+    lockSubmitBusy = true;
+    try {
+      const now = Date.now();
+      const until = Number(await Settings.get("lock_attempt_until")) || 0;
+      if (until > now) {
+        const seconds = Math.ceil((until - now) / 1000);
+        err.textContent = "Слишком много попыток. Повторите через " + seconds + " сек.";
+        err.classList.remove("hidden");
+        $("lock-pin").value = "";
+        return;
+      }
+      const res = await unlockWithPin(pin);
+      if (res.ok) {
+        await Settings.set("lock_attempt_failures", 0);
+        await Settings.set("lock_attempt_until", 0);
+        hideLockScreen();
+        releaseUnlock();
+      } else {
+        const failures = (Number(await Settings.get("lock_attempt_failures")) || 0) + 1;
+        let nextAttemptAt = 0;
+        if (failures >= 5) {
+          const tier = Math.floor((failures - 5) / 5);
+          const delay = Math.min(15 * 60 * 1000, 30 * 1000 * Math.pow(2, tier));
+          nextAttemptAt = Date.now() + delay;
+        }
+        await Settings.set("lock_attempt_failures", failures);
+        await Settings.set("lock_attempt_until", nextAttemptAt);
+        err.textContent = res.msg || "Неверный пин. Попробуйте ещё раз.";
+        if (nextAttemptAt) {
+          err.textContent += " Повторите через " + Math.ceil((nextAttemptAt - Date.now()) / 1000) + " сек.";
+        }
+        err.classList.remove("hidden");
+        $("lock-pin").value = "";
+        $("lock-pin").focus();
+      }
+    } catch (e) {
+      err.textContent = "Не удалось проверить попытку входа. Повторите позже.";
       err.classList.remove("hidden");
       $("lock-pin").value = "";
-      $("lock-pin").focus();
+    } finally {
+      lockSubmitBusy = false;
     }
   }
 
@@ -8670,6 +8706,15 @@ function emojiImgHtml(emoji, cls) {
         autoBackupMaybe().catch(() => { /* ignore */ });
       } else hiddenAt = Date.now();          // v0.92 (п.3): отчёт для авто-замка
     });
+    // WebView может потерять фокус без visibilitychange (системный диалог/оверлей).
+    window.addEventListener("blur", () => { if (lockUnlocked) hiddenAt = Date.now(); });
+    window.addEventListener("focus", () => { if (hiddenAt) autoLockOnVisible(); });
+    // Freeze/pagehide покрывают заморозку вкладки и уход страницы из активного контекста.
+    // При возврате через BFCache ключ не восстанавливаем: требуется PIN/графический ключ.
+    const lockOnLifecycleExit = () => clearSessionForLifecycle();
+    document.addEventListener("freeze", lockOnLifecycleExit);
+    window.addEventListener("pagehide", lockOnLifecycleExit);
+    window.addEventListener("pageshow", () => { maybeLockApp(); });
 
     // v0.35: резервная копия — экспорт/импорт
     $("backup-popup").addEventListener("click", (ev) => {
