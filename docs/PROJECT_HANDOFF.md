@@ -1633,7 +1633,7 @@ Workflow run **51261034305** завершён со статусом success; job
 
 ### Состояние репозитория на начало аудита
 - Рабочая ветка: `feature/theme-system-v1`; исходная точка аудита: `799fcde433894a86f5a7bf648235436dc7ff6824`.
-- PR #1 «Theme catalog: deduplicate entries and register bundled artwork» остаётся open, не merged; его head обновлён до `d6a40607e073faa4c1eb838431367bb79e5ba0dd`. PR #2 — отдельный документный PR, к функциональному аудиту не относится.
+- PR #1 «Theme catalog: deduplicate entries and register bundled artwork» остаётся open, не merged; его head после документационной фиксации — `d9f5f59d4242841ff63d1cb4922126762e2aebbc`. PR #2 — отдельный документный PR, к функциональному аудиту не относится.
 - Открытых GitHub Issues в репозитории на момент проверки не найдено.
 - Тематические задачи остановлены по прямому указанию владельца. В этом этапе файлы тем/каталога не менялись.
 
@@ -1657,8 +1657,9 @@ Workflow run **51261034305** завершён со статусом success; job
   - Validate theme catalog — run `51915508478`, job `160510366594`: success (вспомогательная проверка конфигурации).
   - Build preview APK — run `51915504752`, job `160510354232`: success; собран и подписан QA preview временным тестовым ключом.
   - Browser preview — run `51915504776`: job `browser-smoke` (`160510354552`) success; в логе `Browser smoke test passed`. Проверки CRUD, статистики, календаря, меню, достижений, медиа и encrypted backup завершились успешно, включая новые проверки шифрования HTML и миграции старых записей.
-  - Job `deploy-pages` (`160510785918`) — проверить итоговый conclusion перед следующей публикационной фиксацией.
+  - Job `deploy-pages` (`160510785918`) — success; GitHub Actions подтвердил публикацию browser preview для SHA `d6a40607e073faa4c1eb838431367bb79e5ba0dd`. URL: `https://vip771983.github.io/tayna-mysley/`.
 - Сравнение от исходной точки `799fcde433894a86f5a7bf648235436dc7ff6824` до SHA `d6a40607e073faa4c1eb838431367bb79e5ba0dd`: изменены только три файла — `app.js` (+18), `db.js` (+19/−1), `browser_smoke_test.mjs` (+60). Темы, backend, APK и настройки пользователя не менялись.
+- Документационная фиксация: commit `d9f5f59d4242841ff63d1cb4922126762e2aebbc`. Финальное сравнение от `799fcde` до `d9f5f59`: изменены только четыре файла — `app.js` (+18), `db.js` (+19/−1), `browser_smoke_test.mjs` (+61), `docs/PROJECT_HANDOFF.md` (+55/−2). Других файлов нет.
 
 ### Очередь функционального аудита
 1. Дополнить регрессионную проверку миграции для восстановления по секретному ответу и импорта старого зашифрованного backup; проверить, что legacy HTML не возвращается в открытый вид после restore/merge.
