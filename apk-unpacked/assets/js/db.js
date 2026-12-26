@@ -77,6 +77,40 @@
     async set(key, value) {
       await tx(SETTINGS_STORE, "readwrite", (s) => s.put(value, key));
     },
+    // Atomic read-modify-write for the shared credential lockout. IndexedDB
+    // serializes readwrite transactions on this store, including across tabs.
+    async recordLockAttemptFailure(now) {
+      const timestamp = Number(now) || Date.now();
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction(SETTINGS_STORE, "readwrite");
+        const s = t.objectStore(SETTINGS_STORE);
+        let result = null;
+        const request = s.get("lock_attempt_failures");
+        request.onsuccess = () => {
+          const failures = (Number(request.result) || 0) + 1;
+          let until = 0;
+          if (failures >= 5) {
+            const tier = Math.floor((failures - 5) / 5);
+            const delay = Math.min(15 * 60 * 1000, 30 * 1000 * Math.pow(2, tier));
+            until = timestamp + delay;
+          }
+          s.put(failures, "lock_attempt_failures");
+          s.put(until, "lock_attempt_until");
+          result = { failures, until };
+        };
+        request.onerror = () => { try { t.abort(); } catch (e) { /* transaction already inactive */ } };
+        t.oncomplete = () => resolve(result);
+        t.onerror = () => reject(t.error || new Error("Lockout transaction failed"));
+        t.onabort = () => reject(t.error || new Error("Lockout transaction aborted"));
+      });
+    },
+    async clearLockAttempts() {
+      await tx(SETTINGS_STORE, "readwrite", (s) => {
+        s.put(0, "lock_attempt_failures");
+        s.put(0, "lock_attempt_until");
+      });
+    },
     async del(key) {
       await tx(SETTINGS_STORE, "readwrite", (s) => s.delete(key));
     },
