@@ -2618,21 +2618,24 @@ try {
   await securityPage.locator("#lock-type-pat").click();
   await securityPage.locator("#lock-pop-pat").waitFor({ state: "visible", timeout: 10000 });
   const drawPattern = async (selector, points) => {
-    const grid = securityPage.locator(selector);
-    const rect = await grid.boundingBox();
-    assert.ok(rect && rect.width > 0 && rect.height > 0, `pattern grid ${selector} should have a layout box`);
-    const center = index => ({
-      x: rect.x + ((index % 3) + 0.5) * rect.width / 3,
-      y: rect.y + (Math.floor(index / 3) + 0.5) * rect.height / 3
-    });
-    const first = center(points[0]);
-    await securityPage.mouse.move(first.x, first.y);
-    await securityPage.mouse.down();
-    for (const point of points.slice(1)) {
-      const next = center(point);
-      await securityPage.mouse.move(next.x, next.y, { steps: 3 });
-    }
-    await securityPage.mouse.up();
+    const result = await securityPage.locator(selector).evaluate((grid, sequence) => {
+      const rect = grid.getBoundingClientRect();
+      if (!rect.width || !rect.height) return { width: rect.width, height: rect.height, active: 0 };
+      const emit = (type, index) => {
+        const col = index % 3, row = Math.floor(index / 3);
+        grid.dispatchEvent(new PointerEvent(type, {
+          bubbles: true, cancelable: true, pointerId: 1, pointerType: "touch",
+          clientX: rect.left + (col + 0.5) * rect.width / 3,
+          clientY: rect.top + (row + 0.5) * rect.height / 3
+        }));
+      };
+      emit("pointerdown", sequence[0]);
+      for (const index of sequence.slice(1)) emit("pointermove", index);
+      emit("pointerup", sequence[sequence.length - 1]);
+      return { width: rect.width, height: rect.height, active: grid.querySelectorAll(".on").length };
+    }, points);
+    assert.ok(result.width > 0 && result.height > 0, `pattern grid ${selector} should have a layout box`);
+    assert.equal(result.active, points.length, `pattern grid ${selector} should register every point`);
   };
   const expectedPattern = [0, 1, 2, 5];
   await drawPattern("#lock-pat-grid", expectedPattern);
