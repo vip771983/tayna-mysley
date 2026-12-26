@@ -77,6 +77,31 @@
     async set(key, value) {
       await tx(SETTINGS_STORE, "readwrite", (s) => s.put(value, key));
     },
+    // Snapshot the shared limiter in one readonly transaction. revision changes
+    // on every failure/reset, allowing a successful credential check to detect
+    // attempts committed by another tab while its crypto verification was running.
+    async getLockAttemptState() {
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction(SETTINGS_STORE, "readonly");
+        const s = t.objectStore(SETTINGS_STORE);
+        const result = { failures: 0, until: 0, revision: 0 };
+        const keys = ["lock_attempt_failures", "lock_attempt_until", "lock_attempt_revision"];
+        keys.forEach((key, index) => {
+          const request = s.get(key);
+          request.onsuccess = () => {
+            const value = Number(request.result) || 0;
+            if (index === 0) result.failures = value;
+            else if (index === 1) result.until = value;
+            else result.revision = value;
+          };
+          request.onerror = () => { try { t.abort(); } catch (e) { /* transaction already inactive */ } };
+        });
+        t.oncomplete = () => resolve(result);
+        t.onerror = () => reject(t.error || new Error("Lockout state read failed"));
+        t.onabort = () => reject(t.error || new Error("Lockout state read aborted"));
+      });
+    },
     // Atomic read-modify-write for the shared credential lockout. IndexedDB
     // serializes readwrite transactions on this store, including across tabs.
     async recordLockAttemptFailure(now) {
@@ -87,8 +112,12 @@
         const s = t.objectStore(SETTINGS_STORE);
         let result = null;
         const request = s.get("lock_attempt_failures");
-        request.onsuccess = () => {
-          const failures = (Number(request.result) || 0) + 1;
+        const revisionRequest = s.get("lock_attempt_revision");
+        let failures = null, revision = null;
+        const commit = () => {
+          if (failures === null || revision === null) return;
+          failures += 1;
+          revision += 1;
           let until = 0;
           if (failures >= 5) {
             const tier = Math.floor((failures - 5) / 5);
@@ -97,18 +126,78 @@
           }
           s.put(failures, "lock_attempt_failures");
           s.put(until, "lock_attempt_until");
-          result = { failures, until };
+          s.put(revision, "lock_attempt_revision");
+          result = { failures, until, revision };
         };
+        request.onsuccess = () => { failures = Number(request.result) || 0; commit(); };
+        revisionRequest.onsuccess = () => { revision = Number(revisionRequest.result) || 0; commit(); };
         request.onerror = () => { try { t.abort(); } catch (e) { /* transaction already inactive */ } };
+        revisionRequest.onerror = () => { try { t.abort(); } catch (e) { /* transaction already inactive */ } };
         t.oncomplete = () => resolve(result);
         t.onerror = () => reject(t.error || new Error("Lockout transaction failed"));
         t.onabort = () => reject(t.error || new Error("Lockout transaction aborted"));
       });
     },
+    // Clear only if no other tab has recorded an attempt since the caller's
+    // snapshot. A stale successful check must never erase a newer failure.
+    async completeLockAttemptSuccess(expectedRevision, now) {
+      const timestamp = Number(now) || Date.now();
+      const expected = Number(expectedRevision) || 0;
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction(SETTINGS_STORE, "readwrite");
+        const s = t.objectStore(SETTINGS_STORE);
+        let currentRevision = null, until = null, failures = null, result = null;
+        const commit = () => {
+          if (currentRevision === null || until === null || failures === null) return;
+          if (currentRevision !== expected || until > timestamp) {
+            result = { ok: false, failures, until, revision: currentRevision };
+            return;
+          }
+          const revision = currentRevision + 1;
+          s.put(0, "lock_attempt_failures");
+          s.put(0, "lock_attempt_until");
+          s.put(revision, "lock_attempt_revision");
+          result = { ok: true, failures: 0, until: 0, revision };
+        };
+        const requests = [
+          s.get("lock_attempt_revision"),
+          s.get("lock_attempt_until"),
+          s.get("lock_attempt_failures"),
+        ];
+        requests.forEach((request, index) => {
+          request.onsuccess = () => {
+            const value = Number(request.result) || 0;
+            if (index === 0) currentRevision = value;
+            else if (index === 1) until = value;
+            else failures = value;
+            commit();
+          };
+          request.onerror = () => { try { t.abort(); } catch (e) { /* transaction already inactive */ } };
+        });
+        t.oncomplete = () => resolve(result);
+        t.onerror = () => reject(t.error || new Error("Lockout success transaction failed"));
+        t.onabort = () => reject(t.error || new Error("Lockout success transaction aborted"));
+      });
+    },
+    // Test/setup utility; production unlocks use revision-checked completion above.
     async clearLockAttempts() {
-      await tx(SETTINGS_STORE, "readwrite", (s) => {
-        s.put(0, "lock_attempt_failures");
-        s.put(0, "lock_attempt_until");
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction(SETTINGS_STORE, "readwrite");
+        const s = t.objectStore(SETTINGS_STORE);
+        let revision = 0;
+        const request = s.get("lock_attempt_revision");
+        request.onsuccess = () => {
+          revision = (Number(request.result) || 0) + 1;
+          s.put(0, "lock_attempt_failures");
+          s.put(0, "lock_attempt_until");
+          s.put(revision, "lock_attempt_revision");
+        };
+        request.onerror = () => { try { t.abort(); } catch (e) { /* transaction already inactive */ } };
+        t.oncomplete = () => resolve(revision);
+        t.onerror = () => reject(t.error || new Error("Lockout reset failed"));
+        t.onabort = () => reject(t.error || new Error("Lockout reset aborted"));
       });
     },
     async del(key) {
