@@ -1303,6 +1303,14 @@ try {
     else delete window.VedaAppConfig;
   }, previousAppConfig);
 
+  // Regression: reopen immediately after Donate, while its 300ms close timer is pending.
+  // The stale timer must not hide the newly opened drawer after the animation window.
+  await page.locator("#btn-burger").click();
+  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await page.waitForTimeout(350);
+  assert.equal(await page.locator("#drawer-overlay").isVisible(), true,
+    "reopening the drawer must cancel a pending hide timer");
+
   // Share: intercept the native bridge in this disposable browser profile so no
   // external share sheet or real recipient is involved.
   await page.evaluate(() => {
@@ -1312,8 +1320,6 @@ try {
       shareText: (body, title) => { window.__qaSharePayload = { body, title }; }
     };
   });
-  await page.locator("#btn-burger").click();
-  await page.locator("#drawer-overlay").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#dr-share").click();
   await page.waitForFunction(() => !!window.__qaSharePayload, null, { timeout: 10000 });
   const sharedPayload = await page.evaluate(() => window.__qaSharePayload);
