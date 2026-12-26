@@ -3683,6 +3683,9 @@ function emojiImgHtml(emoji, cls) {
 
   let drawerTimer = null;
   function openDrawer() {
+    // A previous close may still be waiting to add .hidden; cancel it before reopening.
+    clearTimeout(drawerTimer);
+    drawerTimer = null;
     applyThemeVal();
     const ov = $("drawer-overlay");
     ov.classList.remove("hidden");
