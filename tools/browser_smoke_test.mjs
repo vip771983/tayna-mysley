@@ -1784,7 +1784,7 @@ try {
   // must remain unchanged, while the old PIN wrapper must stop working.
   await page.evaluate(() => window.VedaApp.openLock());
   await page.locator("#lock-popup").waitFor({ state: "visible", timeout: 10000 });
-  await page.locator('#lock-popup [data-lock-act="change"]').click();
+  await page.locator('#lock-pop-actions [data-lock-act="change"]').click();
   await page.locator("#lock-pop-pin").fill("7391");
   await page.locator('#lock-popup [data-lock-act="change_next"]').click();
   await page.locator("#lock-pop-pin").fill("7391");
