@@ -4123,6 +4123,12 @@ function emojiImgHtml(emoji, cls) {
     if (!hiddenAt || !lockUnlocked) { maybeLockApp(); return; }
     if (Date.now() - hiddenAt >= min * 60000) {
       lockUnlocked = false;            // требуем пин заново
+      // Авто-замок должен закрывать не только UI: убираем DEK из хранилища
+      // записей и очищаем сырой материал обёрток из памяти текущей сессии.
+      Entries.clearKey();
+      if (sessionDekRaw && typeof sessionDekRaw.fill === "function") sessionDekRaw.fill(0);
+      sessionKey = null;
+      sessionDekRaw = null;
       hiddenAt = 0;
       maybeLockApp();
       toast("Дневник заблокирован (авто-замок)");
