@@ -2648,50 +2648,67 @@ try {
   assert.equal(await securityPage.evaluate(() => window.VDB.Settings.get("lock_type")), "pat",
     "pattern lock setup must persist the selected lock type");
 
-  // A wrong pattern must not unlock; the exact saved gesture must.
+  // Five invalid gestures trigger a persistent cooldown shared by PIN and pattern input.
+  // A mocked clock keeps the regression test deterministic without waiting 30 real seconds.
+  const lockoutClock = Date.now();
+  await securityPage.evaluate(base => { window.__qaNow = base; Date.now = () => window.__qaNow; }, lockoutClock);
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await drawPattern("#lock-pat-grid-unlock", [0, 1, 2, 4]);
+    await securityPage.waitForFunction(async expected =>
+      Number(await window.VDB.Settings.get("lock_attempt_failures")) === expected, attempt, { timeout: 10000 });
+    if (attempt < 5) await securityPage.waitForTimeout(350);
+  }
+  const attemptUntil = await securityPage.evaluate(() => Number(window.VDB.Settings.get("lock_attempt_until")));
+  assert.equal(attemptUntil, lockoutClock + 30000,
+    "the fifth failed PIN/pattern attempt must start a 30-second cooldown");
+  await securityPage.locator("#lock-error").filter({ hasText: "Слишком много попыток" }).waitFor({ timeout: 5000 });
+
+  // Lockout survives a cold reload; a correct pattern is rejected until cooldown expires.
   await securityPage.reload({ waitUntil: "domcontentloaded" });
   await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
-  await securityPage.locator("#lock-pat-unlock").waitFor({ state: "visible", timeout: 10000 });
-  await drawPattern("#lock-pat-grid-unlock", [0, 1, 2, 4]);
-  await securityPage.locator("#lock-error").waitFor({ state: "visible", timeout: 10000 });
-  assert.equal(await securityPage.locator("#lock-overlay").evaluate(el => !el.classList.contains("hidden")), true,
-    "wrong graphical pattern must leave the diary locked");
+  await securityPage.evaluate(base => { window.__qaNow = base; Date.now = () => window.__qaNow; }, lockoutClock);
+  await drawPattern("#lock-pat-grid-unlock", expectedPattern);
+  await securityPage.locator("#lock-error").filter({ hasText: "Слишком много попыток" }).waitFor({ timeout: 10000 });
+  assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), false,
+    "a correct pattern must not bypass a persisted cooldown");
+  await securityPage.evaluate(() => { window.__qaNow += 31000; });
   await drawPattern("#lock-pat-grid-unlock", expectedPattern);
   await securityPage.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
   assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), true,
-    "correct graphical pattern must derive the encryption key");
+    "correct pattern must work after the cooldown expires");
 
-  // Simulate the WebView visibility lifecycle and advance the clock beyond
-  // the configured threshold. Auto-lock must clear the in-memory DEK as well
-  // as cover the UI with the lock screen.
+  // Losing WebView focus must start the same auto-lock timer as backgrounding.
   await securityPage.evaluate(() => {
-    window.__qaNow = Date.now();
-    window.__qaVisibility = "hidden";
-    Object.defineProperty(document, "visibilityState", {
-      configurable: true, get: () => window.__qaVisibility
-    });
-    Date.now = () => window.__qaNow;
-    document.dispatchEvent(new Event("visibilitychange"));
+    window.__qaNow += 1000;
+    window.dispatchEvent(new Event("blur"));
     window.__qaNow += 61000;
-    window.__qaVisibility = "visible";
-    document.dispatchEvent(new Event("visibilitychange"));
+    window.dispatchEvent(new Event("focus"));
   });
   await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 10000 });
-  const autoLockKeyState = await securityPage.evaluate(() => window.VDB.Entries.hasKey());
-  assert.equal(autoLockKeyState, false,
-    "auto-lock after background timeout must clear the in-memory encryption key");
+  assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), false,
+    "focus loss beyond the configured timeout must clear the in-memory key");
 
-  // A simulated process death/reload must start without a session key and
-  // require the same pattern again before encrypted entries become readable.
+  // Cold reload must not restore a session key from persistent storage.
   await securityPage.reload({ waitUntil: "domcontentloaded" });
   await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
-  const coldSessionKeyState = await securityPage.evaluate(() => window.VDB.Entries.hasKey());
-  assert.equal(coldSessionKeyState, false,
+  assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), false,
     "cold restart must not restore an encryption key from persistent storage");
   await drawPattern("#lock-pat-grid-unlock", expectedPattern);
   await securityPage.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
   assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), true,
     "correct pattern must restore access after a cold restart");
+
+  // Chromium Page Lifecycle freeze/pagehide events model suspension and process exit.
+  await securityPage.evaluate(() => document.dispatchEvent(new Event("freeze")));
+  assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), false,
+    "freeze must synchronously clear the in-memory encryption key");
+  await securityPage.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await drawPattern("#lock-pat-grid-unlock", expectedPattern);
+  await securityPage.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
+  await securityPage.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), false,
+    "pagehide must clear the in-memory encryption key before the page is discarded");
   assert.deepEqual(securityErrors, [], "pattern and session lifecycle must not throw browser runtime errors");
   await securityPage.close();
 
