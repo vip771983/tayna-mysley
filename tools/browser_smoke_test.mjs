@@ -2802,7 +2802,63 @@ try {
   await pinPage.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
   assert.equal(await pinPage.evaluate(() => window.VDB.Entries.hasKey()), true,
     "correct numeric PIN must unlock after the cooldown expires");
+
+  // IndexedDB read failure must latch the limiter closed, even after reads recover.
+  await pinPage.reload({ waitUntil: "domcontentloaded" });
+  await pinPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
+  await pinPage.evaluate(() => {
+    const original = window.VDB.Settings.get.bind(window.VDB.Settings);
+    window.__originalLockSettingsGet = original;
+    window.VDB.Settings.get = key => key === "lock_attempt_until"
+      ? Promise.reject(new Error("injected IndexedDB read failure")) : original(key);
+  });
+  await pinPage.locator("#lock-pin").fill("4826");
+  await pinPage.locator("#lock-submit").click();
+  await pinPage.locator("#lock-error").filter({ hasText: "Не удалось проверить попытку входа" }).waitFor({ timeout: 5000 });
+  await pinPage.evaluate(() => { window.VDB.Settings.get = window.__originalLockSettingsGet; });
+  await pinPage.locator("#lock-pin").fill("4826");
+  await pinPage.locator("#lock-submit").click();
+  await pinPage.locator("#lock-error").filter({ hasText: "Не удалось проверить попытку входа" }).waitFor({ timeout: 5000 });
+  assert.equal(await pinPage.evaluate(() => window.VDB.Entries.hasKey()), false,
+    "a recovered IndexedDB read must not clear the fail-closed limiter latch");
+
+  // IndexedDB write failure after a wrong PIN must also block later correct credentials.
+  await pinPage.reload({ waitUntil: "domcontentloaded" });
+  await pinPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
+  await pinPage.evaluate(() => {
+    const original = window.VDB.Settings.set.bind(window.VDB.Settings);
+    window.__originalLockSettingsSet = original;
+    window.VDB.Settings.set = (key, value) => key === "lock_attempt_failures"
+      ? Promise.reject(new Error("injected IndexedDB write failure")) : original(key, value);
+  });
+  await pinPage.locator("#lock-pin").fill("1111");
+  await pinPage.locator("#lock-submit").click();
+  await pinPage.locator("#lock-error").filter({ hasText: "Не удалось проверить попытку входа" }).waitFor({ timeout: 5000 });
+  await pinPage.evaluate(() => { window.VDB.Settings.set = window.__originalLockSettingsSet; });
+  await pinPage.locator("#lock-pin").fill("4826");
+  await pinPage.locator("#lock-submit").click();
+  await pinPage.locator("#lock-error").filter({ hasText: "Не удалось проверить попытку входа" }).waitFor({ timeout: 5000 });
+  assert.equal(await pinPage.evaluate(() => window.VDB.Entries.hasKey()), false,
+    "a recovered IndexedDB write must not permit an unthrottled correct-PIN retry");
   await pinPage.close();
+
+  // Pattern entry uses the same fail-closed guard when IndexedDB writes fail.
+  await securityPage.reload({ waitUntil: "domcontentloaded" });
+  await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
+  await securityPage.locator("#lock-pat-unlock").waitFor({ state: "visible", timeout: 10000 });
+  await securityPage.evaluate(() => {
+    const original = window.VDB.Settings.set.bind(window.VDB.Settings);
+    window.__originalPatternSettingsSet = original;
+    window.VDB.Settings.set = (key, value) => key === "lock_attempt_failures"
+      ? Promise.reject(new Error("injected IndexedDB write failure")) : original(key, value);
+  });
+  await drawPattern("#lock-pat-grid-unlock", [0, 1, 2, 4]);
+  await securityPage.locator("#lock-error").filter({ hasText: "Не удалось проверить попытку входа" }).waitFor({ timeout: 5000 });
+  await securityPage.evaluate(() => { window.VDB.Settings.set = window.__originalPatternSettingsSet; });
+  await drawPattern("#lock-pat-grid-unlock", expectedPattern);
+  await securityPage.locator("#lock-error").filter({ hasText: "Не удалось проверить попытку входа" }).waitFor({ timeout: 5000 });
+  assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), false,
+    "pattern unlock must remain blocked after IndexedDB write failure");
 
   assert.deepEqual(securityErrors, [], "pattern and session lifecycle must not throw browser runtime errors");
   await securityPage.close();
