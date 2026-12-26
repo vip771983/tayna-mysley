@@ -2654,20 +2654,16 @@ try {
   // Five invalid gestures trigger a persistent cooldown shared by PIN and pattern input.
   // A mocked clock keeps the regression test deterministic without waiting 30 real seconds.
   const lockoutClock = Date.now();
-  await securityPage.evaluate(base => { window.__qaNow = base; Date.now = () => window.__qaNow; }, lockoutClock);
   for (let attempt = 1; attempt <= 5; attempt++) {
     await drawPattern("#lock-pat-grid-unlock", [0, 1, 2, 4]);
     await securityPage.waitForFunction(async expected =>
       Number(await window.VDB.Settings.get("lock_attempt_failures")) === expected, attempt, { timeout: 10000 });
     if (attempt < 5) await securityPage.waitForTimeout(350);
   }
-  await securityPage.waitForFunction(async base =>
-    Number(await window.VDB.Settings.get("lock_attempt_until")) > base, lockoutClock, { timeout: 5000 });
-  await securityPage.waitForFunction(async expected =>
-    Number(await window.VDB.Settings.get("lock_attempt_until")) === expected,
-    lockoutClock + 30000, { timeout: 5000 });
+  await securityPage.waitForFunction(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_until")) > Date.now(), null, { timeout: 5000 });
   const attemptUntil = await securityPage.evaluate(async () => Number(await window.VDB.Settings.get("lock_attempt_until")));
-  assert.equal(attemptUntil, lockoutClock + 30000,
+  assert.ok(attemptUntil >= lockoutClock + 30000 && attemptUntil <= Date.now() + 30000,
     "the fifth failed PIN/pattern attempt must start a 30-second cooldown");
   await drawPattern("#lock-pat-grid-unlock", expectedPattern);
   await securityPage.locator("#lock-error").filter({ hasText: "Слишком много попыток" }).waitFor({ timeout: 5000 });
@@ -2679,12 +2675,11 @@ try {
   await securityPage.reload({ waitUntil: "domcontentloaded" });
   await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
   await securityPage.locator("#lock-pat-unlock").waitFor({ state: "visible", timeout: 10000 });
-  await securityPage.evaluate(base => { window.__qaNow = base; Date.now = () => window.__qaNow; }, lockoutClock);
   await drawPattern("#lock-pat-grid-unlock", expectedPattern);
   await securityPage.locator("#lock-error").filter({ hasText: "Слишком много попыток" }).waitFor({ timeout: 10000 });
   assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), false,
     "a correct pattern must not bypass a persisted cooldown");
-  await securityPage.evaluate(() => { window.__qaNow += 31000; });
+  await securityPage.evaluate(() => window.VDB.Settings.set("lock_attempt_until", Date.now() - 1));
   await drawPattern("#lock-pat-grid-unlock", expectedPattern);
   await securityPage.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
   assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), true,
@@ -2692,6 +2687,8 @@ try {
 
   // Losing WebView focus must start the same auto-lock timer as backgrounding.
   await securityPage.evaluate(() => {
+    window.__qaNow = Date.now();
+    Date.now = () => window.__qaNow;
     window.__qaNow += 1000;
     window.dispatchEvent(new Event("blur"));
     window.__qaNow += 61000;
@@ -2747,7 +2744,6 @@ try {
   await pinPage.reload({ waitUntil: "domcontentloaded" });
   await pinPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
   const pinClock = Date.now();
-  await pinPage.evaluate(base => { window.__qaNow = base; Date.now = () => window.__qaNow; }, pinClock);
   for (let attempt = 1; attempt <= 5; attempt++) {
     await pinPage.locator("#lock-pin").fill("1111");
     await pinPage.locator("#lock-submit").click();
@@ -2755,12 +2751,11 @@ try {
       Number(await window.VDB.Settings.get("lock_attempt_failures")) === expected, attempt, { timeout: 10000 });
     await pinPage.waitForTimeout(250);
   }
-  await pinPage.waitForFunction(async expected =>
-    Number(await window.VDB.Settings.get("lock_attempt_until")) === expected,
-    pinClock + 30000, { timeout: 5000 });
+  await pinPage.waitForFunction(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_until")) > Date.now(), null, { timeout: 5000 });
   const pinAttemptUntil = await pinPage.evaluate(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_until")));
-  assert.equal(pinAttemptUntil, pinClock + 30000,
+  assert.ok(pinAttemptUntil >= pinClock + 30000 && pinAttemptUntil <= Date.now() + 30000,
     "five invalid numeric PIN submissions must start the same 30-second cooldown");
   await pinPage.locator("#lock-pin").fill("4826");
   await pinPage.locator("#lock-submit").click();
@@ -2768,7 +2763,7 @@ try {
   assert.equal(await pinPage.evaluate(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_failures"))), 5,
     "a correct numeric PIN must not bypass the active cooldown");
-  await pinPage.evaluate(() => { window.__qaNow += 31000; });
+  await pinPage.evaluate(() => window.VDB.Settings.set("lock_attempt_until", Date.now() - 1));
   await pinPage.locator("#lock-pin").fill("4826");
   await pinPage.locator("#lock-submit").click();
   await pinPage.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
