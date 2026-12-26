@@ -1791,6 +1791,10 @@ Workflow run **51261034305** завершён со статусом success; job
 ### CI и границы изменений
 - Build preview APK — run 51948629151: success.
 - Validate theme catalog — run 51948630687: success.
-- Browser preview and smoke test — run 51948629171: на момент записи ещё выполняется; итог не объявлять до завершения.
-- Сравнение от 117b1b406ca9f2166a02f1332e0970a507e8050b до 8503a156bd5ca2d5bd1ebdf0258848019276d0fa: изменены только apk-unpacked/assets/js/app.js и tools/browser_smoke_test.mjs.
+- Первый Browser preview and smoke test — run 51948629171: failure только в новом тестовом сценарии (тест ожидал отсутствующую кнопку close вместо перехода back_all); production-проверки до этого места прошли. Исправление тестовой последовательности — commit 06b979e93b6d4e19cec41a5a995209298fabc1d7.
+- Повторный Browser preview and smoke test на актуальном commit 06b979e93b6d4e19cec41a5a995209298fabc1d7 — run 51948889213: success; шаг Test real app shell in browser завершился success.
+- Build preview APK на актуальном commit — run 51948889227: success.
+- Validate theme catalog на актуальном commit — run 51948895797: success (проверка без изменений тематических исходников).
+- После исправления теста полный Browser smoke завершился успешно; сценарии общего cooldown для PIN и секретного ответа проверены в изолированном профиле.
+- Сравнение от 117b1b406ca9f2166a02f1332e0970a507e8050b до 06b979e93b6d4e19cec41a5a995209298fabc1d7: изменены только apk-unpacked/assets/js/app.js и tools/browser_smoke_test.mjs.
 - Темы, backend, исходный APK, нативный код, настройки телефона и пользовательские данные не менялись. Телефон не подключался; APK на устройстве не устанавливался.
