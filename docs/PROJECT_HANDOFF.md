@@ -1927,3 +1927,15 @@ Workflow run **51261034305** завершён со статусом success; job
 - `SHA256SUMS` reread from branch after commit `6f6ca33ab0fd440a3076535efc99bbf56006b3bc`; its only line exactly matches the computed digest and path. This corrects the intermediate erroneous value `6cac866a...`.
 - Build preview APK run `51964517350` was queued after the checksum-only commit at the time of this note. Browser test evidence remains from successful run `51962289190` and run `51962375745`; the later run `51962402243` had browser-smoke success but deploy-pages cancelled. No test logs print each cross-tab assertion separately; the successful completion of the full Playwright script confirms assertions before its final success line.
 - APK signature verification with the original release certificate remains unperformed in this audit. No phone was connected and no installation was attempted.
+
+
+### Повторная сверка Browser CI и SHA-256 — 2026-12-26
+
+- Повторно проверен Browser run `51962289190`: `browser-smoke` job `160658056629` и `deploy-pages` job `160658871663` завершились success. Шаг `Test real app shell in browser` — success. В логе есть PASS для статистики, меню/достижений, резервного копирования и восстановления; последняя строка — `Browser smoke test passed`.
+- В тестовом коде межвкладочные проверки выполняются до завершающей строки: две страницы одного BrowserContext используют общую IndexedDB. Проверено, что stale success из вкладки A не удаляет failure из вкладки B; пятая ошибка в другой вкладке сохраняет cooldown и не обходится правильным credential; reset, завершившийся первым, не теряет следующую ошибку. Успешный exit всего Playwright-скрипта подтверждает прохождение этих assert. Отдельных PASS-строк для каждого assert лог не печатает.
+- Также прошли проверки общего gate PIN/recovery, fail-closed при ошибке финальной записи после PIN, pattern unlock при ошибке записи limiter и блокировки при отказе чтения политики авто-блокировки. Межвкладочный тест проверяет общие атомарные методы IndexedDB; отдельный UI-сценарий pattern-vs-pattern в двух вкладках не заявляется.
+- Push-запуски после документационного коммита `05d9ab7a354bfed046799f09a64d5d9402cabb39`: Browser run `51962402243` — browser-smoke success, deploy-pages cancelled; Build preview APK `51962402262` — success; Validate theme catalog `51962402231` — success. В preview APK использован временный тестовый ключ, не релизный сертификат.
+- Повторно получен и декодирован текущий `release/Tayna-mysley-0.95.apk`: 28 782 043 байта, Git blob SHA `dbdc1cec8c7655f374d4e4b9b0f5403a8bd2e377`. Вычисленный SHA-256: `2e47ecd41a82491c9f07b4cf3b104cc837fc67b194de9494840cdd7a7be191f9`.
+- Текущий `SHA256SUMS` перечитан из ветки и содержит ровно эту сумму для `release/Tayna-mysley-0.95.apk`. Контрольная сумма подтверждена; файл `SHA256SUMS` в этом проходе не менялся.
+- SHA-256 подтверждает целостность байтов относительно записи в `SHA256SUMS`, но не проверяет сертификат подписи APK. Подпись текущего APK исходным релизным сертификатом и наличие закрытого ключа остаются отдельными проверками.
+- Темы, backend и телефон не затрагивались; установка APK не выполнялась.
