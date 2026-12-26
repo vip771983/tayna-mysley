@@ -8,6 +8,7 @@ on:
     paths:
       - "apk-unpacked/assets/**"
       - "tools/browser_smoke_test.mjs"
+      - "docs/PROJECT_HANDOFF.md"
       - ".github/workflows/browser-preview.yml"
   workflow_dispatch:
 
@@ -21,7 +22,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: feature/theme-system-v1
+          ref: ${{ github.sha }}
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
