@@ -1526,3 +1526,17 @@ Workflow run **51261034305** завершён со статусом success; job
 - Документ процедуры обновлён: `docs/SCREENSHOT_TOGGLE_SIGNING_AND_DEVICE_TEST.md`.
 - Предыдущую запись о недоступности/утрате исходного ключа считать устаревшей и заменённой этим подтверждением.
 - Следующие шаги: скачать unsigned artifact workflow run `51841017124`, выполнить signing helper на OpenClaw host, затем read-only preflight на подключённом Android. Не устанавливать до успешного preflight, свежей проверенной резервной копии и отдельного подтверждения владельца. Установка/проверка на устройстве ещё не выполнялась.
+
+### Повторная проверка Browser smoke и CI — 2026-12-26
+
+- Фактический HEAD до исправления CI: `f6e8b08bd288fda18a917c91ad7b708bafe4b88e`; ветка `feature/theme-system-v1`, PR #1 открыт.
+- На этом SHA успешно завершились:
+  - `Build preview APK`, run `51851432107`;
+  - `Build native screenshot permission APK`, run `51851432091`;
+  - `Validate theme catalog`, run `51851435899`.
+- Browser smoke на SHA `f6e8b08` не запускался. Последний успешный Browser preview run `51840625292` был привязан к SHA `96b1f9aebf2148242682dd20962b12f6d5a0dc52`, поэтому его нельзя выдавать за тест текущего коммита.
+- Логи предыдущего Browser smoke run `51840625292`: оба job (`browser-smoke`, `deploy-pages`) завершились success. В тесте прошли проверки статистики, меню, каталога тем, sticker mall, настроек, encrypted backup restore в disposable browser profile и основной сценарий запуска/создания/редактирования/сохранения записи. Наблюдались только некритичные предупреждения: первый curl до старта локального сервера получил connection refused, затем сервер поднялся; Node сообщил deprecation warning для `punycode` и предупреждение о Node.js 20 в сторонних Actions. Ошибок теста не зафиксировано.
+- Найдена причина пропуска smoke для `f6e8b08`: workflow `.github/workflows/browser-preview.yml` имел path-фильтр только на `apk-unpacked/assets/**`, `tools/browser_smoke_test.mjs` и собственный YAML. Коммит с изменениями signing helper не удовлетворял фильтру. Кроме того, checkout был привязан к имени ветки, а не к SHA события.
+- Исправлен workflow, commit `3ae60d3c893a346f2af7ea5e7e4210e88b92e2d5`: добавлен `docs/PROJECT_HANDOFF.md` в path-фильтр, а оба checkout шага используют `${{ github.sha }}`, чтобы проверять именно коммит, вызвавший запуск. Сохранён ручной `workflow_dispatch`.
+- Обновление этого handoff намеренно входит в path-фильтр и должно инициировать Browser smoke на следующем HEAD. Результат нового запуска нужно подтвердить по GitHub Actions; до этого smoke для новых SHA считать ожидающим, а не успешным.
+- В рамках этой проверки не выполнялись действия с телефоном, APK installation, пользовательскими резервными копиями или данными приложения.
