@@ -1451,7 +1451,13 @@ try {
   const legacyHtmlMarker = "<p>legacy plaintext migration marker</p>";
   await page.evaluate(async marker => {
     const row = (await window.VDB.Entries.rawAll())[0];
-    row.html = marker; // reproduce a row written by the previous encryption schema
+    const opened = await window.VDB.Entries.get(row.id);
+    delete opened.html; // previous schema did not include html in its AES-GCM payload
+    const crypt = await window.VDB.CryptoBox.get();
+    const raw = await window.VDB.CryptoBox.unwrapDek(crypt.wrappers.pin, "4826");
+    const key = await window.VDB.CryptoBox.dekKeyFromRaw(raw);
+    const legacyRow = await window.VDB.CryptoBox.sealRecord(opened, key);
+    legacyRow.html = marker; // reproduce the historical plaintext metadata leak
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open("veda_diary");
       request.onsuccess = () => resolve(request.result);
@@ -1459,7 +1465,7 @@ try {
     });
     await new Promise((resolve, reject) => {
       const tx = db.transaction("entries", "readwrite");
-      tx.objectStore("entries").put(row);
+      tx.objectStore("entries").put(legacyRow);
       tx.oncomplete = resolve;
       tx.onerror = () => reject(tx.error);
       tx.onabort = () => reject(tx.error);
