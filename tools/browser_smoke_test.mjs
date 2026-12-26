@@ -2702,6 +2702,24 @@ try {
   assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), false,
     "focus loss beyond the configured timeout must clear the in-memory key");
 
+  // If the auto-lock timeout cannot be read after focus loss, fail closed.
+  await drawPattern("#lock-pat-grid-unlock", expectedPattern);
+  await securityPage.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
+  await securityPage.evaluate(() => {
+    const settings = window.VDB.Settings;
+    const original = settings.get.bind(settings);
+    window.__originalAutoLockGet = original;
+    settings.set("lock_auto_min", 1);
+    settings.get = key => key === "lock_auto_min"
+      ? Promise.reject(new Error("injected auto-lock setting read failure")) : original(key);
+    window.dispatchEvent(new Event("blur"));
+    window.dispatchEvent(new Event("focus"));
+  });
+  await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), false,
+    "failure to read auto-lock policy after focus loss must clear the in-memory key");
+  await securityPage.evaluate(() => { window.VDB.Settings.get = window.__originalAutoLockGet; });
+
   // Cold reload must not restore a session key from persistent storage.
   await securityPage.reload({ waitUntil: "domcontentloaded" });
   await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
@@ -2894,6 +2912,67 @@ try {
     "overlapping secret-answer submission must not run a second credential check or increment");
 
   await pinPage.close();
+
+  // Two pages in one browser context share IndexedDB: a stale successful
+  // credential check must not clear a failure committed by the other tab.
+  const sharedContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const tabA = await sharedContext.newPage();
+  const tabB = await sharedContext.newPage();
+  await Promise.all([tabA, tabB].map(tab =>
+    tab.goto("http://127.0.0.1:4173/?preview=1", { waitUntil: "domcontentloaded" })));
+  await Promise.all([tabA, tabB].map(tab => tab.waitForFunction(() =>
+    window.VDB && window.VDB.Settings && window.VDB.Settings.getLockAttemptState,
+    null, { timeout: 20000 })));
+  const staleSuccess = await tabA.evaluate(async () => {
+    await window.VDB.Settings.clearLockAttempts();
+    const snapshot = await window.VDB.Settings.getLockAttemptState();
+    return snapshot.revision;
+  });
+  await tabB.evaluate(async () => {
+    await window.VDB.Settings.recordLockAttemptFailure(Date.now());
+  });
+  const staleCompletion = await tabA.evaluate(async revision =>
+    window.VDB.Settings.completeLockAttemptSuccess(revision, Date.now()), staleSuccess);
+  assert.equal(staleCompletion.ok, false,
+    "a successful credential check based on a stale cross-tab snapshot must not reset newer failures");
+  assert.equal(staleCompletion.failures, 1,
+    "the other tab's failed attempt must remain counted after stale success completion");
+  const sharedAfterRace = await tabB.evaluate(() => window.VDB.Settings.getLockAttemptState());
+  assert.equal(sharedAfterRace.failures, 1,
+    "both tabs must observe the same persisted lockout counter");
+
+  // If the other tab reaches the fifth failure while a correct PIN is being
+  // verified, the stale success must not erase the active cooldown.
+  await tabA.evaluate(async () => {
+    await window.VDB.Settings.clearLockAttempts();
+    for (let i = 0; i < 4; i++) await window.VDB.Settings.recordLockAttemptFailure(Date.now());
+  });
+  const preCooldownSnapshot = await tabA.evaluate(() => window.VDB.Settings.getLockAttemptState());
+  await tabB.evaluate(() => window.VDB.Settings.recordLockAttemptFailure(Date.now()));
+  const cooldownRace = await tabA.evaluate(async revision =>
+    window.VDB.Settings.completeLockAttemptSuccess(revision, Date.now()), preCooldownSnapshot.revision);
+  assert.equal(cooldownRace.ok, false,
+    "a correct credential verified before another tab's fifth failure must not bypass cooldown");
+  assert.ok(cooldownRace.until > Date.now(),
+    "the cross-tab fifth failure must retain its cooldown deadline");
+  assert.equal(cooldownRace.failures, 5,
+    "the fifth cross-tab failure must remain in the shared counter");
+
+  // When the successful reset commits first, a later failure must increment
+  // from the reset state instead of being overwritten by a stale clear.
+  await tabA.evaluate(async () => {
+    await window.VDB.Settings.clearLockAttempts();
+    await window.VDB.Settings.recordLockAttemptFailure(Date.now());
+  });
+  const successFirstSnapshot = await tabA.evaluate(() => window.VDB.Settings.getLockAttemptState());
+  const successFirst = await tabA.evaluate(async revision =>
+    window.VDB.Settings.completeLockAttemptSuccess(revision, Date.now()), successFirstSnapshot.revision);
+  assert.equal(successFirst.ok, true, "an unchanged limiter revision should permit successful reset");
+  await tabB.evaluate(() => window.VDB.Settings.recordLockAttemptFailure(Date.now()));
+  const failureAfterSuccess = await tabA.evaluate(() => window.VDB.Settings.getLockAttemptState());
+  assert.equal(failureAfterSuccess.failures, 1,
+    "a failure committed after a successful reset must be preserved");
+  await sharedContext.close();
 
   // Pattern entry uses the same fail-closed guard when IndexedDB writes fail.
   await securityPage.reload({ waitUntil: "domcontentloaded" });
