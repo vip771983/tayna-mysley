@@ -28,7 +28,7 @@
   const PBKDF2_ITERATIONS = 120000;
   const KEYCHECK_PLAIN = "mindlog-keycheck-v1";
   const CRYPTO_SETTING = "lock_crypto";
-  const SENSITIVE_FIELDS = ["text", "blocks", "topic", "photos", "voice"];
+  const SENSITIVE_FIELDS = ["text", "blocks", "topic", "photos", "voice", "html"];
   const ENC_META_FIELDS = ["enc", "v", "iv", "ct"];
 
   // v0.53: код восстановления — Crockford base32 (без I, L, O, U), 5 групп по 4 = 20 симв. (~100 бит)
@@ -76,6 +76,129 @@
     },
     async set(key, value) {
       await tx(SETTINGS_STORE, "readwrite", (s) => s.put(value, key));
+    },
+    // Snapshot the shared limiter in one readonly transaction. revision changes
+    // on every failure/reset, allowing a successful credential check to detect
+    // attempts committed by another tab while its crypto verification was running.
+    async getLockAttemptState() {
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction(SETTINGS_STORE, "readonly");
+        const s = t.objectStore(SETTINGS_STORE);
+        const result = { failures: 0, until: 0, revision: 0 };
+        const keys = ["lock_attempt_failures", "lock_attempt_until", "lock_attempt_revision"];
+        keys.forEach((key, index) => {
+          const request = s.get(key);
+          request.onsuccess = () => {
+            const value = Number(request.result) || 0;
+            if (index === 0) result.failures = value;
+            else if (index === 1) result.until = value;
+            else result.revision = value;
+          };
+          request.onerror = () => { try { t.abort(); } catch (e) { /* transaction already inactive */ } };
+        });
+        t.oncomplete = () => resolve(result);
+        t.onerror = () => reject(t.error || new Error("Lockout state read failed"));
+        t.onabort = () => reject(t.error || new Error("Lockout state read aborted"));
+      });
+    },
+    // Atomic read-modify-write for the shared credential lockout. IndexedDB
+    // serializes readwrite transactions on this store, including across tabs.
+    async recordLockAttemptFailure(now) {
+      const timestamp = Number(now) || Date.now();
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction(SETTINGS_STORE, "readwrite");
+        const s = t.objectStore(SETTINGS_STORE);
+        let result = null;
+        const request = s.get("lock_attempt_failures");
+        const revisionRequest = s.get("lock_attempt_revision");
+        let failures = null, revision = null;
+        const commit = () => {
+          if (failures === null || revision === null) return;
+          failures += 1;
+          revision += 1;
+          let until = 0;
+          if (failures >= 5) {
+            const tier = Math.floor((failures - 5) / 5);
+            const delay = Math.min(15 * 60 * 1000, 30 * 1000 * Math.pow(2, tier));
+            until = timestamp + delay;
+          }
+          s.put(failures, "lock_attempt_failures");
+          s.put(until, "lock_attempt_until");
+          s.put(revision, "lock_attempt_revision");
+          result = { failures, until, revision };
+        };
+        request.onsuccess = () => { failures = Number(request.result) || 0; commit(); };
+        revisionRequest.onsuccess = () => { revision = Number(revisionRequest.result) || 0; commit(); };
+        request.onerror = () => { try { t.abort(); } catch (e) { /* transaction already inactive */ } };
+        revisionRequest.onerror = () => { try { t.abort(); } catch (e) { /* transaction already inactive */ } };
+        t.oncomplete = () => resolve(result);
+        t.onerror = () => reject(t.error || new Error("Lockout transaction failed"));
+        t.onabort = () => reject(t.error || new Error("Lockout transaction aborted"));
+      });
+    },
+    // Clear only if no other tab has recorded an attempt since the caller's
+    // snapshot. A stale successful check must never erase a newer failure.
+    async completeLockAttemptSuccess(expectedRevision, now) {
+      const timestamp = Number(now) || Date.now();
+      const expected = Number(expectedRevision) || 0;
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction(SETTINGS_STORE, "readwrite");
+        const s = t.objectStore(SETTINGS_STORE);
+        let currentRevision = null, until = null, failures = null, result = null;
+        const commit = () => {
+          if (currentRevision === null || until === null || failures === null) return;
+          if (currentRevision !== expected || until > timestamp) {
+            result = { ok: false, failures, until, revision: currentRevision };
+            return;
+          }
+          const revision = currentRevision + 1;
+          s.put(0, "lock_attempt_failures");
+          s.put(0, "lock_attempt_until");
+          s.put(revision, "lock_attempt_revision");
+          result = { ok: true, failures: 0, until: 0, revision };
+        };
+        const requests = [
+          s.get("lock_attempt_revision"),
+          s.get("lock_attempt_until"),
+          s.get("lock_attempt_failures"),
+        ];
+        requests.forEach((request, index) => {
+          request.onsuccess = () => {
+            const value = Number(request.result) || 0;
+            if (index === 0) currentRevision = value;
+            else if (index === 1) until = value;
+            else failures = value;
+            commit();
+          };
+          request.onerror = () => { try { t.abort(); } catch (e) { /* transaction already inactive */ } };
+        });
+        t.oncomplete = () => resolve(result);
+        t.onerror = () => reject(t.error || new Error("Lockout success transaction failed"));
+        t.onabort = () => reject(t.error || new Error("Lockout success transaction aborted"));
+      });
+    },
+    // Test/setup utility; production unlocks use revision-checked completion above.
+    async clearLockAttempts() {
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction(SETTINGS_STORE, "readwrite");
+        const s = t.objectStore(SETTINGS_STORE);
+        let revision = 0;
+        const request = s.get("lock_attempt_revision");
+        request.onsuccess = () => {
+          revision = (Number(request.result) || 0) + 1;
+          s.put(0, "lock_attempt_failures");
+          s.put(0, "lock_attempt_until");
+          s.put(revision, "lock_attempt_revision");
+        };
+        request.onerror = () => { try { t.abort(); } catch (e) { /* transaction already inactive */ } };
+        t.oncomplete = () => resolve(revision);
+        t.onerror = () => reject(t.error || new Error("Lockout reset failed"));
+        t.onabort = () => reject(t.error || new Error("Lockout reset aborted"));
+      });
     },
     async del(key) {
       await tx(SETTINGS_STORE, "readwrite", (s) => s.delete(key));
@@ -386,6 +509,41 @@
       await tx(ENTRIES_STORE, "readwrite", (s) => { stored.forEach((r) => s.put(r)); });
       return stored.length;
     },
+    // Полная замена набора записей одной транзакцией. Сначала готовим и (если нужно)
+    // шифруем весь набор в памяти; затем clear + put выполняются атомарно. Если
+    // подготовка или запись завершается ошибкой, прежний набор остаётся в IndexedDB.
+    async replaceAll(records) {
+      await guardLockedWrite();
+      const stored = [];
+      for (const rec of records || []) {
+        stored.push(_key ? await sealRecord(Object.assign({}, rec), _key) : Object.assign({}, rec));
+      }
+      const db = await open();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction(ENTRIES_STORE, "readwrite");
+        const s = t.objectStore(ENTRIES_STORE);
+        let settled = false;
+        const fail = (err) => {
+          if (settled) return;
+          settled = true;
+          reject(err || new Error("Не удалось заменить записи"));
+        };
+        t.oncomplete = () => {
+          if (settled) return;
+          settled = true;
+          resolve(stored.length);
+        };
+        t.onerror = () => fail(t.error);
+        t.onabort = () => fail(t.error);
+        try {
+          s.clear();
+          stored.forEach((r) => s.put(r));
+        } catch (e) {
+          try { t.abort(); } catch (_) { /* transaction may already be inactive */ }
+          fail(e);
+        }
+      });
+    },
 
     // --- миграция (готовим заранее, пишем одной транзакцией entries+settings) ---
     async buildSealed(key) {
@@ -414,6 +572,24 @@
         out.push(await sealRecord(await openRecord(r, oldKey), newKey));
       }
       return out;
+    },
+    // Older encrypted records may have sensitive fields added after their original
+    // encryption (for example rich-text html). Move those legacy plaintext fields
+    // into the AES-GCM payload without changing record IDs or public metadata.
+    async resealLegacySensitiveFields() {
+      if (!_key) throw new Error("Дневник заблокирован");
+      const rows = await rawAll();
+      const migrated = [];
+      for (const row of rows) {
+        if (!row || !row.enc) continue;
+        const hasPlaintextSensitiveField = SENSITIVE_FIELDS.some((field) =>
+          Object.prototype.hasOwnProperty.call(row, field)
+        );
+        if (!hasPlaintextSensitiveField) continue;
+        migrated.push(await sealRecord(await openRecord(row, _key), _key));
+      }
+      if (migrated.length) await Entries.commit(migrated, null);
+      return migrated.length;
     },
     async commit(records, settingsPairs) {
       const db = await open();

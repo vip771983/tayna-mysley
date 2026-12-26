@@ -1,0 +1,30 @@
+name: Inspect screenshots APK auth
+
+on:
+  push:
+    branches:
+      - feature/theme-system-v1
+    paths:
+      - "tools/inspect_screenshots_apk_auth.py"
+      - "release/Tayna-mysley-0.95-screenshots.apk"
+      - ".github/workflows/inspect-screenshots-apk-auth.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Inspect exact APK
+        run: python3 tools/inspect_screenshots_apk_auth.py
+      - name: Upload inspection report
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-apk-auth-inspection
+          path: build/screenshots-apk-auth-inspection.md
+          if-no-files-found: error
+          retention-days: 30

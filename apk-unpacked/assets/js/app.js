@@ -27,6 +27,7 @@
     tags: $("screen-tags"),       // v0.86 (Этап B, п.4): «Теги» (их TagSettingActivity)
     tag: $("screen-tag"),         // v0.86 (Этап B, п.4): тег — записи/переименование/удаление
     quote: $("screen-quote"),         // v0.89: «Цитата дня» + избранное
+    question: $("screen-question"),   // v0.92: «Вопрос дня» + избранное
     onthisday: $("screen-onthisday"), // v0.89: «В этот день» (записи этого дня в прошлые годы)
   };
 
@@ -52,11 +53,49 @@
   };
   let REM = Object.assign({}, REM_DEFAULT);   // п.1–2: настройки напоминаний
 
-  const PROMPTS = [
-    "Как прошёл твой день?",
-    "За что ты сегодня благодарен?",
-    "Что тебя сегодня удивило?",
+  // Собственный локальный каталог вопросов: один вопрос на дату, без сетевых запросов.
+  const DAILY_QUESTIONS = [
+    { id: "day-01", category: "day", text: "Какой момент сегодняшнего дня хочется сохранить в памяти?" },
+    { id: "day-02", category: "day", text: "Что сегодня оказалось важнее, чем ты ожидал?" },
+    { id: "day-03", category: "day", text: "Что сегодня получилось лучше, чем вчера?" },
+    { id: "day-04", category: "day", text: "Какое небольшое событие изменило настроение сегодня?" },
+    { id: "day-05", category: "day", text: "Что сегодня забрало больше всего сил и почему?" },
+    { id: "day-06", category: "day", text: "Как бы ты описал сегодняшний день одним предложением?" },
+    { id: "gratitude-01", category: "gratitude", text: "За что ты сегодня особенно благодарен?" },
+    { id: "gratitude-02", category: "gratitude", text: "Кто помог тебе в последнее время, даже небольшим поступком?" },
+    { id: "gratitude-03", category: "gratitude", text: "Какая привычная вещь делает твою жизнь лучше?" },
+    { id: "gratitude-04", category: "gratitude", text: "Какую возможность ты сейчас ценишь больше всего?" },
+    { id: "gratitude-05", category: "gratitude", text: "Что хорошего произошло благодаря другому человеку?" },
+    { id: "gratitude-06", category: "gratitude", text: "Что в себе ты можешь сегодня поблагодарить?" },
+    { id: "goals-01", category: "goals", text: "Какой один шаг приблизит тебя к важной цели?" },
+    { id: "goals-02", category: "goals", text: "Чему ты хочешь научиться в ближайший месяц?" },
+    { id: "goals-03", category: "goals", text: "На что стоит перестать тратить время ради своих целей?" },
+    { id: "goals-04", category: "goals", text: "Как будет выглядеть твой обычный день, когда цель будет достигнута?" },
+    { id: "goals-05", category: "goals", text: "Какую задачу ты откладываешь и с чего можно начать?" },
+    { id: "goals-06", category: "goals", text: "Какой результат за последнюю неделю заслуживает признания?" },
+    { id: "emotions-01", category: "emotions", text: "Какое чувство чаще всего сопровождало тебя сегодня?" },
+    { id: "emotions-02", category: "emotions", text: "Что помогает тебе восстановить внутреннее равновесие?" },
+    { id: "emotions-03", category: "emotions", text: "Какую эмоцию ты обычно скрываешь от окружающих?" },
+    { id: "emotions-04", category: "emotions", text: "Что сейчас вызывает у тебя беспокойство?" },
+    { id: "emotions-05", category: "emotions", text: "В какой ситуации ты чувствуешь себя наиболее спокойно?" },
+    { id: "emotions-06", category: "emotions", text: "Что тебе хотелось бы разрешить себе чувствовать без оценки?" },
+    { id: "relationships-01", category: "relationships", text: "С кем тебе давно хочется поговорить по-настоящему?" },
+    { id: "relationships-02", category: "relationships", text: "Какой поступок близкого человека ты особенно ценишь?" },
+    { id: "relationships-03", category: "relationships", text: "Как ты обычно показываешь людям, что они тебе важны?" },
+    { id: "relationships-04", category: "relationships", text: "Какие границы помогают тебе сохранять хорошие отношения?" },
+    { id: "relationships-05", category: "relationships", text: "За что тебе хотелось бы поблагодарить близкого человека?" },
+    { id: "relationships-06", category: "relationships", text: "Какой совместный момент ты хотел бы повторить?" },
+    { id: "memories-01", category: "memories", text: "Какое воспоминание до сих пор вызывает у тебя улыбку?" },
+    { id: "memories-02", category: "memories", text: "Какой совет из прошлого оказался полезнее всего?" },
+    { id: "memories-03", category: "memories", text: "Какое место связано у тебя с ощущением дома?" },
+    { id: "memories-04", category: "memories", text: "Какое своё прежнее решение ты сегодня понимаешь лучше?" },
+    { id: "memories-05", category: "memories", text: "Какой день из прошлого ты хотел бы пережить ещё раз?" },
+    { id: "memories-06", category: "memories", text: "Что из детства ты хотел бы сохранить во взрослой жизни?" },
   ];
+  const QUESTION_CATEGORIES = {
+    day: "День", gratitude: "Благодарность", goals: "Цели",
+    emotions: "Эмоции", relationships: "Отношения", memories: "Воспоминания",
+  };
   // Эмодзи-паки (витрина «Стиль настроения»). Значение в записи: «moodN»/«<pack>-N».
   // Обычные (free, базовые; 10-й — ord-10) + Природа (free); остальные — Pro.
   const PACKS = [
@@ -245,7 +284,7 @@ function emojiImgHtml(emoji, cls) {
   // templates) над account. Открытие: выезд справа (translateX 100%→0),
   // закрытие: уезд вправо. Android-back = history.back → popstate.
   // v0.57: + profile; v0.86: + tags; v0.89: + quote / onthisday (тоже поверх «Моё»)
-  const NAV_SUB = ["stats", "achieve", "templates", "profile", "tags", "quote", "onthisday"];
+  const NAV_SUB = ["stats", "achieve", "templates", "profile", "tags", "quote", "question", "onthisday"];
 
   // ===============================================================================
   // v0.92 (СТРУКТУРА СОГЛАСОВАНА АЛЕКСЕЕМ, 09.10): ЕДИНОЕ ДЕРЕВО МЕНЮ
@@ -822,7 +861,14 @@ function emojiImgHtml(emoji, cls) {
   function skinApplied() { return document.documentElement.hasAttribute("data-content-skin"); }
 
   // применили/сбросили скин — перерисовываем фоны (скин применяется асинхронно, после catalog)
-  window.addEventListener("mindlog-skin-change", () => { applyFeedHero(); applyDrawerHero(); });
+  window.addEventListener("mindlog-skin-change", (ev) => {
+    applyFeedHero();
+    applyDrawerHero();
+    const detail = ev && ev.detail ? ev.detail : {};
+    if (detail.userInitiated && detail.changed) {
+      incFact("facts_theme").catch(() => { /* theme application must not be blocked by achievement stats */ });
+    }
+  });
   window.addEventListener("mindlog-content-ready", () => { applyFeedHero(); applyDrawerHero(); });
 
   const THEME_ART = {
@@ -1009,25 +1055,26 @@ function emojiImgHtml(emoji, cls) {
         if (t) { await Token.set(t); token = t; }
       } catch (e) { /* ignore */ }
     }
-    if (!token) {
-      // ВРЕМЕННО (тест Алексея 05.09): режим без авторизации — сервер с
-      // DIARY_AUTH_DISABLED=1 отвечает на /api/auth/mode {noauth:true} и /me без
-      // токена → входим сразу. Иначе — обычный экран входа (без лишнего 401).
-      try {
-        const m = await API.mode();
-        if (m && m.noauth) {
-          const u = await API.me("");
-          if (u && u.id) {
-            currentUser = u;
-            const saved = await Settings.get("lang");
-            if (saved && LANGS[saved]) currentLang = saved;
-            applyLangUi();
-            if (!saved) { navResetBase("lang"); return; }
-            showHome();
-            return;
-          }
+
+    // Сначала проверяем режим сервера. Если включён гостевой вход,
+    // старый/просроченный сохранённый токен не должен блокировать запуск.
+    try {
+      const m = await API.mode();
+      if (m && m.noauth === true) {
+        const u = await API.me("");
+        if (u && u.id) {
+          currentUser = u;
+          const saved = await Settings.get("lang");
+          if (saved && LANGS[saved]) currentLang = saved;
+          applyLangUi();
+          if (!saved) { navResetBase("lang"); return; }
+          showHome();
+          return;
         }
-      } catch (e) { /* сетевая ошибка — обычный вход */ }
+      }
+    } catch (e) { /* при недоступности режима пробуем обычный токен */ }
+
+    if (!token) {
       navResetBase("auth");
       return;
     }
@@ -1076,53 +1123,6 @@ function emojiImgHtml(emoji, cls) {
     toast("Вы вышли");
   }
 
-  // ---------------------------------------------------------------- Telegram «по кнопке»
-  let tgPollTimer = null;
-
-  async function telegramStart() {
-    authError(null);
-    const btn = $("btn-tg-start");
-    btn.disabled = true;
-    try {
-      const res = await API.telegramStart();
-      const url = res.url || "";
-      if (window.VedaBridge && window.VedaBridge.openUrl) {
-        window.VedaBridge.openUrl(url);
-      } else {
-        window.open(url, "_blank", "noopener");
-      }
-      pollTelegramStatus(res.state, 0);
-    } catch (e) {
-      authError("Не удалось начать вход: " + (e.message || e));
-      btn.disabled = false;
-    }
-  }
-
-  async function pollTelegramStatus(state, attempt) {
-    clearTimeout(tgPollTimer);
-    if (!state) return;
-    if (attempt >= 120) {
-      $("btn-tg-start").disabled = false;
-      authError("Время ожидания истекло. Попробуйте ещё раз.");
-      return;
-    }
-    try {
-      const res = await API.telegramStatus(state);
-      if (res && res.status === "ready") {
-        $("btn-tg-start").disabled = false;
-        authError(null);
-        await setToken(res.token);
-        toast("Вход выполнен");
-        return;
-      }
-    } catch (e) {
-      $("btn-tg-start").disabled = false;
-      if (String(e.message || "").includes("already used")) return;
-      if (attempt % 6 === 0) authError("Ожидаем подтверждение в Telegram…");
-    }
-    tgPollTimer = setTimeout(() => pollTelegramStatus(state, attempt + 1), 1000);
-  }
-
   // ---------------------------------------------------------------- OAuth (Яндекс)
   async function oauthStart(provider) {
     authError(null);
@@ -1163,7 +1163,7 @@ function emojiImgHtml(emoji, cls) {
   function computeStreak(entries) {
     const days = new Set();
     entries.forEach((e) => {
-      const k = e && e.date ? e.date : (e && e.created_at ? dateKey(new Date(e.created_at)) : null);
+      const k = entryDayKey(e);
       if (k) days.add(k);
     });
     let streak = 0;
@@ -1602,6 +1602,7 @@ function emojiImgHtml(emoji, cls) {
     const entries = orderFeed(feedSearch(all, FEED.query), FEED.sort);
     list.innerHTML = "";
     applyQuoteCard();   // v0.89 п.4: карточка «Цитата дня» — та же цитата дня, что на #screen-quote
+    applyQuestionCard(); // v0.92: локальный «Вопрос дня» и состояние избранного
     renderFeedOtd();    // v0.91 (п.6): блок «В этот день», если есть записи этого дня в прошлые годы
     // пустое состояние: при активном поиске текст другой (нет совпадений)
     if (empty) {
@@ -1912,7 +1913,18 @@ function emojiImgHtml(emoji, cls) {
 
   // ---------------------------------------------------------------- статистика настроения
   function entryDayKey(e) {
-    return e && e.date ? e.date : (e && e.created_at ? dateKey(new Date(e.created_at)) : null);
+    if (!e) return null;
+    const raw = typeof e.date === "string" ? e.date.trim() : "";
+    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+      const parts = raw.split("-").map(Number);
+      const parsed = new Date(parts[0], parts[1] - 1, parts[2]);
+      if (parsed.getFullYear() === parts[0] &&
+          parsed.getMonth() === parts[1] - 1 &&
+          parsed.getDate() === parts[2]) return raw;
+    }
+    if (!e.created_at) return null;
+    const created = new Date(e.created_at);
+    return Number.isFinite(created.getTime()) ? dateKey(created) : null;
   }
 
   async function openStats() {
@@ -1920,27 +1932,222 @@ function emojiImgHtml(emoji, cls) {
     navOpen("stats");
   }
 
-  async function renderStats(days) {
+  // Статистика использует дату самой записи (e.date), а created_at — только fallback
+  // для старых записей без date. Периоды считаются календарными днями, включая сегодня.
+  function statsEntryDayKey(e) {
+    if (!e) return null;
+    if (typeof e.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.date)) return e.date;
+    const stamp = Number(e.created_at);
+    return Number.isFinite(stamp) && stamp > 0 ? dateKey(new Date(stamp)) : null;
+  }
+
+  let statsCalendarMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  let statsSelectedDay = null;
+  let statsSelectedMood = null;
+
+  function renderStatsCalendar(entries) {
+    const grid = $("stats-calendar-grid"), title = $("stats-calendar-title"), dayPanel = $("stats-day-entries");
+    if (!grid || !title || !dayPanel) return;
+    const year = statsCalendarMonth.getFullYear(), month = statsCalendarMonth.getMonth();
+    title.textContent = new Intl.DateTimeFormat("ru-RU", { month: "long", year: "numeric" }).format(statsCalendarMonth);
+    const byDay = {}, today = dateKey(new Date());
+    entries.forEach((entry) => {
+      const key = statsEntryDayKey(entry);
+      if (!key || key > today || key.slice(0, 7) !== year + "-" + String(month + 1).padStart(2, "0")) return;
+      byDay[key] = (byDay[key] || 0) + 1;
+    });
+    grid.innerHTML = "";
+    const first = new Date(year, month, 1), offset = (first.getDay() + 6) % 7;
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    for (let i = 0; i < offset; i++) {
+      const blank = document.createElement("span"); blank.className = "stats-calendar-blank";
+      blank.setAttribute("aria-hidden", "true"); grid.appendChild(blank);
+    }
+    for (let day = 1; day <= daysInMonth; day++) {
+      const key = year + "-" + String(month + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0");
+      const count = byDay[key] || 0, button = document.createElement("button");
+      button.type = "button";
+      button.className = "stats-calendar-day" + (count ? " has-entries level-" + Math.min(4, count) : "") + (key === today ? " today" : "") + (key === statsSelectedDay ? " selected" : "");
+      button.textContent = String(day); button.dataset.date = key; button.dataset.count = String(count);
+      button.setAttribute("aria-label", key + ": " + count + " " + plural(count, ["запись", "записи", "записей"]));
+      button.disabled = key > today;
+      button.addEventListener("click", () => { statsSelectedDay = key; renderStatsCalendar(entries); });
+      grid.appendChild(button);
+    }
+    const monthKey = year + "-" + String(month + 1).padStart(2, "0");
+    const selected = statsSelectedDay && statsSelectedDay.slice(0, 7) === monthKey ? statsSelectedDay : null;
+    dayPanel.innerHTML = "";
+    if (!selected) {
+      dayPanel.innerHTML = '<div class="stats-day-empty">Выберите день, чтобы посмотреть записи.</div>';
+      return;
+    }
+    const matches = entries.filter((entry) => statsEntryDayKey(entry) === selected)
+      .sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0));
+    const heading = document.createElement("div");
+    heading.className = "stats-day-heading";
+    heading.textContent = formatDayLabel(selected) + " · " + matches.length + " " + plural(matches.length, ["запись", "записи", "записей"]);
+    dayPanel.appendChild(heading);
+    if (!matches.length) {
+      const empty = document.createElement("div"); empty.className = "stats-day-empty";
+      empty.textContent = "В этот день записей нет."; dayPanel.appendChild(empty); return;
+    }
+    matches.forEach((entry) => {
+      const button = document.createElement("button"); button.type = "button";
+      button.className = "stats-day-entry";
+      button.textContent = entry.topic || (entry.text || "").trim().slice(0, 72) || "Запись без заголовка";
+      button.addEventListener("click", () => openDetail(entry.id));
+      dayPanel.appendChild(button);
+    });
+  }
+
+  function renderStatsTrends(entries, cutoffKey, today, selected) {
+    const timeline = $("stats-mood-timeline"), frequent = $("stats-frequent-moods");
+    if (!timeline || !frequent) return;
+    const days = selected === "all" ? 30 : Number(selected);
+    const note = $("stats-trends-note");
+    if (note) note.textContent = selected === "all"
+      ? "Лента показывает последние 30 дней; частые настроения рассчитаны за всё время."
+      : "Лента и частые настроения за последние " + days + " " + plural(days, ["день", "дня", "дней"]) + ".";
+    const start = new Date();
+    start.setHours(12, 0, 0, 0);
+    start.setDate(start.getDate() - (days - 1));
+    const startKey = dateKey(start);
+    const byDay = {};
+    const totals = {};
+    entries.forEach((entry) => {
+      const key = statsEntryDayKey(entry), mood = entry && typeof entry.mood === "string" ? entry.mood : "";
+      if (!key || key > today || (cutoffKey && key < cutoffKey)) return;
+      if (mood) totals[mood] = (totals[mood] || 0) + 1;
+      if (key < startKey) return;
+      if (!byDay[key]) byDay[key] = {};
+      if (mood) byDay[key][mood] = (byDay[key][mood] || 0) + 1;
+    });
+    timeline.innerHTML = "";
+    timeline.dataset.days = String(days);
+    for (let offset = days - 1; offset >= 0; offset--) {
+      const d = new Date();
+      d.setHours(12, 0, 0, 0);
+      d.setDate(d.getDate() - offset);
+      const key = dateKey(d), moodCounts = byDay[key] || {};
+      const ranked = Object.keys(moodCounts).sort((a, b) => moodCounts[b] - moodCounts[a] || a.localeCompare(b));
+      const dominant = ranked[0] || "";
+      const count = Object.values(moodCounts).reduce((sum, n) => sum + n, 0);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "stats-timeline-day" + (count ? " has-mood" : " no-mood");
+      button.dataset.date = key;
+      if (dominant) button.dataset.dominantMood = dominant;
+      button.title = key + " · " + count + " " + plural(count, ["запись с настроением", "записи с настроением", "записей с настроением"]) + (dominant ? " · чаще: " + dominant : "");
+      const icon = document.createElement("span");
+      icon.className = "stats-timeline-icon";
+      icon.innerHTML = dominant ? moodValueImg(dominant, "stats-timeline-img") : '<span class="stats-timeline-empty">—</span>';
+      const label = document.createElement("span");
+      label.className = "stats-timeline-label";
+      label.textContent = String(d.getDate());
+      const amount = document.createElement("span");
+      amount.className = "stats-timeline-count";
+      amount.textContent = count ? String(count) : "";
+      button.appendChild(icon); button.appendChild(label); button.appendChild(amount);
+      button.setAttribute("aria-label", key + (dominant ? ", преобладающее настроение " + dominant : ", без настроения") + ", записей с настроением: " + count);
+      button.addEventListener("click", () => {
+        statsCalendarMonth = new Date(d.getFullYear(), d.getMonth(), 1);
+        statsSelectedDay = key;
+        renderStatsCalendar(entries);
+        $("stats-calendar-card").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+      timeline.appendChild(button);
+    }
+    frequent.innerHTML = "";
+    const rankedMoods = Object.keys(totals).sort((a, b) => totals[b] - totals[a] || a.localeCompare(b)).slice(0, 5);
+    if (!rankedMoods.length) {
+      frequent.innerHTML = '<div class="stats-day-empty">За выбранный период записей с настроением нет.</div>';
+      return;
+    }
+    rankedMoods.forEach((mood) => {
+      const item = document.createElement("div");
+      item.className = "stats-frequent-item";
+      item.dataset.mood = mood;
+      const icon = document.createElement("span");
+      icon.className = "stats-frequent-icon";
+      icon.innerHTML = moodValueImg(mood, "stats-mood-emoji");
+      const name = document.createElement("span");
+      name.className = "stats-frequent-name";
+      name.textContent = /^mood\d+$/.test(mood) ? "Настроение " + mood.slice(4) : mood;
+      const count = document.createElement("b");
+      count.className = "stats-frequent-count";
+      count.textContent = String(totals[mood]);
+      item.appendChild(icon); item.appendChild(name); item.appendChild(count);
+      frequent.appendChild(item);
+    });
+  }
+
+  function renderStatsMoodEntries(entries, cutoffKey, today) {
+    const panel = $("stats-mood-entries");
+    if (!panel) return;
+    if (!statsSelectedMood) { panel.hidden = true; panel.innerHTML = ""; return; }
+    const matches = entries.filter((entry) => {
+      const key = statsEntryDayKey(entry), mood = entry && typeof entry.mood === "string" ? entry.mood : "";
+      if (!key || key > today || (cutoffKey && key < cutoffKey) || !mood) return false;
+      if (statsSelectedMood === "other") return !/^mood[1-9]$/.test(mood);
+      return mood === statsSelectedMood;
+    }).sort((a, b) => Number(b.created_at || 0) - Number(a.created_at || 0));
+    panel.hidden = false;
+    panel.innerHTML = "";
+    const head = document.createElement("div");
+    head.className = "stats-mood-head";
+    const title = document.createElement("div");
+    title.className = "stats-day-heading";
+    title.textContent = "Записи с этим настроением · " + matches.length;
+    const clear = document.createElement("button");
+    clear.type = "button"; clear.id = "stats-mood-clear"; clear.className = "stats-mood-clear"; clear.textContent = "Сбросить";
+    clear.addEventListener("click", () => { statsSelectedMood = null; panel.hidden = true; panel.innerHTML = ""; document.querySelectorAll("#stats-chart .stats-col").forEach((col) => col.classList.remove("selected")); });
+    head.appendChild(title); head.appendChild(clear); panel.appendChild(head);
+    if (!matches.length) {
+      const empty = document.createElement("div"); empty.className = "stats-day-empty";
+      empty.textContent = "В выбранном периоде таких записей нет."; panel.appendChild(empty); return;
+    }
+    matches.forEach((entry) => {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "stats-day-entry";
+      button.textContent = (entry.topic || (entry.text || "").trim().slice(0, 72) || "Запись без заголовка") + " · " + formatDayLabel(statsEntryDayKey(entry));
+      button.addEventListener("click", () => openDetail(entry.id));
+      panel.appendChild(button);
+    });
+  }
+
+  async function renderStats(period) {
+    const selected = String(period);
     document.querySelectorAll("#stats-seg .seg-btn").forEach((b) => {
-      b.classList.toggle("active", Number(b.dataset.days) === days);
+      b.classList.toggle("active", b.dataset.days === selected);
     });
     const entries = await Entries.all();
-    const cutoff = Date.now() - days * 86400000;
-    const counts = {};        // mood1..mood9 (картинки Алексея) → count
-    const otherCounts = {};   // эмодзи из групп «Стиля настроения» → count
+    renderStatsCalendar(entries);
+    const today = dateKey(new Date());
+    let cutoffKey = null;
+    if (selected !== "all") {
+      const days = Number(selected);
+      if (!Number.isInteger(days) || days < 1) return;
+      const start = new Date();
+      start.setHours(12, 0, 0, 0);
+      start.setDate(start.getDate() - (days - 1));
+      cutoffKey = dateKey(start);
+    }
+    const counts = {};        // mood1..mood9 → count
+    const otherCounts = {};   // emoji moods → count
     const daySet = new Set();
+    let total = 0;
     for (let i = 1; i <= 9; i++) counts["mood" + i] = 0;
     entries.forEach((e) => {
-      if (!e || !e.created_at || e.created_at < cutoff) return;
-      const k = entryDayKey(e);
-      if (k) daySet.add(k);
+      const k = statsEntryDayKey(e);
+      if (!k || k > today || (cutoffKey && k < cutoffKey)) return;
+      total++;
+      daySet.add(k);
       const m = e.mood;
       if (!m || typeof m !== "string") return;
-      if (/^mood\d+$/.test(m)) { if (counts[m] !== undefined) counts[m]++; }
+      if (/^mood\d+$/.test(m) && counts[m] !== undefined) counts[m]++;
       else otherCounts[m] = (otherCounts[m] || 0) + 1;
     });
 
-    const total = entries.reduce((s, e) => s + (e && e.created_at && e.created_at >= cutoff ? 1 : 0), 0);
     let top = null, topN = 0;
     for (let i = 1; i <= 9; i++) { if (counts["mood" + i] > topN) { topN = counts["mood" + i]; top = "mood" + i; } }
     Object.keys(otherCounts).forEach((m) => { if (otherCounts[m] > topN) { topN = otherCounts[m]; top = m; } });
@@ -1952,33 +2159,52 @@ function emojiImgHtml(emoji, cls) {
       "Записей: <b>" + total + "</b> · Активных дней: <b>" + daySet.size + "</b> · Самый частый: " +
       (top ? moodValueImg(top, "top-mood") : "—");
 
+    renderStatsTrends(entries, cutoffKey, today, selected);
     const chart = $("stats-chart");
     chart.innerHTML = "";
     for (let i = 1; i <= 9; i++) {
       const m = "mood" + i;
       const n = counts[m];
-      const col = document.createElement("div");
-      col.className = "stats-col";
+      const col = document.createElement("button");
+      col.type = "button";
+      col.className = "stats-col" + (statsSelectedMood === m ? " selected" : "");
+      col.dataset.mood = m;
+      col.disabled = n === 0;
+      col.setAttribute("aria-label", "Настроение " + i + ": " + n + " записей");
       const h = n > 0 ? Math.max(6, Math.round((n / max) * 100)) : 3;
       col.innerHTML =
         '<div class="stats-bar' + (n === 0 ? " zero" : "") + '" style="height:' + h + '%"></div>' +
         '<div class="stats-count">' + n + "</div>" +
         '<img class="stats-mood-img" src="' + assetUrl("assets/moods/" + m + ".png") + '" alt="mood' + i + '">';
+      col.addEventListener("click", () => {
+        statsSelectedMood = m;
+        chart.querySelectorAll(".stats-col").forEach((item) => item.classList.toggle("selected", item === col));
+        renderStatsMoodEntries(entries, cutoffKey, today);
+      });
       chart.appendChild(col);
     }
     if (othersTotal > 0) {
       // столбец «прочие»: сумма эмодзи из групп «Стиля настроения»
       const topOther = Object.keys(otherCounts).sort((a, b) => otherCounts[b] - otherCounts[a])[0];
-      const col = document.createElement("div");
-      col.className = "stats-col stats-other";
+      const col = document.createElement("button");
+      col.type = "button";
+      col.className = "stats-col stats-other" + (statsSelectedMood === "other" ? " selected" : "");
+      col.dataset.mood = "other";
+      col.setAttribute("aria-label", "Другие настроения: " + othersTotal + " записей");
       const h = Math.max(6, Math.round((othersTotal / max) * 100));
       col.innerHTML =
         '<div class="stats-bar" style="height:' + h + '%"></div>' +
         '<div class="stats-count">' + othersTotal + "</div>" +
         moodValueImg(topOther || "…", "stats-mood-emoji");
       col.title = "Эмодзи из групп настроения";
+      col.addEventListener("click", () => {
+        statsSelectedMood = "other";
+        chart.querySelectorAll(".stats-col").forEach((item) => item.classList.toggle("selected", item === col));
+        renderStatsMoodEntries(entries, cutoffKey, today);
+      });
       chart.appendChild(col);
     }
+    renderStatsMoodEntries(entries, cutoffKey, today);
   }
 
   // ---------------------------------------------------------------- достижения
@@ -1988,7 +2214,7 @@ function emojiImgHtml(emoji, cls) {
     { id: 3, icon: "💪", img: "assets/achievements/ach3.jpg", name: "Месяц привычки", desc: "Показывает, что ты регулярно возвращаешься к мыслям — это главная привычка", how: "Веди дневник 30 дней (суммарно за всё время).", done: "30 дней с записями позади 💪", btn: "Написать запись", val: (s) => s.days, goal: 30, check: (s) => s.days >= 30 },
     { id: 4, icon: "👑", img: "assets/achievements/ach4.jpg", name: "Ветеран мыслей", desc: "Показывает, что ты регулярно возвращаешься к мыслям — это главная привычка", how: "Собери 100 дней с записями.", done: "100 дней с записями — настоящий ветеран 👑", btn: "Написать запись", val: (s) => s.days, goal: 100, check: (s) => s.days >= 100 },
     { id: 5, icon: "🎭", img: "assets/achievements/ach5.jpg", name: "Палитра эмоций", desc: "Открывает более точную статистику настроения", how: "Отмечай настроение в записях — нужно 5 разных эмоций.", done: "5 разных настроений отмечено 🎭", btn: "Выбрать настроение", val: (s) => s.moods, goal: 5, check: (s) => s.moods >= 5 },
-    { id: 6, icon: "😊", img: "assets/achievements/ach6.jpg", name: "Лучезарный", desc: "Подсвечивает твои позитивные дни в статистике", how: "Фиксируй позитивное настроение (смайлы 5–9) 7 раз.", done: "7 позитивных дней зафиксировано ✨", btn: "Написать запись", val: (s) => s.positive, goal: 7, check: (s) => s.positive >= 7 },
+    { id: 6, icon: "😊", img: "assets/achievements/ach6.jpg", name: "Лучезарный", desc: "Подсвечивает позитивные отметки настроения в статистике", how: "Фиксируй позитивное настроение (смайлы 5–9) 7 раз.", done: "7 позитивных отметок настроения зафиксировано ✨", btn: "Написать запись", val: (s) => s.positive, goal: 7, check: (s) => s.positive >= 7 },
     { id: 7, icon: "🌙", img: "assets/achievements/ach7.jpg", name: "Ночная сова", desc: "Показывает твой режим — ночные мысли тоже важны", how: "Сделай 5 записей ночью (00:00–05:00).", done: "5 ночных записей — ты настоящая сова 🌙", btn: "Написать запись", val: (s) => s.night, goal: 5, check: (s) => s.night >= 5 },
     { id: 8, icon: "🔒", img: "assets/achievements/ach8.jpg", name: "Хранитель тайн", desc: "Твои записи под защитой", how: "Включи блокировку дневника: пин из 4–6 цифр шифрует записи на устройстве (меню → Блокировка).", done: "Блокировка включена — мысли под замком 🔒", btn: "Включить блокировку", val: (s) => (s.facts.lock ? 1 : 0), goal: 1, check: (s) => !!s.facts.lock },
     { id: 9, icon: "💾", img: "assets/achievements/ach9.jpg", name: "Защитник данных", desc: "Твои воспоминания в безопасности", how: "Сделай резервную копию записей: экспорт в файл JSON (меню → Резервная копия).", done: "Резервная копия сделана 💾", btn: "Сделать резервную копию", val: (s) => s.facts.export, goal: 1, check: (s) => s.facts.export >= 1 },
@@ -2027,9 +2253,15 @@ function emojiImgHtml(emoji, cls) {
 
   async function getFacts() {
     const g = (k, d) => Settings.get(k).then((v) => (v === null || v === undefined ? d : v));
+    const legacyLock = await g("facts_lock", false);
+    const lockCrypto = await g("lock_crypto", null);
+    const lockPin = await g("lock_pin", null);
+    const explicitExport = Number(await g("facts_export", 0)) || 0;
+    const backupLastAt = Number(await g("backup_last_at", 0)) || 0;
     return {
-      lock: await g("facts_lock", false),
-      export: await g("facts_export", 0),
+      // Read the real lock/backup state; the old facts_* keys were never written.
+      lock: !!legacyLock || !!lockCrypto || !!lockPin,
+      export: Math.max(explicitExport, backupLastAt > 0 ? 1 : 0),
       share: await g("facts_share", 0),
       theme: await g("facts_theme", 0),
       templates: await g("facts_templates", 0),
@@ -2037,22 +2269,42 @@ function emojiImgHtml(emoji, cls) {
     };
   }
 
-  async function incFact(key) {
-    const cur = await Settings.get(key);
-    await Settings.set(key, (cur || 0) + 1);
+  async function refreshAchievementState() {
+    try { await notifyNewAchievements(await computeAchStats()); }
+    catch (e) { /* achievement feedback must not interrupt the primary action */ }
   }
 
-  function hasVoice(e) {
-    if (e && e.voice) return true;
-    if (e && Array.isArray(e.blocks)) return e.blocks.some((b) => b.type === "voice");
-    return false;
+  let factUpdateQueue = Promise.resolve();
+
+  async function incFact(key) {
+    // Theme/AI/share actions can arrive close together; serialize the
+    // read-modify-write sequence so two increments cannot collapse into one.
+    const update = factUpdateQueue.then(async () => {
+      const cur = Number(await Settings.get(key)) || 0;
+      const value = cur + 1;
+      await Settings.set(key, value);
+      return value;
+    });
+    factUpdateQueue = update.catch(() => 0);
+    const value = await update;
+    await refreshAchievementState();
+    return value;
+  }
+
+  function countVoiceNotes(e) {
+    const blocks = e && Array.isArray(e.blocks)
+      ? e.blocks.filter((b) => b && b.type === "voice" && typeof b.src === "string" && b.src.trim()).length
+      : 0;
+    return blocks || (e && typeof e.voice === "string" && e.voice.trim() ? 1 : 0);
   }
 
   function countPhotos(e) {
-    let n = 0;
-    if (e && Array.isArray(e.photos)) n += e.photos.length;
-    if (e && Array.isArray(e.blocks)) n += e.blocks.filter((b) => b.type === "photo").length;
-    return n;
+    const blocks = e && Array.isArray(e.blocks)
+      ? e.blocks.filter((b) => b && b.type === "photo" && typeof b.src === "string" && b.src.trim()).length
+      : 0;
+    return blocks || (e && Array.isArray(e.photos)
+      ? e.photos.filter((src) => typeof src === "string" && src.trim()).length
+      : 0);
   }
 
   async function computeAchStats() {
@@ -2063,26 +2315,29 @@ function emojiImgHtml(emoji, cls) {
     entries.forEach((e) => {
       const k = entryDayKey(e);
       if (k) daySet.add(k);
-      const m = e.mood;
-      if (!m || typeof m !== "string") return;
-      if (/^mood\d+$/.test(m)) {
-        // Классика: mood1..9 (позитивные — 5..9, как в v0.3)
-        moods.add(m);
-        if (Number(m.slice(4)) >= 5) positive++;
-      } else if (/^(nature|animals)-\d+$/.test(m)) {
-        // эмодзи-паки: считаем в «палитру», позитивность не оцениваем (субъективно)
-        moods.add(m);
-      } else {
-        // Noto-эмодзи (старые записи)
-        moods.add(m);
-        if (MOOD_POSITIVE.indexOf(m) >= 0) positive++;
-      }
+      // Media and night facts are independent from mood; never skip them
+      // when a diary entry has no mood selected.
       if (e && e.created_at) {
         const h = new Date(e.created_at).getHours();
         if (h >= 0 && h < 5) night++;
       }
-      if (hasVoice(e)) voice++;
+      voice += countVoiceNotes(e);
       photos += countPhotos(e);
+      const m = e.mood;
+      if (!m || typeof m !== "string") return;
+      if (/^mood[1-9]$/.test(m)) {
+        // Базовая палитра ограничена mood1..mood9; значения mood10+ невалидны.
+        moods.add(m);
+        if (Number(m.slice(4)) >= 5 && Number(m.slice(4)) <= 9) positive++;
+      } else if (PACKS.some((pack) => Array.isArray(pack.values) && pack.values.indexOf(m) >= 0)) {
+        // Считаем только реально зарегистрированные значения наборов настроения.
+        // Позитивность кастомных паков не оцениваем субъективно.
+        moods.add(m);
+      } else if (emojiFile(m)) {
+        // Старые Noto-эмодзи принимаются только из известного набора.
+        moods.add(m);
+        if (MOOD_POSITIVE.indexOf(m) >= 0) positive++;
+      }
     });
     return {
       total: entries.length,
@@ -2097,16 +2352,55 @@ function emojiImgHtml(emoji, cls) {
     };
   }
 
+  async function syncUnlockedAchievements(stats) {
+    const stored = await Settings.get("achievements_unlocked");
+    const unlocked = new Set(Array.isArray(stored) ? stored.map(Number).filter((id) => Number.isInteger(id)) : []);
+    let changed = false;
+    ACHIEVEMENTS.forEach((a) => {
+      if (a.check(stats) && !unlocked.has(a.id)) { unlocked.add(a.id); changed = true; }
+    });
+    if (changed) await Settings.set("achievements_unlocked", Array.from(unlocked).sort((a, b) => a - b));
+    return unlocked;
+  }
+
+  function achievementProgress(a, stats) {
+    const goal = Math.max(1, Number(a.goal) || 1);
+    const raw = Number(a.val ? a.val(stats) : 0);
+    const current = Number.isFinite(raw) ? Math.max(0, raw) : 0;
+    return { current, goal, percent: Math.max(0, Math.min(100, Math.round(current / goal * 100))) };
+  }
+
   async function openAchieve() {
     const stats = await computeAchStats();
+    const unlocked = await syncUnlockedAchievements(stats);
     const grid = $("achieve-grid");
     grid.innerHTML = "";
+    const pending = ACHIEVEMENTS.filter((a) => !unlocked.has(a.id));
+    const nextAchievement = pending.map((a) => ({ a, p: achievementProgress(a, stats) }))
+      .sort((x, y) => y.p.percent - x.p.percent || x.a.id - y.a.id)[0];
+    const nextPanel = $("achieve-next");
+    if (nextAchievement) {
+      const a = nextAchievement.a, p = nextAchievement.p;
+      nextPanel.hidden = false;
+      nextPanel.dataset.id = String(a.id);
+      $("achieve-next-name").textContent = a.name;
+      $("achieve-next-desc").textContent = a.how || a.desc || "";
+      $("achieve-next-count").textContent = Math.min(p.current, p.goal) + " / " + p.goal;
+      $("achieve-next-fill").style.width = p.percent + "%";
+      $("achieve-next-fill").setAttribute("aria-valuenow", String(p.percent));
+    } else {
+      nextPanel.hidden = true;
+      delete nextPanel.dataset.id;
+    }
     ACHIEVEMENTS.forEach((a) => {
-      const active = a.check(stats);
+      const active = unlocked.has(a.id);
+      const p = achievementProgress(a, stats);
       const card = document.createElement("div");
       card.className = "ach-card" + (active ? " active" : " locked");
       card.dataset.id = String(a.id);
-      card.innerHTML = achIconHtml(a, false) + '<div class="ach-name">' + esc(a.name) + "</div>";
+      card.innerHTML = achIconHtml(a, false) + '<div class="ach-name">' + esc(a.name) + "</div>" +
+        '<div class="ach-card-progress"><span>' + (active ? "Получено" : Math.min(p.current, p.goal) + " / " + p.goal) + '</span>' +
+        '<div class="ach-card-track"><i style="width:' + (active ? 100 : p.percent) + '%"></i></div></div>';
       card.addEventListener("click", () => {
         if (active) {
           // активное — попап «Получено ✅»
@@ -2574,6 +2868,7 @@ function emojiImgHtml(emoji, cls) {
   // мини-статистика и превью достижений на экране «Моё»
   async function renderAccountStats() {
     const stats = await computeAchStats();
+    const unlocked = await syncUnlockedAchievements(stats);
     $("stat-records").textContent = String(stats.total);
     $("stat-streak").textContent = String(stats.streak);
     $("stat-moods").textContent = String(stats.moods);
@@ -2582,7 +2877,7 @@ function emojiImgHtml(emoji, cls) {
     // первые 8 достижений + ячейка «…» (остальные в полном списке)
     const shown = ACHIEVEMENTS.slice(0, 8);
     shown.forEach((a) => {
-      const active = a.check(stats);
+      const active = unlocked.has(a.id);
       const cell = document.createElement("div");
       cell.className = "prof-ach-cell" + (active ? " active" : " locked");
       cell.dataset.id = String(a.id);
@@ -2622,7 +2917,7 @@ function emojiImgHtml(emoji, cls) {
    *    Intent.createChooser — системный share-sheet с иконками приложений;
    *  • веб: navigator.share (тот же системный лист), фолбэк — копирование в буфер.
    *  «Копировать» остаётся ДОПОЛНИТЕЛЬНЫМ пунктом меню (не заменой). */
-  async function shareText(text, title) {
+  async function shareText(text, title, countAppRecommendation) {
     const body = String(text == null ? "" : text);
     const head = title || "Тайна мыслей — дневник";
     if (!body.trim()) { toast("Нечего отправить"); return false; }
@@ -2630,20 +2925,20 @@ function emojiImgHtml(emoji, cls) {
     if (br && typeof br.shareText === "function") {
       try {
         br.shareText(body, head);
-        await incFact("facts_share");
+        if (countAppRecommendation) await incFact("facts_share");
         return true;
       } catch (e) { /* мост не сработал — пробуем веб-путь */ }
     }
     if (typeof navigator !== "undefined" && navigator.share) {
       try {
         await navigator.share({ title: head, text: body });
-        await incFact("facts_share");
+        if (countAppRecommendation) await incFact("facts_share");
         return true;
       } catch (e) { return false; /* юзер закрыл share-sheet — это не ошибка */ }
     }
     try {
       await navigator.clipboard.writeText(body);
-      await incFact("facts_share");
+      // Copying locally is not the same as sharing with another person.
       toast("Текст скопирован");
       return true;
     } catch (e) {
@@ -2651,7 +2946,7 @@ function emojiImgHtml(emoji, cls) {
       return false;
     }
   }
-  window.VedaShare = { text: (t, title) => shareText(t, title) };
+  window.VedaShare = { text: (t, title) => shareText(t, title), app: () => shareApp() };
 
   // v0.90 (ТЗ 08.10): публичная конфигурация приложения с сервера — имя бота для диплинка
   // «Получить код», ссылка на донат (Boosty/СБП), контакты Центра помощи, дневной лимит ИИ.
@@ -2701,7 +2996,7 @@ function emojiImgHtml(emoji, cls) {
 
   async function shareApp() {
     const text = "🌿 Тайна мыслей — дневник: личный дневник. Все записи хранятся только на устройстве.";
-    await shareText(text, "Тайна мыслей — дневник");
+    return await shareText(text, "Тайна мыслей — дневник", true);
   }
 
   // ---------------------------------------------------------------- редактор: медиа-блоки
@@ -2754,19 +3049,6 @@ function emojiImgHtml(emoji, cls) {
     const lbl = $("voice-rec-lbl"); if (lbl) lbl.textContent = "Идёт запись…";
     const t = $("voice-timer"); if (t) t.textContent = "🔴 0:00";
     $("btn-voice").classList.add("recording");
-    // v0.84: панель — ОВЕРЛЕЙ НАД панелью инструментов: считаем её позицию по геометрии
-    // тулбара, чтобы сами кнопки не сдвигались (иначе палец терял микрофон).
-    try {
-      const wrap = document.querySelector("#screen-editor .editor-wrap");
-      const bar = $("media-actions");
-      if (wrap && bar) {
-        const wr = wrap.getBoundingClientRect(), br = bar.getBoundingClientRect();
-        rec.style.left = Math.round(br.left - wr.left) + "px";
-        rec.style.width = Math.round(br.width) + "px";
-        rec.style.right = "auto";
-        rec.style.top = Math.max(0, Math.round(br.top - wr.top - rec.offsetHeight - 8)) + "px";
-      }
-    } catch (e) { /* остаёмся в статичной позиции — не критично */ }
   }
 
   function stopVoiceUi(deniedMsg) {
@@ -3401,6 +3683,9 @@ function emojiImgHtml(emoji, cls) {
 
   let drawerTimer = null;
   function openDrawer() {
+    // A previous close may still be waiting to add .hidden; cancel it before reopening.
+    clearTimeout(drawerTimer);
+    drawerTimer = null;
     applyThemeVal();
     const ov = $("drawer-overlay");
     ov.classList.remove("hidden");
@@ -3575,17 +3860,19 @@ function emojiImgHtml(emoji, cls) {
       const dayKey = dateKey(new Date());
       if ((await Settings.get("backup_prompt_at")) !== dayKey) {
         await Settings.set("backup_prompt_at", dayKey);
-        toast("Авто-копия: пора сохранить резервную копию");
+        toast("Авто-копия: требуется сохранить резервную копию вручную");
       }
       return false;
     }
     const built = await buildBackupFile();
     if (!built) return false;
-    try { native.exportBackupFile(built.name, built.text); } catch (e) { return false; }
+    const saved = await backupSaveFile(built.name, built.text, built.count, built.encrypted);
+    if (!saved) return false;
     await Settings.set("backup_last_at", Date.now());
     const st = $("set-backup-last");
     if (st) st.textContent = backupLastLabel(Date.now());
-    toast("Авто-копия создана: " + built.name);
+    toast("Авто-копия сохранена: " + built.name);
+    await refreshAchievementState();
     return true;
   }
 
@@ -3635,6 +3922,20 @@ function emojiImgHtml(emoji, cls) {
     }
     const nh = $("set-notif-hide");
     if (nh) { notifHidePreview = !!(await Settings.get("notif_hide_preview")); nh.checked = notifHidePreview; }
+    const screenshotsRow = $("set-screenshots-row");
+    const screenshotsToggle = $("set-screenshots-allow");
+    const nativeBridge = window.VedaBridge;
+    const nativeScreenshotControl = !!(nativeBridge &&
+      typeof nativeBridge.getScreenshotAllowed === "function" &&
+      typeof nativeBridge.setScreenshotAllowed === "function");
+    if (screenshotsRow && screenshotsToggle) {
+      screenshotsRow.classList.toggle("hidden", !nativeScreenshotControl);
+      screenshotsToggle.disabled = !nativeScreenshotControl;
+      if (nativeScreenshotControl) {
+        try { screenshotsToggle.checked = !!nativeBridge.getScreenshotAllowed(); }
+        catch (e) { screenshotsToggle.disabled = true; }
+      }
+    }
     const alv = $("set-autolock-val");
     if (alv) {
       const raw = Number(await Settings.get("lock_auto_min"));
@@ -3770,6 +4071,36 @@ function emojiImgHtml(emoji, cls) {
           .catch(() => toast("Биометрия недоступна"));
         return;
       }
+      if (t.id === "set-screenshots-allow") {
+        const bridge = window.VedaBridge;
+        if (!bridge || typeof bridge.setScreenshotAllowed !== "function" ||
+            typeof bridge.getScreenshotAllowed !== "function") {
+          t.checked = false;
+          t.disabled = true;
+          toast("Нативное управление скриншотами недоступно");
+          return;
+        }
+        const requested = !!t.checked;
+        try {
+          const queued = bridge.setScreenshotAllowed(requested);
+          if (queued === false) {
+            t.checked = !!bridge.getScreenshotAllowed();
+            toast("Не удалось применить настройку скриншотов");
+            return;
+          }
+          const actual = !!bridge.getScreenshotAllowed();
+          if (actual !== requested) {
+            t.checked = actual;
+            toast("Не удалось применить настройку скриншотов");
+            return;
+          }
+          toast(actual ? "Скриншоты разрешены" : "Скриншоты запрещены");
+        } catch (e) {
+          try { t.checked = !!bridge.getScreenshotAllowed(); } catch (_) {}
+          toast("Не удалось изменить разрешение скриншотов");
+        }
+        return;
+      }
       if (t.id === "set-notif-hide") {
         Settings.set("notif_hide_preview", t.checked ? 1 : 0)
           .then(() => { toast(t.checked ? "Превью в уведомлениях скрыто" : "Превью в уведомлениях показано"); return renderReminders(); })
@@ -3786,18 +4117,34 @@ function emojiImgHtml(emoji, cls) {
 
   /** Авто-замок: дневник блокируется, если приложение было в фоне дольше N минут. */
   let hiddenAt = 0;
-  async function autoLockOnVisible() {
-    const min = Number(await Settings.get("lock_auto_min"));
-    if (!Number.isFinite(min) || min <= 0) { maybeLockApp(); return; }
-    if (!hiddenAt || !lockUnlocked) { maybeLockApp(); return; }
-    if (Date.now() - hiddenAt >= min * 60000) {
-      lockUnlocked = false;            // требуем пин заново
-      hiddenAt = 0;
-      maybeLockApp();
-      toast("Дневник заблокирован (авто-замок)");
-      return;
-    }
+  function clearSessionForLifecycle() {
+    lockUnlocked = false;
+    Entries.clearKey();
+    if (sessionDekRaw && typeof sessionDekRaw.fill === "function") sessionDekRaw.fill(0);
+    sessionKey = null;
+    sessionDekRaw = null;
     hiddenAt = 0;
+  }
+  async function autoLockOnVisible() {
+    try {
+      const min = Number(await Settings.get("lock_auto_min"));
+      if (!Number.isFinite(min) || min <= 0) { maybeLockApp(); return; }
+      if (!hiddenAt || !lockUnlocked) { maybeLockApp(); return; }
+      if (Date.now() - hiddenAt >= min * 60000) {
+        // Закрываем сессию на уровне хранилища, а не только интерфейса.
+        clearSessionForLifecycle();
+        maybeLockApp();
+        toast("Дневник заблокирован (авто-замок)");
+        return;
+      }
+      hiddenAt = 0;
+    } catch (e) {
+      // If the timeout setting cannot be read after focus loss, do not keep
+      // the decrypted session alive on an unknown policy state.
+      clearSessionForLifecycle();
+      try { showLockScreen(); } catch (ignored) { /* fail closed */ }
+      toast("Дневник заблокирован: не удалось проверить авто-замок");
+    }
   }
 
   function dateLabel(k) {
@@ -4140,7 +4487,10 @@ function emojiImgHtml(emoji, cls) {
         AI.template    // v0.34: {name, text} | null
       );
       if (!res || typeof res.reply !== "string") throw new Error("пустой ответ ИИ");
-      if (!AI.repliedFact) { AI.repliedFact = true; incFact("facts_ai"); } // достижение «Друг ИИ»
+      if (!AI.repliedFact) {
+        AI.repliedFact = true;
+        await incFact("facts_ai"); // одно засчитанное использование на диалог, после успешного ответа
+      }
       if (res.final) {
         AI.history.push({ role: "assistant", content: res.reply });
         aiSetBusy(false);
@@ -5725,6 +6075,16 @@ function emojiImgHtml(emoji, cls) {
       // выведенного ключа (сам пин в памяти не держим); код восстановления
       // пользователь выпустит в менеджере («Создать код восстановления»).
       if (!raw) { try { await upgradeToDek(key); } catch (e) { /* остаёмся в v1 — данные целы */ } }
+      // Перешифровываем чувствительные поля, добавленные после первоначального
+      // включения замка (например html с форматированным текстом записей).
+      try {
+        await Entries.resealLegacySensitiveFields();
+      } catch (e) {
+        Entries.clearKey();
+        sessionKey = null;
+        sessionDekRaw = null;
+        return { ok: false, msg: "Не удалось завершить защиту записей. Данные не удалены; повторите вход." };
+      }
     } else if (rec && rec.salt && rec.hash) {
       // дневник со старым «пин без шифрования»
       let ok = false;
@@ -5789,19 +6149,112 @@ function emojiImgHtml(emoji, cls) {
     else toast("Отпечаток не распознан");
   }
 
+  // Shared persisted throttle for every local credential-unlock path (PIN, pattern and secret answer).
+  // If IndexedDB cannot read or persist the limiter, fail closed for this app session:
+  // a storage outage must never turn a failed credential check into an unthrottled retry.
+  let lockAttemptStorageFault = false;
+  function lockAttemptStorageError(error) {
+    lockAttemptStorageFault = true;
+    return error instanceof Error ? error : new Error(String(error || "Lockout storage unavailable"));
+  }
+
+  async function lockAttemptState() {
+    if (lockAttemptStorageFault) throw new Error("Lockout storage is unavailable; unlock is blocked.");
+    try {
+      return await Settings.getLockAttemptState();
+    } catch (e) {
+      throw lockAttemptStorageError(e);
+    }
+  }
+
+  function lockAttemptRemainingSeconds(state) {
+    const until = Number(state && state.until) || 0;
+    return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
+  }
+
+  async function lockAttemptFailed() {
+    if (lockAttemptStorageFault) throw new Error("Lockout storage is unavailable; unlock is blocked.");
+    try {
+      const state = await Settings.recordLockAttemptFailure(Date.now());
+      return lockAttemptRemainingSeconds(state);
+    } catch (e) {
+      throw lockAttemptStorageError(e);
+    }
+  }
+
+  async function lockAttemptSucceeded(expectedRevision) {
+    if (lockAttemptStorageFault) throw new Error("Lockout storage is unavailable; unlock is blocked.");
+    try {
+      return await Settings.completeLockAttemptSuccess(expectedRevision, Date.now());
+    } catch (e) {
+      throw lockAttemptStorageError(e);
+    }
+  }
+
+  function discardUnlockKey() {
+    Entries.clearKey();
+    if (sessionDekRaw && typeof sessionDekRaw.fill === "function") sessionDekRaw.fill(0);
+    sessionKey = null;
+    sessionDekRaw = null;
+    lockUnlocked = false;
+  }
+
+  function concurrentLockAttemptMessage(state) {
+    const remaining = lockAttemptRemainingSeconds(state);
+    return remaining
+      ? "Слишком много попыток. Повторите через " + remaining + " сек."
+      : "Состояние блокировки изменилось в другой вкладке. Повторите проверку.";
+  }
+
+  // PIN, pattern and secret-answer verification share one in-page critical section.
+  // The IndexedDB transaction above additionally protects counter updates across tabs.
+  let lockCredentialBusy = false;
   async function lockSubmit() {
+    if (lockCredentialBusy) return;
     const pin = $("lock-pin").value;
     const err = $("lock-error");
     if (!pin) return;
-    const res = await unlockWithPin(pin);
-    if (res.ok) {
-      hideLockScreen();
-      releaseUnlock();
-    } else {
-      err.textContent = res.msg || "Неверный пин. Попробуйте ещё раз.";
+    lockCredentialBusy = true;
+    try {
+      const attemptState = await lockAttemptState();
+      const remaining = lockAttemptRemainingSeconds(attemptState);
+      if (remaining) {
+        err.textContent = "Слишком много попыток. Повторите через " + remaining + " сек.";
+        err.classList.remove("hidden");
+        $("lock-pin").value = "";
+        return;
+      }
+      const res = await unlockWithPin(pin);
+      if (res.ok) {
+        const completed = await lockAttemptSucceeded(attemptState.revision);
+        if (!completed.ok) {
+          discardUnlockKey();
+          err.textContent = concurrentLockAttemptMessage(completed);
+          err.classList.remove("hidden");
+          $("lock-pin").value = "";
+          return;
+        }
+        hideLockScreen();
+        releaseUnlock();
+      } else {
+        const remainingAfterFailure = await lockAttemptFailed();
+        err.textContent = res.msg || "Неверный пин. Попробуйте ещё раз.";
+        if (remainingAfterFailure) {
+          err.textContent += " Повторите через " + remainingAfterFailure + " сек.";
+        }
+        err.classList.remove("hidden");
+        $("lock-pin").value = "";
+        $("lock-pin").focus();
+      }
+    } catch (e) {
+      // unlockWithPin may already have derived/applied the DEK before the
+      // revision-checked limiter commit failed. Never leave that key active.
+      discardUnlockKey();
+      err.textContent = "Не удалось проверить попытку входа. Повторите позже.";
       err.classList.remove("hidden");
       $("lock-pin").value = "";
-      $("lock-pin").focus();
+    } finally {
+      lockCredentialBusy = false;
     }
   }
 
@@ -5838,6 +6291,14 @@ function emojiImgHtml(emoji, cls) {
     const key = await CryptoBox.dekKeyFromRaw(raw);
     if (!(await CryptoBox.checkKey(key))) return { ok: false, msg: "Код не подходит. Проверьте символы." };
     applySessionKey(key, raw);
+    try {
+      await Entries.resealLegacySensitiveFields();
+    } catch (e) {
+      Entries.clearKey();
+      sessionKey = null;
+      sessionDekRaw = null;
+      return { ok: false, msg: "Не удалось завершить защиту записей. Данные не удалены; повторите вход." };
+    }
     lockUnlocked = true;
     return { ok: true };
   }
@@ -5958,6 +6419,8 @@ function emojiImgHtml(emoji, cls) {
     const qs = $("lock-pop-qs"), qline = $("lock-pop-qline"), ans = $("lock-pop-answer");
     if (qs) { qs.classList.add("hidden"); qs.innerHTML = ""; }
     if (qline) qline.classList.add("hidden");
+    const custom = $("lock-pop-custom-question");
+    if (custom) { custom.hidden = true; custom.value = ""; }
     if (ans) { ans.hidden = true; ans.value = ""; }
   }
   async function lockType() { return (await Settings.get("lock_type")) || "pwd"; }   // pwd | pat
@@ -5966,6 +6429,21 @@ function emojiImgHtml(emoji, cls) {
 
   // вход по ответу на секретный вопрос (та же wrap-схема, что была у кода)
   async function unlockWithAnswer(answer) {
+    if (lockCredentialBusy) {
+      return { ok: false, msg: "Проверка уже выполняется. Повторите попытку." };
+    }
+    lockCredentialBusy = true;
+    try {
+      return await unlockWithAnswerAttempt(answer);
+    } finally {
+      lockCredentialBusy = false;
+    }
+  }
+
+  async function unlockWithAnswerAttempt(answer) {
+    const attemptState = await lockAttemptState();
+    const remaining = lockAttemptRemainingSeconds(attemptState);
+    if (remaining) return { ok: false, msg: "Слишком много попыток. Повторите через " + remaining + " сек." };
     const a = normAnswer(answer);
     if (a.length < 2) return { ok: false, msg: "Введите ответ на секретный вопрос." };
     const crypt = await CryptoBox.get();
@@ -5978,15 +6456,42 @@ function emojiImgHtml(emoji, cls) {
     } catch (e) {
       return { ok: false, msg: "Сбой разбора обёртки: " + (e && e.message ? e.message : e) };
     }
-    if (!raw) return { ok: false, msg: "Ответ не подходит. Проверьте раскладку и регистр." };
+    if (!raw) {
+      const wait = await lockAttemptFailed();
+      return { ok: false, msg: "Ответ не подходит. Проверьте раскладку и регистр." +
+        (wait ? " Повторите через " + wait + " сек." : "") };
+    }
     let key = null;
     try {
       key = await CryptoBox.dekKeyFromRaw(raw);
-      if (!(await CryptoBox.checkKey(key))) return { ok: false, msg: "Ответ не подходит." };
+      if (!(await CryptoBox.checkKey(key))) {
+        const wait = await lockAttemptFailed();
+        return { ok: false, msg: "Ответ не подходит." +
+          (wait ? " Повторите через " + wait + " сек." : "") };
+      }
     } catch (e) {
       return { ok: false, msg: "Сбой проверки ключа: " + (e && e.message ? e.message : e) };
     }
     applySessionKey(key, raw);
+    try {
+      await Entries.resealLegacySensitiveFields();
+    } catch (e) {
+      Entries.clearKey();
+      sessionKey = null;
+      sessionDekRaw = null;
+      return { ok: false, msg: "Не удалось завершить защиту записей. Данные не удалены; повторите восстановление." };
+    }
+    let completed;
+    try {
+      completed = await lockAttemptSucceeded(attemptState.revision);
+    } catch (e) {
+      discardUnlockKey();
+      throw e;
+    }
+    if (!completed.ok) {
+      discardUnlockKey();
+      return { ok: false, msg: concurrentLockAttemptMessage(completed) };
+    }
     lockUnlocked = true;
     return { ok: true };
   }
@@ -6318,6 +6823,11 @@ function emojiImgHtml(emoji, cls) {
       b.addEventListener("click", () => lockAskQA(nextAct, Object.assign({}, o, { question: q })));
       qs.appendChild(b);
     });
+    const customQuestion = $("lock-pop-custom-question");
+    if (customQuestion) {
+      customQuestion.hidden = false;
+      customQuestion.value = SECRET_QUESTIONS.includes(LOCK.qa.question) ? "" : LOCK.qa.question;
+    }
     const ans = $("lock-pop-answer");
     ans.value = "";                                  // п.3: поле пустое при каждом открытии шага
     ans.hidden = false;   // у этого input скрытие через АТРИБУТ hidden (не класс)
@@ -6326,6 +6836,13 @@ function emojiImgHtml(emoji, cls) {
       '<button class="btn btn-primary-violet" data-lock-act="' + nextAct + '">Готово</button>' +
       '<button class="btn btn-ghost" data-lock-act="cancel">Отмена</button>'
     );
+  }
+
+  function lockQaQuestionValue() {
+    const custom = $("lock-pop-custom-question");
+    const value = custom && custom.value.trim() ? custom.value.trim() : String(LOCK.qa && LOCK.qa.question || "").trim();
+    if (value.length < 4 || value.length > 100) return "";
+    return value;
   }
 
   function lockAskRender(title, text, nextAct, cancelAct) {
@@ -6450,12 +6967,15 @@ function emojiImgHtml(emoji, cls) {
       const answer = ($("lock-pop-answer").value || "").trim();
       $("lock-pop-answer").value = "";               // п.3: сразу очищаем поле
       if (normAnswer(answer).length < 2) { lockErr("Напишите ответ (минимум 2 символа)"); return; }
+      const question = lockQaQuestionValue();
+      if (!question) { lockErr("Выберите готовый вопрос или напишите свой (4–100 символов)"); return; }
+      LOCK.qa.question = question;
       LOCK.busy = true;
       lockErr("Шифруем записи…");
       lockActions('<button class="btn btn-ghost" disabled>Подождите…</button>');
       let res = null;
       try {
-        res = await createLock(LOCK.pending, answer, LOCK.qa.question);
+        res = await createLock(LOCK.pending, answer, question);
       } catch (e) {
         LOCK.busy = false;
         lockErr("Не удалось: " + (e && e.message ? e.message : e));
@@ -6479,12 +6999,15 @@ function emojiImgHtml(emoji, cls) {
       const answer = ($("lock-pop-answer").value || "").trim();
       $("lock-pop-answer").value = "";               // п.3: сразу очищаем поле
       if (normAnswer(answer).length < 2) { lockErr("Напишите ответ (минимум 2 символа)"); return; }
+      const question = lockQaQuestionValue();
+      if (!question) { lockErr("Выберите готовый вопрос или напишите свой (4–100 символов)"); return; }
+      LOCK.qa.question = question;
       LOCK.busy = true;
       lockErr("Обновляем защиту…");
       lockActions('<button class="btn btn-ghost" disabled>Подождите…</button>');
       let code = null;
       try {
-        code = await setNewPin(LOCK.pending, answer, LOCK.qa.question);
+        code = await setNewPin(LOCK.pending, answer, question);
       } catch (e) {
         LOCK.busy = false;
         lockErr("Не удалось: " + (e && e.message ? e.message : e));
@@ -6538,6 +7061,7 @@ function emojiImgHtml(emoji, cls) {
       closeLockPopup();
       lockUnlocked = true; // текущая сессия уже открыта
       toast(isCreate ? ("🔒 Блокировка включена — зашифровано записей: " + n) : "🔒 Пин изменён");
+      if (isCreate) await refreshAchievementState();
       return;
     }
     if (act === "change") {
@@ -6647,6 +7171,7 @@ function emojiImgHtml(emoji, cls) {
   // v0.53: при включённой блокировке файл ШИФРУЕТСЯ (AES-GCM на DEK, в файл кладутся
   // обёртки DEK пином и кодом восстановления) — открытый экспорт обесценивал бы замок.
   let backupImportRecords = null;
+  let backupImportInvalid = 0; // элементы entries, отфильтрованные как некорректные
   let backupPendingEnc = null; // расшифровываемый зашифрованный файл
 
   function backupDate() {
@@ -6663,11 +7188,12 @@ function emojiImgHtml(emoji, cls) {
 
   function backupDefaultUi() {
     backupImportRecords = null;
+    backupImportInvalid = 0;
     backupPendingEnc = null;
     $("backup-pass").hidden = true;
     $("backup-pass").value = "";
     $("backup-title").textContent = "Резервная копия";
-    backupStatus("Записи хранятся только на устройстве. Создайте копию в файл или восстановите из файла.");
+    backupStatus("Записи хранятся только на устройстве. В APK копия сохраняется в папку «Загрузки → Тайна мыслей». Для восстановления нажмите «Восстановить из файла» и выберите JSON. В браузере место сохранения определяет браузер.");
     $("backup-actions").innerHTML =
       '<button class="btn btn-primary-violet" id="backup-do-export">Создать копию</button>' +
       '<button class="btn btn-ghost" id="backup-do-import">Восстановить из файла</button>' +
@@ -6689,7 +7215,7 @@ function emojiImgHtml(emoji, cls) {
     const ex = $("backup-do-export");
     if (ex) ex.addEventListener("click", doBackupExport);
     const im = $("backup-do-import");
-    if (im) im.addEventListener("click", () => $("backup-file").click());
+    if (im) im.addEventListener("click", () => { backupStatus("Ожидаю результат выбора JSON-файла…"); $("backup-file").click(); });
     const cl = $("backup-close");
     if (cl) cl.addEventListener("click", closeBackup);
   }
@@ -6724,22 +7250,47 @@ function emojiImgHtml(emoji, cls) {
 
   async function backupSaveFile(name, text, count, encrypted) {
     const mark = encrypted ? " 🔒 зашифрована" : "";
-    // APK: нативный мост пишет файл в Загрузки/Тайна мыслей
+    // APK: ждём явного ответа нативного Android-кода. Не считаем вызов метода сохранением.
     if (window.VedaBridge && typeof window.VedaBridge.exportBackupFile === "function") {
-      window.__vedaExportCb = function (ok) {
-        backupStatus(ok ? 'Файл сохранён: <b>' + name + '</b> (' + count + ' зап.)' + mark : "Не удалось сохранить файл в APK", ok ? "backup-ok" : "backup-err");
-      };
-      try { window.VedaBridge.exportBackupFile(name, text); } catch (e) { backupStatus("Не удалось сохранить файл", "backup-err"); }
-      return;
+      return await new Promise((resolve) => {
+        let settled = false;
+        const finish = (ok) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          window.__vedaExportCb = null;
+          if (ok) {
+            backupStatus('Файл сохранён: <b>' + name + '</b> (' + count + ' зап.)' + mark + '<br>Путь: <b>/storage/emulated/0/Download/Тайна мыслей/' + name + '</b>', "backup-ok");
+            resolve(true);
+          } else {
+            backupStatus("Android не подтвердил сохранение файла. Проверьте разрешение на запись или выберите другое место.", "backup-err");
+            resolve(false);
+          }
+        };
+        const timer = setTimeout(() => finish(false), 15000);
+        window.__vedaExportCb = finish;
+        try { window.VedaBridge.exportBackupFile(name, text); }
+        catch (e) { finish(false); }
+      });
     }
-    // Веб: share файлом (моб. Chrome) или скачивание
+    // В APK без нативного моста WebView не гарантирует запись в Downloads.
+    if (location.protocol === "file:") {
+      backupStatus("Сохранение недоступно: Android-мост экспорта не подключён. Файл не создан.", "backup-err");
+      return false;
+    }
+    // Браузер: передача через системное меню либо запуск загрузки.
     const file = new File([text], name, { type: "application/json" });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
         await navigator.share({ files: [file], title: "Тайна мыслей — резервная копия" });
-        backupStatus("Файл передан: <b>" + name + "</b> (" + count + " зап.)" + mark, "backup-ok");
-        return;
-      } catch (e) { /* отмена/ошибка share — пробуем download */ }
+        backupStatus("Файл передан в выбранное приложение: <b>" + name + "</b> (" + count + " зап.)" + mark, "backup-ok");
+        return true;
+      } catch (e) {
+        if (e && e.name === "AbortError") {
+          backupStatus("Сохранение отменено. Файл не создан.", "backup-err");
+          return false;
+        }
+      }
     }
     const blob = new Blob([text], { type: "application/json" });
     const a = document.createElement("a");
@@ -6748,7 +7299,8 @@ function emojiImgHtml(emoji, cls) {
     document.body.appendChild(a);
     a.click();
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
-    backupStatus("Копия создана: <b>" + name + "</b> (" + count + " зап.)" + mark, "backup-ok");
+    backupStatus("Загрузка файла запущена браузером: <b>" + name + "</b>. Проверьте папку загрузок браузера.", "backup-ok");
+    return true;
   }
 
   /** v0.92: сборка файла копии (используется и ручным экспортом, и авто-копией). */
@@ -6758,7 +7310,18 @@ function emojiImgHtml(emoji, cls) {
     let text = "";
     let encrypted = false;
     try {
+      // Read both the raw IndexedDB rows and the opened records. A backup must
+      // never silently serialize an empty list when the diary has no readable
+      // records (or when the decrypted view does not match the stored row count).
+      const rawEntries = await Entries.rawAll();
       entries = await Entries.all();
+      if (!entries.length) {
+        throw new Error("Пустая резервная копия не создана: в дневнике нет доступных записей.");
+      }
+      if (rawEntries.length !== entries.length) {
+        throw new Error("Резервная копия отменена: прочитано записей " + entries.length +
+          " из " + rawEntries.length + ". Исходные данные не изменены.");
+      }
       encrypted = await CryptoBox.has();
       if (encrypted) {
         if (!sessionKey) throw new Error("дневник заблокирован");
@@ -6779,19 +7342,72 @@ function emojiImgHtml(emoji, cls) {
   async function doBackupExport() {
     const built = await buildBackupFile();
     if (!built) return;
-    await backupSaveFile(built.name, built.text, built.count, built.encrypted);
-    // v0.92 (п.3): отметка для авто-копии — когда копия делалась в последний раз
+    const saved = await backupSaveFile(built.name, built.text, built.count, built.encrypted);
+    if (!saved) return;
+    // Отмечаем дату только после подтверждённой передачи/сохранения.
     await Settings.set("backup_last_at", Date.now());
     const st = $("set-backup-last");
     if (st) st.textContent = backupLastLabel(Date.now());
+    await refreshAchievementState();
+  }
+
+  // Поддерживаем текущий формат v1 и legacy-файлы без version (включая старый raw array).
+  // Не пытаемся «на глаз» импортировать неизвестные будущие версии или чужие приложения.
+  function backupFormatError(data) {
+    if (Array.isArray(data)) return "";
+    if (!data || typeof data !== "object") return "Некорректная структура файла резервной копии.";
+    if (data.app && data.app !== "veda-diary") return "Файл создан другим приложением — импорт отменён.";
+    const kind = data.kind || "";
+    if (kind && kind !== "mindlog-backup" && kind !== "mindlog-backup-encrypted") {
+      return "Неизвестный формат резервной копии.";
+    }
+    if (data.version !== undefined && data.version !== null && data.version !== 1) {
+      return "Версия резервной копии " + String(data.version) + " не поддерживается. Обновите приложение или выберите копию версии 1.";
+    }
+    if (kind === "mindlog-backup-encrypted") {
+      if (data.alg !== "AES-GCM-256") return "Неизвестный алгоритм шифрования резервной копии.";
+      if (typeof data.iv !== "string" || typeof data.ct !== "string") return "Зашифрованная копия повреждена: отсутствуют данные шифрования.";
+      if (!data.wrappers && !data.direct) return "В зашифрованной копии отсутствует способ восстановления ключа.";
+    }
+    return "";
+  }
+
+  // Диагностика неизвестной структуры: показываем только имена полей и количество элементов,
+  // никогда не читаем и не выводим пользовательский текст записей.
+  function backupStructureHint(data) {
+    const safeKeys = (value) => {
+      if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+      return Object.keys(value).slice(0, 20).map((key) =>
+        String(key).replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]))
+      );
+    };
+    if (Array.isArray(data)) {
+      const first = data.find((item) => item && typeof item === "object" && !Array.isArray(item));
+      return "Корень: массив (" + data.length + ")." +
+        (first ? " Поля первой записи: " + (safeKeys(first).join(", ") || "нет") + "." : " Объекты записей не найдены.");
+    }
+    const rootKeys = safeKeys(data);
+    const arrays = rootKeys.filter((key) => Array.isArray(data[key])).map((key) =>
+      key + ": " + data[key].length
+    );
+    const candidate = Array.isArray(data.entries) ? data.entries :
+      rootKeys.map((key) => data[key]).find((value) => Array.isArray(value));
+    const first = candidate && candidate.find((item) => item && typeof item === "object" && !Array.isArray(item));
+    return "Поля корня: " + (rootKeys.join(", ") || "нет") + "." +
+      (arrays.length ? " Массивы: " + arrays.join("; ") + "." : " Массивы верхнего уровня не найдены.") +
+      (first ? " Поля первого элемента массива: " + (safeKeys(first).join(", ") || "нет") + "." : "");
   }
 
   function backupValidate(data) {
-    if (!data || typeof data !== "object") return null;
-    if (Array.isArray(data)) return { entries: data };
-    if (!Array.isArray(data.entries)) return null; // в т.ч. чужой JSON — «не найдено записей»
+    const formatError = backupFormatError(data);
+    if (formatError) return { entries: [], error: formatError };
+    if (Array.isArray(data)) {
+      const entries = data.filter((e) => e && typeof e === "object" && (typeof e.text === "string" || Array.isArray(e.blocks)));
+      return { entries: entries, invalid: data.length - entries.length, sourceVersion: 0 };
+    }
+    if (!Array.isArray(data.entries)) return null;
     const entries = data.entries.filter((e) => e && typeof e === "object" && (typeof e.text === "string" || Array.isArray(e.blocks)));
-    return { entries: entries };
+    return { entries: entries, invalid: data.entries.length - entries.length, sourceVersion: data.version === undefined ? 0 : data.version };
   }
 
   function readFileAsText(file) {
@@ -6803,9 +7419,11 @@ function emojiImgHtml(emoji, cls) {
     });
   }
 
-  function backupShowRestore(n) {
+  function backupShowRestore(n, invalid) {
     $("backup-title").textContent = "Восстановление";
-    backupStatus("В файле <b>" + n + "</b> записей. Как восстановить?");
+    backupStatus("Корректных записей: <b>" + n + "</b>." +
+      (invalid ? " Некорректных элементов пропущено: <b>" + invalid + "</b>." : "") +
+      " Как восстановить?");
     $("backup-actions").innerHTML =
       '<button class="btn btn-primary-violet" data-backup-act="merge">Дополнить</button>' +
       '<button class="btn btn-ghost" data-backup-act="replace">Заменить всё</button>' +
@@ -6817,6 +7435,11 @@ function emojiImgHtml(emoji, cls) {
     try {
       const text = await readFileAsText(file);
       const data = JSON.parse(text);
+      const formatError = backupFormatError(data);
+      if (formatError) {
+        backupStatus(formatError, "backup-err");
+        return;
+      }
       // v0.53: зашифрованный конверт → нужен пин/код
       if (data && data.kind === "mindlog-backup-encrypted") {
         backupPendingEnc = data;
@@ -6834,12 +7457,18 @@ function emojiImgHtml(emoji, cls) {
         return;
       }
       const clean = backupValidate(data);
+      if (clean && clean.error) {
+        backupStatus(clean.error, "backup-err");
+        return;
+      }
       if (!clean || !clean.entries.length) {
-        backupStatus("В файле не найдено записей или это не файл «Тайна мыслей».", "backup-err");
+        backupStatus("Записи не распознаны. " + backupStructureHint(data) +
+          " Пришлите эту информацию вместе с обезличенным JSON — текст записей не нужен.", "backup-err");
         return;
       }
       backupImportRecords = clean.entries;
-      backupShowRestore(clean.entries.length);
+      backupImportInvalid = clean.invalid || 0;
+      backupShowRestore(clean.entries.length, backupImportInvalid);
     } catch (e) {
       backupStatus("Не удалось прочитать файл: " + (e && e.message ? e.message : e), "backup-err");
     }
@@ -6882,6 +7511,10 @@ function emojiImgHtml(emoji, cls) {
       return;
     }
     const clean = backupValidate(obj);
+    if (clean && clean.error) {
+      backupStatus(clean.error, "backup-err");
+      return;
+    }
     if (!clean || !clean.entries.length) {
       backupStatus("В расшифрованном файле нет записей.", "backup-err");
       return;
@@ -6890,7 +7523,8 @@ function emojiImgHtml(emoji, cls) {
     $("backup-pass").hidden = true;
     $("backup-pass").value = "";
     backupImportRecords = clean.entries;
-    backupShowRestore(clean.entries.length);
+    backupImportInvalid = clean.invalid || 0;
+    backupShowRestore(clean.entries.length, backupImportInvalid);
   }
 
   async function backupApplyMerge(records) {
@@ -6900,8 +7534,15 @@ function emojiImgHtml(emoji, cls) {
     let skipped = 0;
     records.forEach((r) => {
       const rec = Object.assign({}, r);
-      if (rec.id !== undefined && rec.id !== null && have.has(Number(rec.id))) { skipped++; return; }
-      if (rec.id === undefined || rec.id === null) delete rec.id; // новый авто-id
+      if (rec.id !== undefined && rec.id !== null) {
+        const id = Number(rec.id);
+        // Проверяем также уже принятые записи из самого backup, а не только
+        // исходную локальную базу: один ID не должен дважды попасть в toAdd.
+        if (have.has(id)) { skipped++; return; }
+        have.add(id);
+      } else {
+        delete rec.id; // новый авто-id
+      }
       toAdd.push(rec);
     });
     if (toAdd.length) await Entries.saveMany(toAdd);
@@ -6917,26 +7558,35 @@ function emojiImgHtml(emoji, cls) {
     if (act === "merge") {
       const res = await backupApplyMerge(records);
       $("backup-title").textContent = "Готово";
-      backupStatus("Добавлено записей: <b>" + res.added + "</b>" + (res.skipped ? " (пропущено совпадающих: " + res.skipped + ")" : "") + ".", "backup-ok");
+      backupStatus("Добавлено записей: <b>" + res.added + "</b>." +
+        (res.skipped ? " Дубликатов пропущено: <b>" + res.skipped + "</b>." : "") +
+        (backupImportInvalid ? " Некорректных элементов пропущено: <b>" + backupImportInvalid + "</b>." : ""), "backup-ok");
     } else if (act === "replace") {
-      await Entries.clear();
-      const toSave = records.map((r) => (r.id === undefined || r.id === null ? Object.assign({}, r, { id: undefined }) : Object.assign({}, r)));
-      // id:undefined убираем из объекта (иначе put с undefined ключом сломается)
-      toSave.forEach((r) => { if (r.id === undefined) delete r.id; });
-      if (toSave.length) await Entries.saveMany(toSave);
-      $("backup-title").textContent = "Готово";
-      backupStatus("Восстановлено записей: <b>" + toSave.length + "</b>. Лента обновлена.", "backup-ok");
+      // Не очищаем старые записи отдельной транзакцией: replaceAll сначала
+      // подготавливает весь набор, затем атомарно заменяет entries в IndexedDB.
+      try {
+        const restored = await Entries.replaceAll(records);
+        $("backup-title").textContent = "Готово";
+        backupStatus("Восстановлено записей: <b>" + restored + "</b>." +
+          (backupImportInvalid ? " Некорректных элементов пропущено: <b>" + backupImportInvalid + "</b>." : "") +
+          " Лента обновлена.", "backup-ok");
+      } catch (e) {
+        backupStatus("Не удалось восстановить записи. Исходные данные сохранены. " +
+          (e && e.message ? e.message : "Проверьте файл и свободное место."), "backup-err");
+        return;
+      }
     }
     $("backup-actions").innerHTML = '<button class="btn btn-primary-violet" data-backup-act="done">Готово</button>';
     bindBackupButtons();
-    refreshAfterImport();
+    await refreshAfterImport();
   }
 
-  function refreshAfterImport() {
+  async function refreshAfterImport() {
     if (!document.getElementById("screen-main").classList.contains("hidden")) {
       renderFeed();
       renderStreak();
     }
+    await refreshAchievementState();
   }
 
   /** п.6 (v0.62): единый вход в «Темы» — из бокового меню и из «Моё» (один экран, одно поведение) */
@@ -7818,8 +8468,7 @@ function emojiImgHtml(emoji, cls) {
 
   /** п.2: уведомление-«достижение» (их layout_notfication_headsup_achievement). */
   async function notifyNewAchievements(stats) {
-    const b = nativeBridge();
-    if (!b || typeof b.notifyAchievement !== "function") return;
+    await syncUnlockedAchievements(stats);
     let done = [];
     try {
       const v = await Settings.get("ach_notified");
@@ -7827,12 +8476,21 @@ function emojiImgHtml(emoji, cls) {
     } catch (e) { done = []; }
     const just = ACHIEVEMENTS.filter((a) => a.check(stats) && done.indexOf(a.id) < 0);
     if (!just.length) return;
-    try { b.notifyAchievement(just[0].name, just[0].done || just[0].desc || ""); } catch (e) { /* ignore */ }
+    const b = nativeBridge();
+    if (b && typeof b.notifyAchievement === "function") {
+      // A single action may unlock several achievements at once. Deliver each
+      // notification before marking all IDs as notified; otherwise later ones are lost.
+      just.forEach((achievement) => {
+        try { b.notifyAchievement(achievement.name, achievement.done || achievement.desc || ""); } catch (e) { /* keep notifying the remaining achievements */ }
+      });
+    } else {
+      const names = just.slice(0, 3).map((a) => a.name).join(", ");
+      toast("Новые достижения: " + names + (just.length > 3 ? " и ещё " + (just.length - 3) : ""), 4200);
+    }
     try { await Settings.set("ach_notified", done.concat(just.map((a) => a.id))); } catch (e) { /* ignore */ }
   }
 
   function bind() {
-    $("btn-tg-start").addEventListener("click", telegramStart);
     $("btn-yandex").addEventListener("click", () => oauthStart("yandex"));
 
     // v0.91: 5 табов нижней навигации (панель живёт в body — видна на всех экранах, кроме редактора/замка)
@@ -7896,6 +8554,53 @@ function emojiImgHtml(emoji, cls) {
     // ================= v0.89: цитата дня / «В этот день» / шаринг картинкой =================
 
     $("btn-quote-back").addEventListener("click", () => { renderAccount(); navPopSub(); });
+    $("btn-question-back").addEventListener("click", () => { navPopSub(); });
+    $("question-feed-card").addEventListener("click", () => { openQuestionScreen(); });
+    $("question-feed-fav").addEventListener("click", async (ev) => {
+      ev.stopPropagation();
+      const q = questionOfDay();
+      if (!q) return;
+      const on = await questionToggleFav(q.id);
+      await applyQuestionCard();
+      toast(on ? "Вопрос добавлен в избранное" : "Вопрос убран из избранного");
+    });
+    $("question-feed-answer").addEventListener("click", (ev) => { ev.stopPropagation(); answerQuestion(questionOfDay()); });
+    $("question-fav").addEventListener("click", async () => {
+      const q = questionOfDay();
+      if (!q) return;
+      await questionToggleFav(q.id);
+      renderQuestionScreen();
+    });
+    $("question-answer").addEventListener("click", () => answerQuestion(questionOfDay()));
+    $("question-template-answer").addEventListener("click", () => answerQuestionWithTemplate(questionOfDay()));
+    $("question-fav-list").addEventListener("click", async (ev) => {
+      const btn = ev.target.closest("[data-question-act]");
+      if (!btn) return;
+      const q = questionById(btn.dataset.questionId);
+      if (!q) return;
+      if (btn.dataset.questionAct === "answer") answerQuestion(q);
+      if (btn.dataset.questionAct === "remove") {
+        await questionToggleFav(q.id);
+        renderQuestionScreen();
+      }
+    });
+    $("question-category-list").addEventListener("click", (ev) => {
+      const btn = ev.target.closest("[data-question-category]");
+      if (!btn) return;
+      questionCategoryFilter = btn.dataset.questionCategory || "all";
+      renderQuestionScreen();
+    });
+    $("question-library-list").addEventListener("click", async (ev) => {
+      const btn = ev.target.closest("[data-question-act]");
+      if (!btn) return;
+      const q = questionById(btn.dataset.questionId);
+      if (!q) return;
+      if (btn.dataset.questionAct === "answer") answerQuestion(q);
+      if (btn.dataset.questionAct === "favorite") {
+        await questionToggleFav(q.id);
+        renderQuestionScreen();
+      }
+    });
     $("quote-copy").addEventListener("click", async () => {
       const txt = quoteShareText(quoteOfDay());
       try { await navigator.clipboard.writeText(txt); toast("Цитата скопирована"); }
@@ -8008,7 +8713,18 @@ function emojiImgHtml(emoji, cls) {
     if ($("btn-cal-otd")) $("btn-cal-otd").addEventListener("click", () => openOnThisDay());
     if ($("feed-otd")) $("feed-otd").addEventListener("click", () => openOnThisDay());
     document.querySelectorAll("#stats-seg .seg-btn").forEach((b) => {
-      b.addEventListener("click", () => renderStats(Number(b.dataset.days)));
+      b.addEventListener("click", () => renderStats(b.dataset.days === "all" ? "all" : Number(b.dataset.days)));
+    });
+    $("stats-calendar-prev").addEventListener("click", () => {
+      statsCalendarMonth = new Date(statsCalendarMonth.getFullYear(), statsCalendarMonth.getMonth() - 1, 1);
+      Entries.all().then(renderStatsCalendar);
+    });
+    $("stats-calendar-next").addEventListener("click", () => {
+      const next = new Date(statsCalendarMonth.getFullYear(), statsCalendarMonth.getMonth() + 1, 1);
+      const current = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+      if (next > current) return;
+      statsCalendarMonth = next;
+      Entries.all().then(renderStatsCalendar);
     });
     initEditorTools();   // v0.63: нижняя панель редактора (их editor_media_action_list) + панель стикеров
     initTextTools();     // заход 41б (v0.65): полоса редактирования текста (их text_select_layout)
@@ -8091,6 +8807,15 @@ function emojiImgHtml(emoji, cls) {
         autoBackupMaybe().catch(() => { /* ignore */ });
       } else hiddenAt = Date.now();          // v0.92 (п.3): отчёт для авто-замка
     });
+    // WebView может потерять фокус без visibilitychange (системный диалог/оверлей).
+    window.addEventListener("blur", () => { if (lockUnlocked) hiddenAt = Date.now(); });
+    window.addEventListener("focus", () => { if (hiddenAt) autoLockOnVisible(); });
+    // Freeze/pagehide покрывают заморозку вкладки и уход страницы из активного контекста.
+    // При возврате через BFCache ключ не восстанавливаем: требуется PIN/графический ключ.
+    const lockOnLifecycleExit = () => clearSessionForLifecycle();
+    document.addEventListener("freeze", lockOnLifecycleExit);
+    window.addEventListener("pagehide", lockOnLifecycleExit);
+    window.addEventListener("pageshow", () => { maybeLockApp(); });
 
     // v0.35: резервная копия — экспорт/импорт
     $("backup-popup").addEventListener("click", (ev) => {
@@ -8099,9 +8824,15 @@ function emojiImgHtml(emoji, cls) {
       if (btn) backupAct(btn.dataset.backupAct);
     });
     $("backup-file").addEventListener("change", (ev) => {
-      const f = ev.target.files && ev.target.files[0];
-      ev.target.value = "";
-      if (f) onBackupFile(f);
+      const input = ev.target;
+      const f = input.files && input.files[0];
+      input.value = "";
+      if (!f) {
+        backupStatus("Android вернул пустой результат выбора файла: событие change пришло без файла. Повторите выбор JSON.", "backup-err");
+        return;
+      }
+      backupStatus("Файл получен (" + f.size + " байт). Проверяю резервную копию…");
+      onBackupFile(f);
     });
 
     $("btn-logout").addEventListener("click", logout);
@@ -8697,6 +9428,139 @@ function emojiImgHtml(emoji, cls) {
     toast("Цитата скрыта до завтра");
   }
 
+  // ------------------------------------------------------- (2) ВОПРОС ДНЯ + ИЗБРАННОЕ
+  function questionDayKey(key) { return key || quoteDayKey(); }
+  function questionIndexOfDay(key) { return DAILY_QUESTIONS.length ? hashStr(questionDayKey(key)) % DAILY_QUESTIONS.length : -1; }
+  function questionOfDay(key) { const i = questionIndexOfDay(key); return i < 0 ? null : DAILY_QUESTIONS[i]; }
+  function questionById(id) { return DAILY_QUESTIONS.find((q) => q.id === id) || null; }
+  let questionFavs = [];
+  let questionCategoryFilter = "all";
+  async function loadQuestionFavs() {
+    try { const v = await Settings.get("question_favorites"); questionFavs = Array.isArray(v) ? v.filter((x) => typeof x === "string" && questionById(x)) : []; }
+    catch (e) { questionFavs = []; }
+    return questionFavs;
+  }
+  async function saveQuestionFavs() {
+    try { await Settings.set("question_favorites", questionFavs.slice()); } catch (e) { /* ignore */ }
+  }
+  function questionFavHas(id) { return questionFavs.indexOf(id) >= 0; }
+  async function questionToggleFav(id) {
+    if (!questionById(id)) return false;
+    if (questionFavHas(id)) questionFavs = questionFavs.filter((x) => x !== id);
+    else questionFavs.push(id);
+    await saveQuestionFavs();
+    return questionFavHas(id);
+  }
+  async function applyQuestionCard() {
+    const card = $("question-feed-card");
+    if (!card) return false;
+    const q = questionOfDay();
+    if (!q) { card.classList.add("hidden"); return false; }
+    await loadQuestionFavs();
+    $("question-feed-category").textContent = QUESTION_CATEGORIES[q.category] || "Вопрос дня";
+    $("question-feed-text").textContent = q.text;
+    const fav = $("question-feed-fav");
+    fav.textContent = questionFavHas(q.id) ? "★" : "☆";
+    fav.setAttribute("aria-pressed", questionFavHas(q.id) ? "true" : "false");
+    card.classList.remove("hidden");
+    return true;
+  }
+  function renderQuestionScreen() {
+    const q = questionOfDay();
+    if (!q) return;
+    $("question-category").textContent = QUESTION_CATEGORIES[q.category] || "Вопрос дня";
+    $("question-text").textContent = q.text;
+    const star = $("question-fav");
+    star.textContent = questionFavHas(q.id) ? "★ В избранном" : "☆ В избранное";
+    star.setAttribute("aria-pressed", questionFavHas(q.id) ? "true" : "false");
+
+    const categories = $("question-category-list");
+    categories.innerHTML = "";
+    const filters = [{ id: "all", name: "Все" }].concat(
+      Object.keys(QUESTION_CATEGORIES).map((id) => ({ id, name: QUESTION_CATEGORIES[id] }))
+    );
+    filters.forEach((item) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "question-chip" + (questionCategoryFilter === item.id ? " active" : "");
+      btn.dataset.questionCategory = item.id;
+      btn.textContent = item.name;
+      categories.appendChild(btn);
+    });
+
+    const library = $("question-library-list");
+    library.innerHTML = "";
+    const visible = DAILY_QUESTIONS.filter((item) => questionCategoryFilter === "all" || item.category === questionCategoryFilter);
+    visible.forEach((item) => {
+      const row = document.createElement("article");
+      row.className = "question-library-row";
+      row.innerHTML = '<div class="question-fav-category">' + esc(QUESTION_CATEGORIES[item.category] || "Вопрос") + '</div>'
+        + '<div class="question-fav-text">' + esc(item.text) + '</div>'
+        + '<div class="question-fav-actions"><button type="button" class="quote-btn" data-question-act="answer" data-question-id="' + esc(item.id) + '">Ответить</button>'
+        + '<button type="button" class="quote-btn" data-question-act="favorite" data-question-id="' + esc(item.id) + '">' + (questionFavHas(item.id) ? "★ В избранном" : "☆ В избранное") + '</button></div>';
+      library.appendChild(row);
+    });
+
+    const list = $("question-fav-list");
+    list.innerHTML = "";
+    const items = questionFavs.slice().reverse().map(questionById).filter(Boolean);
+    $("question-fav-count").textContent = String(items.length);
+    if (!items.length) {
+      const empty = document.createElement("div");
+      empty.className = "question-fav-empty";
+      empty.textContent = "Пока нет избранных вопросов. Отметьте вопрос звёздочкой, чтобы вернуться к нему позже.";
+      list.appendChild(empty);
+      return;
+    }
+    items.forEach((item) => {
+      const row = document.createElement("article");
+      row.className = "question-fav-row";
+      row.innerHTML = '<div class="question-fav-category">' + esc(QUESTION_CATEGORIES[item.category] || "Вопрос") + '</div>'
+        + '<div class="question-fav-text">' + esc(item.text) + '</div>'
+        + '<div class="question-fav-actions"><button type="button" class="quote-btn" data-question-act="answer" data-question-id="' + esc(item.id) + '">Ответить</button>'
+        + '<button type="button" class="quote-btn" data-question-act="remove" data-question-id="' + esc(item.id) + '">Убрать</button></div>';
+      list.appendChild(row);
+    });
+  }
+  async function openQuestionScreen() {
+    await loadQuestionFavs();
+    renderQuestionScreen();
+    navOpen("question");
+  }
+  async function answerQuestion(q) {
+    if (!q) return;
+    await openEditor(null);
+    renderTopic("Вопрос дня");
+    editor.innerHTML = "";
+    const prompt = document.createElement("div");
+    prompt.className = "question-entry-prompt";
+    prompt.textContent = q.text;
+    editor.appendChild(prompt);
+    editor.appendChild(document.createElement("br"));
+    editor.appendChild(document.createElement("br"));
+    editor.dataset.placeholder = "Напишите свой ответ…";
+    editor.focus();
+  }
+  const QUESTION_TEMPLATE_BY_CATEGORY = {
+    day: "Как прошёл день", gratitude: "Благодарность", goals: "Цель дня",
+    emotions: "Дневник эмоций", relationships: "Свободный поток", memories: "Рефлексия недели",
+  };
+  async function answerQuestionWithTemplate(q) {
+    if (!q) return;
+    const templateName = QUESTION_TEMPLATE_BY_CATEGORY[q.category];
+    const tpl = TEMPLATES.find((item) => item.name === templateName) || TEMPLATES.find((item) => item.name === "Свободный поток");
+    if (!tpl) return answerQuestion(q);
+    await openTemplate(tpl);
+    renderTopic("Вопрос дня · " + tpl.name);
+    const prompt = document.createElement("div");
+    prompt.className = "question-entry-prompt";
+    prompt.textContent = q.text;
+    editor.insertBefore(prompt, editor.firstChild);
+    editor.insertBefore(document.createElement("br"), prompt.nextSibling);
+    editor.insertBefore(document.createElement("br"), prompt.nextSibling.nextSibling);
+    editor.focus();
+  }
+
   // ------------------------------------------------------- (2) «В ЭТОТ ДЕНЬ»
   function fmtOtdDate(key) {
     if (!key) return "";
@@ -9056,6 +9920,15 @@ function emojiImgHtml(emoji, cls) {
     openLaunchAction: () => { handleLaunchAction().catch(() => { /* нет действия — ничего не делаем */ }); },
     // ===== v0.89: хуки новых фич для smoke/QA =====
     quoteOfDay: (key) => quoteOfDay(key),
+    questionOfDay: (key) => questionOfDay(key),
+    questionCount: () => DAILY_QUESTIONS.length,
+    questionCategories: () => Object.assign({}, QUESTION_CATEGORIES),
+    questionFavorites: () => questionFavs.slice(),
+    questionTemplateForCategory: (category) => QUESTION_TEMPLATE_BY_CATEGORY[category] || null,
+    answerQuestionWithTemplate: (id) => answerQuestionWithTemplate(questionById(id)),
+    questionToggleFav: (id) => questionToggleFav(id),
+    openQuestionScreen: () => openQuestionScreen(),
+    questionScreenState: () => ({ visible: !!($("screen-question") && !$("screen-question").classList.contains("hidden")), text: $("question-text") ? $("question-text").textContent : "", favorites: $("question-fav-count") ? Number($("question-fav-count").textContent) : 0 }),
     quoteDayKey: () => quoteDayKey(),
     quoteIndexOfDay: (key) => quoteIndexOfDay(key),
     quoteCount: () => quotes().length,
@@ -9083,6 +9956,7 @@ function emojiImgHtml(emoji, cls) {
     // v0.92: прямые входы в экраны, чей дом теперь НАСТРОЙКИ (для тестов/диагностики)
     openLock: () => openLockManager(),
     openBackupScreen: () => openBackup(),
+    openAchievementsScreen: () => openAchieve(),
     openSettingsSection: (id) => { openSettings(); setTimeout(() => setSecToggle(id, true), 260); },
     closeSettings: () => closeSettings(),
     settingsSectionsOpen: () => settingsSectionIds().filter((id) => settingsSectionOpen(id)),

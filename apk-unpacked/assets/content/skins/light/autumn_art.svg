@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 520" role="img" aria-label="Autumn forest in warm golden light">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#f8b77c"/><stop offset=".58" stop-color="#f7794f"/><stop offset="1" stop-color="#743d35"/></linearGradient>
+ <radialGradient id="sun"><stop stop-color="#fff1bb" stop-opacity=".95"/><stop offset="1" stop-color="#ffd18a" stop-opacity="0"/></radialGradient>
+ <linearGradient id="hill" x2="0" y2="1"><stop stop-color="#a84f32"/><stop offset="1" stop-color="#462b2b"/></linearGradient>
+ <linearGradient id="hill2" x2="0" y2="1"><stop stop-color="#713d32"/><stop offset="1" stop-color="#2c2429"/></linearGradient>
+</defs>
+<rect width="1200" height="520" fill="url(#sky)"/>
+<circle cx="850" cy="170" r="180" fill="url(#sun)"/>
+<circle cx="850" cy="170" r="58" fill="#ffe4a7" opacity=".92"/>
+<path d="M0 355q140-105 285-20t275-15q165-110 310 0t330-8v208H0z" fill="url(#hill)" />
+<path d="M0 420q190-100 350-10t300-8q180-95 320-12t230-10v140H0z" fill="url(#hill2)"/>
+<g>
+ <path d="M170 420V170M160 255l-72-60m72 105 85-82m-85 20-45-83" stroke="#573329" stroke-width="18" fill="none" stroke-linecap="round"/>
+ <path d="M170 105c-55-55-110-4-70 40-48 38-7 92 42 65 34 48 94 12 70-30 52-43 4-95-42-75z" fill="#d95d35"/>
+ <path d="M410 430V205m-8 65-68-65m68 110 75-82" stroke="#4b302d" stroke-width="16" fill="none" stroke-linecap="round"/>
+ <path d="M400 135c-54-54-110-4-72 41-48 38-7 92 42 65 34 48 94 12 70-30 52-43 4-95-42-76z" fill="#f3a342"/>
+ <path d="M1040 440V175m-8 82-74-68m74 120 74-82" stroke="#49302d" stroke-width="18" fill="none" stroke-linecap="round"/>
+ <path d="M1035 95c-55-55-110-4-72 40-48 38-7 92 42 65 34 48 94 12 70-30 52-43 4-95-42-75z" fill="#b94b31"/>
+</g>
+<g fill="#f6c46f"><path d="M280 160q25-35 45 0-22 25-45 0z"/><path d="M650 285q25-35 45 0-22 25-45 0z"/><path d="M920 325q25-35 45 0-22 25-45 0z"/><path d="M560 110q25-35 45 0-22 25-45 0z"/></g>
+<path d="M0 486q240-30 480 0t720 0v34H0z" fill="#251f26" opacity=".65"/>
+</svg>

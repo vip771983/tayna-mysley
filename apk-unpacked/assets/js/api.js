@@ -165,18 +165,6 @@
       return this.request("/api/auth/me", { headers });
     },
 
-    // POST /api/auth/telegram/start — начать вход «по кнопке» через бота «Тайна мыслей»
-    telegramStart() {
-      return this.request("/api/auth/telegram/start", { method: "POST" });
-    },
-
-    // GET /api/auth/telegram/status?state=… — поллинг: {status: pending|ready, token?}
-    telegramStatus(state) {
-      return this.request("/api/auth/telegram/status?state=" + encodeURIComponent(state), {
-        method: "GET",
-      });
-    },
-
     // GET /api/auth/{provider}/start — URL OAuth (yandex). В мок-режиме — mock://…
     oauthStart(provider) {
       return this.request("/api/auth/" + encodeURIComponent(provider) + "/start", {
