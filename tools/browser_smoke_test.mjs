@@ -1002,6 +1002,7 @@ try {
   ]) {
     await page.setViewportSize(viewport);
     const result = await page.evaluate(async (surfaces) => {
+      const root = document.documentElement;
       const cssUrl = (value) => {
         const match = String(value || "").match(/url\(["']?(.*?)["']?\)/);
         return match ? new URL(match[1], location.href).href : null;
