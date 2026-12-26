@@ -6059,6 +6059,16 @@ function emojiImgHtml(emoji, cls) {
       // выведенного ключа (сам пин в памяти не держим); код восстановления
       // пользователь выпустит в менеджере («Создать код восстановления»).
       if (!raw) { try { await upgradeToDek(key); } catch (e) { /* остаёмся в v1 — данные целы */ } }
+      // Перешифровываем чувствительные поля, добавленные после первоначального
+      // включения замка (например html с форматированным текстом записей).
+      try {
+        await Entries.resealLegacySensitiveFields();
+      } catch (e) {
+        Entries.clearKey();
+        sessionKey = null;
+        sessionDekRaw = null;
+        return { ok: false, msg: "Не удалось завершить защиту записей. Данные не удалены; повторите вход." };
+      }
     } else if (rec && rec.salt && rec.hash) {
       // дневник со старым «пин без шифрования»
       let ok = false;
@@ -6172,6 +6182,14 @@ function emojiImgHtml(emoji, cls) {
     const key = await CryptoBox.dekKeyFromRaw(raw);
     if (!(await CryptoBox.checkKey(key))) return { ok: false, msg: "Код не подходит. Проверьте символы." };
     applySessionKey(key, raw);
+    try {
+      await Entries.resealLegacySensitiveFields();
+    } catch (e) {
+      Entries.clearKey();
+      sessionKey = null;
+      sessionDekRaw = null;
+      return { ok: false, msg: "Не удалось завершить защиту записей. Данные не удалены; повторите вход." };
+    }
     lockUnlocked = true;
     return { ok: true };
   }
