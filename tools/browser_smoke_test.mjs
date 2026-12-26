@@ -2595,6 +2595,102 @@ try {
   assert.equal(await page.locator("#achieve-grid .ach-card.active").count(), 15,
     "all earned achievement IDs should remain unlocked after deleting source data and reloading");
 
+
+  // Isolated security profile: exercise the real 3x3 pattern UI, background
+  // auto-lock, and cold recovery without touching the main smoke-test profile.
+  const securityPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  const securityErrors = [];
+  securityPage.on("pageerror", error => securityErrors.push(error.message));
+  await securityPage.goto("http://127.0.0.1:4173/?preview=1", { waitUntil: "domcontentloaded" });
+  await securityPage.waitForFunction(() => {
+    const node = document.querySelector("#screen-main");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 20000 });
+  await securityPage.evaluate(async () => {
+    await window.VDB.Entries.save({
+      id: 99001, date: "2026-12-26", created_at: Date.now(),
+      topic: "Pattern lock QA", text: "Disposable pattern-lock fixture"
+    });
+    await window.VDB.Settings.set("lock_auto_min", 1);
+    window.VedaApp.openLock();
+  });
+  await securityPage.locator("#lock-popup").waitFor({ state: "visible", timeout: 10000 });
+  await securityPage.locator("#lock-type-pat").click();
+  await securityPage.locator("#lock-pop-pat").waitFor({ state: "visible", timeout: 10000 });
+  const drawPattern = async (selector, points) => {
+    const grid = securityPage.locator(selector);
+    const rect = await grid.boundingBox();
+    assert.ok(rect && rect.width > 0 && rect.height > 0, `pattern grid ${selector} should have a layout box`);
+    const center = index => ({
+      x: rect.x + ((index % 3) + 0.5) * rect.width / 3,
+      y: rect.y + (Math.floor(index / 3) + 0.5) * rect.height / 3
+    });
+    const first = center(points[0]);
+    await securityPage.mouse.move(first.x, first.y);
+    await securityPage.mouse.down();
+    for (const point of points.slice(1)) {
+      const next = center(point);
+      await securityPage.mouse.move(next.x, next.y, { steps: 3 });
+    }
+    await securityPage.mouse.up();
+  };
+  const expectedPattern = [0, 1, 2, 5];
+  await drawPattern("#lock-pop-pat", expectedPattern);
+  await securityPage.locator("#lock-pop-title").filter({ hasText: "Повторите пин" }).waitFor({ timeout: 5000 });
+  await drawPattern("#lock-pop-pat", expectedPattern);
+  await securityPage.locator("#lock-pop-answer").fill("pattern recovery answer");
+  await securityPage.locator('#lock-pop-actions [data-lock-act="create_qa_done"]').click();
+  await securityPage.locator("#lock-popup").waitFor({ state: "hidden", timeout: 15000 });
+  assert.equal(await securityPage.evaluate(() => window.VDB.Settings.get("lock_type")), "pat",
+    "pattern lock setup must persist the selected lock type");
+
+  // A wrong pattern must not unlock; the exact saved gesture must.
+  await securityPage.reload({ waitUntil: "domcontentloaded" });
+  await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
+  await securityPage.locator("#lock-pat-unlock").waitFor({ state: "visible", timeout: 10000 });
+  await drawPattern("#lock-pat-grid-unlock", [0, 1, 2, 4]);
+  await securityPage.locator("#lock-error").waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await securityPage.locator("#lock-overlay").evaluate(el => !el.classList.contains("hidden")), true,
+    "wrong graphical pattern must leave the diary locked");
+  await drawPattern("#lock-pat-grid-unlock", expectedPattern);
+  await securityPage.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
+  assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), true,
+    "correct graphical pattern must derive the encryption key");
+
+  // Simulate the WebView visibility lifecycle and advance the clock beyond
+  // the configured threshold. Auto-lock must clear the in-memory DEK as well
+  // as cover the UI with the lock screen.
+  await securityPage.evaluate(() => {
+    window.__qaNow = Date.now();
+    window.__qaVisibility = "hidden";
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true, get: () => window.__qaVisibility
+    });
+    Date.now = () => window.__qaNow;
+    document.dispatchEvent(new Event("visibilitychange"));
+    window.__qaNow += 61000;
+    window.__qaVisibility = "visible";
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 10000 });
+  const autoLockKeyState = await securityPage.evaluate(() => window.VDB.Entries.hasKey());
+  assert.equal(autoLockKeyState, false,
+    "auto-lock after background timeout must clear the in-memory encryption key");
+
+  // A simulated process death/reload must start without a session key and
+  // require the same pattern again before encrypted entries become readable.
+  await securityPage.reload({ waitUntil: "domcontentloaded" });
+  await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
+  const coldSessionKeyState = await securityPage.evaluate(() => window.VDB.Entries.hasKey());
+  assert.equal(coldSessionKeyState, false,
+    "cold restart must not restore an encryption key from persistent storage");
+  await drawPattern("#lock-pat-grid-unlock", expectedPattern);
+  await securityPage.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
+  assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), true,
+    "correct pattern must restore access after a cold restart");
+  assert.deepEqual(securityErrors, [], "pattern and session lifecycle must not throw browser runtime errors");
+  await securityPage.close();
+
   assert.deepEqual(failedRequests, [], `every asset request should succeed: ${failedRequests.join(", ")}`);
   assert.deepEqual(pageErrors, [], "browser runtime should not throw uncaught errors");
   console.log("Browser smoke test passed: launch, mood selection, create, reload persistence, edit, delete, feed, calendar, theme.");
