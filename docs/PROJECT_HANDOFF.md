@@ -1549,3 +1549,32 @@ Workflow run **51261034305** завершён со статусом success; job
 - Итого в attempt 2 оба job — `browser-smoke` и `deploy-pages` — имеют conclusion `success`. Сборка preview APK на этом SHA также завершилась success (run `51906436497`).
 - Некритичные сообщения в логах: стартовый curl получил connection refused до готовности локального HTTP-сервера, затем проверка продолжилась; также были deprecation warnings от Node/Actions dependencies. Smoke-тест завершился успешно, эти предупреждения не привели к падению.
 - Физическое устройство, установленное приложение, APK installation и пользовательские резервные копии не затрагивались.
+
+### Завершение P0 и браузерный QA Lavender Dawn — 2026-12-26
+
+**Состояние P0**
+- HEAD до этой записи: `ae19770a1b25f0d3839f74c3972d0318133ab4fa`, ветка `feature/theme-system-v1`; PR #1 открыт, не влит.
+- Browser preview run `51907400882` на `2b89946510c1995a5a58d48401d97568ef742274`: `browser-smoke` и `deploy-pages` — success.
+- На том же состоянии: Build preview APK run `51907400920` — success; Validate theme catalog run `51907405674` — success.
+- После добавления проверки 16:9 повторно выполнен Validate theme catalog run `51907730430` на текущем коде `ae19770` — success. Контраст: 0 нарушений для текста (<4.5:1) и 0 для иконок меню (<3:1); описано 50 skin ID, локально зарегистрировано 18 ID и 34 WebP; embedded Android WebView registry синхронизирован.
+- Build preview APK run `51907730428` на `ae19770` — success.
+- Browser preview run `51907715088` на коммите с обновлённым SVG `68979eb047ad5311f7e1415b0c00f5aae365e650`: Browser smoke и GitHub Pages deployment — success. Публикуемый preview: https://vip771983.github.io/tayna-mysley/?preview=1.
+
+**P1 — аудит архитектуры и комплект Lavender Dawn**
+- Проверена маршрутизация: `content-engine.js` направляет main/tile/menu через `HybridLoader.baseAsset()`; calendar/editor подключены отдельными CSS-псевдоэлементами в `style.css`. Все пять SVG — локальные, без внешних `href`; SVG `url()` используют только локальные фрагменты градиентов.
+- Слоты и актуальные viewBox:
+  - feed/main: `lavender_dawn_art.svg` — `1200×675`, 16:9;
+  - catalog tile: `lavender_dawn_tile.svg` — `720×1300`, 36:65;
+  - drawer menu: `lavender_dawn_menu.svg` — `1400×960`;
+  - calendar: `lavender_dawn_calendar.svg` — `520×300`;
+  - editor: `lavender_dawn_editor.svg` — `520×300`.
+- Исправлено обнаруженное отклонение: main art был `1200×520` (~2.31:1), заменён на самостоятельную композицию `1200×675` (16:9). Добавлено обязательное правило в `tools/validate_theme_catalog.py`: положительные размеры viewBox и отношение 16:9 для главной иллюстрации Lavender Dawn.
+- `tools/browser_smoke_test.mjs` расширен: проверяет HTTP 200 для всех пяти SVG и отсутствие горизонтального overflow на viewport 360×800, 390×844, 768×1024 и 1280×800.
+- Финальный результат: Browser smoke run `51907715088` — success; в логе есть `PASS: Lavender Dawn five art assets load at 360/390/768/1280px with no horizontal overflow`. Полный smoke также прошёл.
+- Во время разработки responsive-теста были два промежуточных ложных падения из-за обращения к скрытому DOM каталога после перезагрузки. Исправлено: тест использует URL пяти ресурсов, захваченные при реально отображённой теме. Финальный run выше прошёл.
+- Проверка относится к браузерному preview. Визуальный QA на реальном Android WebView, особенно кадрирование и перекрытия на физическом экране, ещё не выполнен. По текущему указанию владельца телефон не подключался и не использовался; APK не устанавливался.
+- Backup smoke использует только синтетический fixture в изолированном временном browser profile. Личные backup-файлы, данные установленного приложения и пользовательские записи не открывались и не менялись.
+
+**Оставшийся шаг P1 и следующий переход**
+- P1 нельзя объявлять полностью закрытым до визуального QA на Android WebView. Этот шаг отложен: не обращаться к телефону и не устанавливать APK без отдельного разрешения.
+- После отдельного разрешения на Android QA завершить проверку кадрирования/перекрытий Lavender Dawn и только затем переходить к P2 (проверка производственного шаблона на сюжетах архитектуры, автомобиля, цветов, животных, путешествий, океана, музыки, фантастики и сезонной темы).
