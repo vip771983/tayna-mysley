@@ -2655,16 +2655,13 @@ try {
   // Use the real clock and assert the persisted deadline without sleeping through the cooldown.
   const lockoutClock = Date.now();
   for (let attempt = 1; attempt <= 5; attempt++) {
+    await securityPage.locator("#lock-error").evaluate(el => el.classList.add("hidden"));
     await drawPattern("#lock-pat-grid-unlock", [0, 1, 2, 4]);
-    await securityPage.waitForFunction(async expected =>
-      Number(await window.VDB.Settings.get("lock_attempt_failures")) === expected, attempt, { timeout: 10000 });
-    const attemptState = await securityPage.evaluate(async () => ({
-      failures: await window.VDB.Settings.get("lock_attempt_failures"),
-      until: await window.VDB.Settings.get("lock_attempt_until"),
-      now: Date.now()
-    }));
-    console.log("Pattern failed attempt", attempt, attemptState);
-    await securityPage.waitForTimeout(500);
+    await securityPage.locator("#lock-error").waitFor({ state: "visible", timeout: 10000 });
+    const failures = await securityPage.evaluate(async () =>
+      Number(await window.VDB.Settings.get("lock_attempt_failures")));
+    assert.equal(failures, attempt, "each invalid graphical pattern must be counted exactly once");
+    await securityPage.waitForTimeout(350);
   }
   await securityPage.waitForFunction(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_until")) > Date.now(), null, { timeout: 5000 });
@@ -2751,10 +2748,13 @@ try {
   await pinPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
   const pinClock = Date.now();
   for (let attempt = 1; attempt <= 5; attempt++) {
+    await pinPage.locator("#lock-error").evaluate(el => el.classList.add("hidden"));
     await pinPage.locator("#lock-pin").fill("1111");
     await pinPage.locator("#lock-submit").click();
-    await pinPage.waitForFunction(async expected =>
-      Number(await window.VDB.Settings.get("lock_attempt_failures")) === expected, attempt, { timeout: 10000 });
+    await pinPage.locator("#lock-error").waitFor({ state: "visible", timeout: 10000 });
+    const failures = await pinPage.evaluate(async () =>
+      Number(await window.VDB.Settings.get("lock_attempt_failures")));
+    assert.equal(failures, attempt, "each invalid numeric PIN must be counted exactly once");
     await pinPage.waitForTimeout(250);
   }
   await pinPage.waitForFunction(async () =>
