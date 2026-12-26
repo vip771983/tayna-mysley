@@ -1474,11 +1474,18 @@ try {
     return marker;
   });
 
-  // A fresh app session must migrate the legacy field as part of the real PIN unlock path.
+  // A fresh app session must migrate the legacy field through the actual secret-answer recovery UI.
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.locator("#lock-overlay").waitFor({ state: "visible", timeout: 15000 });
-  await page.locator("#lock-pin").fill("4826");
-  await page.locator("#lock-submit").click();
+  await page.locator("#lock-forgot").click();
+  await page.locator("#recovery-popup").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator('[data-rec-row="question"]').click();
+  await page.locator("#rec-input").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#rec-input").fill("smoke recovery answer");
+  await page.locator('[data-rec-act="restore"]').click();
+  await page.locator("#recovery-popup").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator('[data-rec-act="later"]').click();
+  await page.locator("#recovery-popup").waitFor({ state: "hidden", timeout: 10000 });
   await page.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
   const legacyHtmlAudit = await page.evaluate(async () => {
     const rows = await window.VDB.Entries.rawAll();
@@ -1490,9 +1497,9 @@ try {
     };
   });
   assert.equal(legacyHtmlAudit.plaintextHtmlRemains, false,
-    "PIN unlock must migrate legacy html out of plaintext IndexedDB fields");
+    "secret-answer unlock must migrate legacy html out of plaintext IndexedDB fields");
   assert.equal(legacyHtmlAudit.restoredHtml, legacyHtmlMarker,
-    "legacy html content must survive the automatic unlock migration");
+    "secret-answer migration must preserve the original rich-text HTML");
 
   await page.evaluate(() => window.VedaApp.openBackupScreen());
   await page.locator("#backup-popup").waitFor({ state: "visible", timeout: 10000 });
@@ -1510,6 +1517,37 @@ try {
     "encrypted backup must declare AES-GCM-256");
   assert.ok(encryptedJson.wrappers?.pin, "encrypted backup must contain a PIN-wrapped key");
   assert.ok(encryptedJson.ct && encryptedJson.iv, "encrypted backup must contain ciphertext and IV");
+
+  // Model an encrypted backup produced by the pre-fix app: the outer backup
+  // envelope is valid, while the entry payload still carries rich-text HTML.
+  // Import must seal that HTML again when applied to an already encrypted diary.
+  const legacyBackupMarker = "<p>legacy encrypted backup rich-text marker</p>";
+  const legacyBackupFixtures = await page.evaluate(async ({ backup, marker }) => {
+    const raw = await window.VDB.CryptoBox.unwrapDek(backup.wrappers.pin, "4826");
+    const key = await window.VDB.CryptoBox.dekKeyFromRaw(raw);
+    const payload = await window.VDB.CryptoBox.decryptJsonWithKey(key, backup.iv, backup.ct);
+    payload.entries[0].html = marker;
+    const replaceEnc = await window.VDB.CryptoBox.encryptJsonWithKey(key, JSON.stringify(payload));
+    const replaceBackup = { ...backup, iv: replaceEnc.iv, ct: replaceEnc.ct };
+
+    const mergePayload = JSON.parse(JSON.stringify(payload));
+    mergePayload.entries.push({
+      id: 987654321,
+      created_at: Date.now() + 1,
+      updated_at: Date.now() + 1,
+      text: "legacy backup merge entry",
+      html: "<p>legacy merge-only HTML marker</p>",
+      blocks: [],
+      photos: [],
+      voice: ""
+    });
+    const mergeEnc = await window.VDB.CryptoBox.encryptJsonWithKey(key, JSON.stringify(mergePayload));
+    const mergeBackup = { ...backup, iv: mergeEnc.iv, ct: mergeEnc.ct };
+    return {
+      replaceText: JSON.stringify(replaceBackup),
+      mergeText: JSON.stringify(mergeBackup)
+    };
+  }, { backup: encryptedJson, marker: legacyBackupMarker });
 
   const futureEncrypted = { ...encryptedJson, version: 2 };
   await page.locator("#backup-file").setInputFiles({
@@ -1628,19 +1666,66 @@ try {
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
     "wrong recovery answer must not modify encrypted diary entries");
 
+  await page.locator("#backup-file").setInputFiles({
+    name: "legacy-encrypted-answer-backup.json", mimeType: "application/json",
+    buffer: Buffer.from(legacyBackupFixtures.replaceText, "utf8")
+  });
   await page.locator("#backup-pass").fill("smoke recovery answer");
   await page.locator('[data-backup-act="decrypt"]').click();
   await page.locator('[data-backup-act="replace"]').waitFor({ state: "visible", timeout: 15000 });
   await page.locator('[data-backup-act="replace"]').click();
   await page.getByText(/Восстановлено записей:/).waitFor({ state: "visible", timeout: 15000 });
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
-    "correct secret answer should decrypt and restore the backup");
+    "correct secret answer should decrypt and replace from a legacy encrypted backup");
   const restoredByAnswer = await page.evaluate(async () => {
-    const rows = await window.VDB.Entries.all();
-    return rows[0]?.text || "";
+    const raw = (await window.VDB.Entries.rawAll())[0];
+    const opened = await window.VDB.Entries.get(raw.id);
+    return {
+      text: opened?.text || "",
+      html: opened?.html || "",
+      plaintextFields: ["text", "blocks", "topic", "photos", "voice", "html"]
+        .filter(field => Object.prototype.hasOwnProperty.call(raw, field))
+    };
   });
-  assert.match(restoredByAnswer, /редактирование подтверждено/,
+  assert.match(restoredByAnswer.text, /редактирование подтверждено/,
     "secret-answer restore should preserve the encrypted entry content");
+  assert.equal(restoredByAnswer.html, legacyBackupMarker,
+    "legacy encrypted backup replace should preserve rich-text HTML");
+  assert.deepEqual(restoredByAnswer.plaintextFields, [],
+    "legacy encrypted backup replace must re-encrypt all sensitive fields in IndexedDB");
+
+  // Merge a second legacy encrypted backup containing one new record. The existing
+  // record is skipped by ID; the imported record must also be stored under AES-GCM.
+  await page.locator('[data-backup-act="done"]').click();
+  await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
+  await page.evaluate(() => window.VedaApp.openBackupScreen());
+  await page.locator("#backup-popup").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#backup-file").setInputFiles({
+    name: "legacy-encrypted-merge-backup.json", mimeType: "application/json",
+    buffer: Buffer.from(legacyBackupFixtures.mergeText, "utf8")
+  });
+  await page.locator("#backup-pass").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#backup-pass").fill("smoke recovery answer");
+  await page.locator('[data-backup-act="decrypt"]').click();
+  await page.locator('[data-backup-act="merge"]').waitFor({ state: "visible", timeout: 15000 });
+  await page.locator('[data-backup-act="merge"]').click();
+  await page.getByText(/Добавлено записей:/).waitFor({ state: "visible", timeout: 15000 });
+  const mergedLegacyAudit = await page.evaluate(async () => {
+    const raw = await window.VDB.Entries.rawAll();
+    const opened = await window.VDB.Entries.all();
+    return {
+      count: raw.length,
+      leaked: raw.flatMap(row => ["text", "blocks", "topic", "photos", "voice", "html"]
+        .filter(field => Object.prototype.hasOwnProperty.call(row, field))),
+      html: opened.find(row => Number(row.id) === 987654321)?.html || ""
+    };
+  });
+  assert.equal(mergedLegacyAudit.count, 2,
+    "legacy encrypted backup merge should add the new record and retain the existing one");
+  assert.deepEqual(mergedLegacyAudit.leaked, [],
+    "legacy encrypted backup merge must not leave sensitive fields in plaintext IndexedDB metadata");
+  assert.equal(mergedLegacyAudit.html, "<p>legacy merge-only HTML marker</p>",
+    "legacy encrypted backup merge should preserve the imported rich-text HTML");
   await page.locator('[data-backup-act="done"]').click();
   await page.locator("#backup-popup").waitFor({ state: "hidden", timeout: 10000 });
 
