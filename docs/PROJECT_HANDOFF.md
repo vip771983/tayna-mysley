@@ -1695,7 +1695,7 @@ Workflow run **51261034305** завершён со статусом success; job
   - Browser preview and smoke test — run `51916874828`, job `160514729714`: success; шаг `Test real app shell in browser` завершился success, итоговый лог — `Browser smoke test passed`. Включает регрессионные сценарии выше и существующие проверки CRUD, статистики, календаря, меню, достижений, медиа и backup.
   - Build preview APK — run `51916874900`, job `160514729762`: success; preview APK собран и проверен с временной тестовой подписью.
   - Validate theme catalog — run `51916880136`, job `160514745699`: success (вспомогательная проверка существующего workflow; тематический код не менялся).
-  - `deploy-pages` — run `51916874828`, job `160515171299`: pending на момент этой записи; публикацию не объявлять успешной до завершения job.
+  - `deploy-pages` — run `51916874828`, job `160515171299`: success. В логе `actions/deploy-pages` подтверждено `Reported success!`; environment URL: `https://vip771983.github.io/tayna-mysley/`. Это подтверждает успешную публикацию артефакта Pages; отдельная ручная проверка URL в браузере не выполнялась.
 - Сравнение от документационной точки предыдущего этапа `3638b9591779b43db1d9a688b5fb4075d8205efb` до тестового SHA `dd2fc442711c334dc052f5e9e7ee6b70e226c2b3`: изменены только `apk-unpacked/assets/js/app.js` и `tools/browser_smoke_test.mjs`. Темы, backend, исходный APK, настройки и пользовательские данные не менялись.
 
 ### Ограничения
