@@ -1871,6 +1871,7 @@ Workflow run **51261034305** завершён со статусом success; job
   - если успешный сброс фиксируется первым, последующая неудачная попытка сохраняется как новая первая попытка.
 - Добавлена проверка, что сбой финального limiter commit после корректного PIN не оставляет Entries с ключом.
 - Fault injection чтения обновлён на новый атомарный getLockAttemptState(): проверяется именно отказ snapshot-транзакции, а не прежний одиночный Settings.get().
+- В run 51960724605 smoke test завис на ожидании начала перекрывающихся PIN/recovery-проверок: тест всё ещё блокировал старый Settings.get("lock_attempt_until"), который больше не вызывается после перехода на snapshot. Это подтверждённая причина зависания теста, не дефект приложения. Блокировка теста переведена на getLockAttemptState(), ожидание теперь соответствует реальному пути приложения.
 - Добавлена проверка, что отказ чтения lock_auto_min после события blur/focus очищает ключ и показывает lock overlay.
 - Существующие проверки обычного focus timeout, visibility/freeze/pagehide, PIN, pattern, секретного ответа, атомарного счётчика и fail-closed сохранены.
 
@@ -1878,7 +1879,7 @@ Workflow run **51261034305** завершён со статусом success; job
 - Revision-aware IndexedDB limiter: 6b6b4bc06f9c8380449ae003d5b62c78ff2e3100.
 - Проверка revision и fail-closed lifecycle в приложении: a1047be5a9f643c2c4fa4a5bef6faad968c6ebc9.
 - Межвкладочные и lifecycle регрессионные тесты: fce1a9544457071ab42873d1f73b8773f4088e31.
-- Первый CI-запуск для revision-aware кода выявил устаревший тестовый fault injection: после перехода на getLockAttemptState() тест продолжал подменять старый Settings.get(). Приложение не имело подтверждённого дефекта по этому результату; тестовый сценарий исправлен на отказ новой snapshot-функции. Повторный CI ожидается.
+- Первый CI-запуск для revision-aware кода выявил устаревший fault injection старого Settings.get(); его заменили на отказ getLockAttemptState(). Следующий run 51960724605 завис на другом stale injection в тесте конкурирующих PIN/recovery-проверок, который ждал вызова старого Settings.get("lock_attempt_until"). Тест переведён на блокировку нового getLockAttemptState(). Повторный CI ожидается.
 
 ### Границы
 - В рамках этапа изменены только apk-unpacked/assets/js/db.js, apk-unpacked/assets/js/app.js, tools/browser_smoke_test.mjs и этот handoff-файл.
