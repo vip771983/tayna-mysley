@@ -1448,10 +1448,10 @@ try {
 
   // Simulate an older encrypted row that still has plaintext html at top level.
   // The unlock migration must move it into the encrypted payload and preserve its value.
-  const legacyHtmlMarker = "<p>legacy plaintext migration marker</p>";
-  await page.evaluate(async marker => {
+  const legacyHtmlMarker = await page.evaluate(async () => {
     const row = (await window.VDB.Entries.rawAll())[0];
     const opened = await window.VDB.Entries.get(row.id);
+    const marker = opened.html || "<p>legacy plaintext migration marker</p>";
     delete opened.html; // previous schema did not include html in its AES-GCM payload
     const crypt = await window.VDB.CryptoBox.get();
     const raw = await window.VDB.CryptoBox.unwrapDek(crypt.wrappers.pin, "4826");
@@ -1471,7 +1471,8 @@ try {
       tx.onabort = () => reject(tx.error);
     });
     db.close();
-  }, legacyHtmlMarker);
+    return marker;
+  });
 
   // A fresh app session must migrate the legacy field as part of the real PIN unlock path.
   await page.reload({ waitUntil: "domcontentloaded" });
