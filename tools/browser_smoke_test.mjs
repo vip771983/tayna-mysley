@@ -1001,21 +1001,17 @@ try {
     { width: 1280, height: 800 }
   ]) {
     await page.setViewportSize(viewport);
-    const result = await page.evaluate(async (tileUrl) => {
-      const root = document.documentElement;
-      const drawer = document.querySelector(".drawer-hero");
-      const calendar = document.querySelector("#screen-calendar .calendar-wrap");
-      const editor = document.querySelector("#screen-editor .editor-shell");
+    const result = await page.evaluate(async (surfaces) => {
       const cssUrl = (value) => {
         const match = String(value || "").match(/url\(["']?(.*?)["']?\)/);
         return match ? new URL(match[1], location.href).href : null;
       };
       const assets = {
-        cover: cssUrl(root.style.getPropertyValue("--content-cover")),
-        menu: cssUrl(getComputedStyle(drawer).backgroundImage),
-        tile: tileUrl,
-        calendar: cssUrl(getComputedStyle(calendar, "::before").backgroundImage),
-        editor: cssUrl(getComputedStyle(editor, "::before").backgroundImage)
+        cover: cssUrl(surfaces.cover),
+        menu: cssUrl(surfaces.menu),
+        tile: surfaces.tile,
+        calendar: cssUrl(surfaces.calendar),
+        editor: cssUrl(surfaces.editor)
       };
       const responses = await Promise.all(Object.entries(assets).map(async ([slot, url]) => {
         if (!url) return { slot, url, status: 0 };
@@ -1031,7 +1027,7 @@ try {
         scrollWidth: root.scrollWidth,
         assets: responses
       };
-    }, lavenderSurfaces.tile);
+    }, lavenderSurfaces);
     assert.ok(result.scrollWidth <= result.width + 1,
       `Lavender Dawn causes horizontal overflow at ${viewport.width}px: ${result.scrollWidth}px`);
     for (const asset of result.assets) {
