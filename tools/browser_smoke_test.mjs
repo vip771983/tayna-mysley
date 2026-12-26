@@ -1784,14 +1784,14 @@ try {
   // must remain unchanged, while the old PIN wrapper must stop working.
   await page.evaluate(() => window.VedaApp.openLock());
   await page.locator("#lock-popup").waitFor({ state: "visible", timeout: 10000 });
-  await page.locator('[data-lock-act="change"]').click();
+  await page.locator('#lock-popup [data-lock-act="change"]').click();
   await page.locator("#lock-pop-pin").fill("7391");
-  await page.locator('[data-lock-act="change_next"]').click();
+  await page.locator('#lock-popup [data-lock-act="change_next"]').click();
   await page.locator("#lock-pop-pin").fill("7391");
-  await page.locator('[data-lock-act="change_done"]').click();
+  await page.locator('#lock-popup [data-lock-act="change_done"]').click();
   await page.locator("#lock-pop-answer").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#lock-pop-answer").fill("smoke recovery answer");
-  await page.locator('[data-lock-act="change_qa_done"]').click();
+  await page.locator('#lock-popup [data-lock-act="change_qa_done"]').click();
   await page.locator("#lock-popup").waitFor({ state: "hidden", timeout: 15000 });
   const rotatedPinAudit = await page.evaluate(async () => {
     const crypt = await window.VDB.CryptoBox.get();
@@ -1913,14 +1913,14 @@ try {
   // decrypt records and remove every lock credential atomically after the right PIN.
   await page.evaluate(() => window.VedaApp.openLock());
   await page.locator("#lock-popup").waitFor({ state: "visible", timeout: 10000 });
-  await page.locator('[data-lock-act="disable"]').click();
+  await page.locator('#lock-popup [data-lock-act="disable"]').click();
   await page.locator("#lock-pop-pin").fill("0000");
-  await page.locator('[data-lock-act="disable_do"]').click();
+  await page.locator('#lock-popup [data-lock-act="disable_do"]').click();
   await page.locator("#lock-pop-err").waitFor({ state: "visible", timeout: 10000 });
   assert.equal(await page.evaluate(() => window.VDB.CryptoBox.has()), true,
     "wrong PIN must not disable encryption");
   await page.locator("#lock-pop-pin").fill("7391");
-  await page.locator('[data-lock-act="disable_do"]').click();
+  await page.locator('#lock-popup [data-lock-act="disable_do"]').click();
   await page.locator("#lock-popup").waitFor({ state: "hidden", timeout: 15000 });
   const disabledLockAudit = await page.evaluate(async () => {
     const rows = await window.VDB.Entries.rawAll();
