@@ -2886,14 +2886,13 @@ try {
   await pinPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
   await pinPage.evaluate(() => {
     const settings = window.VDB.Settings;
-    const original = settings.get.bind(settings);
+    const original = settings.getLockAttemptState.bind(settings);
     let releaseRead, markRead;
     window.__lockReadGate = new Promise(resolve => { releaseRead = resolve; });
     window.__lockReadEntered = new Promise(resolve => { markRead = resolve; });
     window.__releaseLockRead = releaseRead;
-    settings.get = key => key === "lock_attempt_until"
-      ? (markRead(), window.__lockReadGate.then(() => original(key)))
-      : original(key);
+    settings.getLockAttemptState = () =>
+      (markRead(), window.__lockReadGate.then(() => original()));
   });
   await pinPage.locator("#lock-pin").fill("1111");
   await pinPage.locator("#lock-submit").click();
