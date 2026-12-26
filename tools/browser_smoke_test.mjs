@@ -2661,6 +2661,8 @@ try {
       Number(await window.VDB.Settings.get("lock_attempt_failures")) === expected, attempt, { timeout: 10000 });
     if (attempt < 5) await securityPage.waitForTimeout(350);
   }
+  await securityPage.waitForFunction(async base =>
+    Number(await window.VDB.Settings.get("lock_attempt_until")) > base, lockoutClock, { timeout: 5000 });
   const attemptUntil = await securityPage.evaluate(async () => Number(await window.VDB.Settings.get("lock_attempt_until")));
   assert.equal(attemptUntil, lockoutClock + 30000,
     "the fifth failed PIN/pattern attempt must start a 30-second cooldown");
