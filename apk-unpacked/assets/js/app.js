@@ -6341,6 +6341,14 @@ function emojiImgHtml(emoji, cls) {
       return { ok: false, msg: "Сбой проверки ключа: " + (e && e.message ? e.message : e) };
     }
     applySessionKey(key, raw);
+    try {
+      await Entries.resealLegacySensitiveFields();
+    } catch (e) {
+      Entries.clearKey();
+      sessionKey = null;
+      sessionDekRaw = null;
+      return { ok: false, msg: "Не удалось завершить защиту записей. Данные не удалены; повторите восстановление." };
+    }
     lockUnlocked = true;
     return { ok: true };
   }
