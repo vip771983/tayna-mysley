@@ -28,7 +28,7 @@
   const PBKDF2_ITERATIONS = 120000;
   const KEYCHECK_PLAIN = "mindlog-keycheck-v1";
   const CRYPTO_SETTING = "lock_crypto";
-  const SENSITIVE_FIELDS = ["text", "blocks", "topic", "photos", "voice"];
+  const SENSITIVE_FIELDS = ["text", "blocks", "topic", "photos", "voice", "html"];
   const ENC_META_FIELDS = ["enc", "v", "iv", "ct"];
 
   // v0.53: код восстановления — Crockford base32 (без I, L, O, U), 5 групп по 4 = 20 симв. (~100 бит)
@@ -449,6 +449,24 @@
         out.push(await sealRecord(await openRecord(r, oldKey), newKey));
       }
       return out;
+    },
+    // Older encrypted records may have sensitive fields added after their original
+    // encryption (for example rich-text html). Move those legacy plaintext fields
+    // into the AES-GCM payload without changing record IDs or public metadata.
+    async resealLegacySensitiveFields() {
+      if (!_key) throw new Error("Дневник заблокирован");
+      const rows = await rawAll();
+      const migrated = [];
+      for (const row of rows) {
+        if (!row || !row.enc) continue;
+        const hasPlaintextSensitiveField = SENSITIVE_FIELDS.some((field) =>
+          Object.prototype.hasOwnProperty.call(row, field)
+        );
+        if (!hasPlaintextSensitiveField) continue;
+        migrated.push(await sealRecord(await openRecord(row, _key), _key));
+      }
+      if (migrated.length) await Entries.commit(migrated, null);
+      return migrated.length;
     },
     async commit(records, settingsPairs) {
       const db = await open();
