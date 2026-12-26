@@ -1830,31 +1830,9 @@ try {
   await page.locator("#lock-error").waitFor({ state: "visible", timeout: 15000 });
   assert.equal(await page.locator("#lock-overlay").evaluate(el => !el.classList.contains("hidden")), true,
     "old PIN must not unlock after PIN rotation");
-  const pinLockoutClock = Date.now();
-  await page.evaluate(base => {
-    window.__qaOriginalDateNow = Date.now;
-    window.__qaNow = base;
-    Date.now = () => window.__qaNow;
-  }, pinLockoutClock);
-  for (let attempt = 2; attempt <= 5; attempt++) {
-    await page.locator("#lock-pin").fill("4826");
-    await page.locator("#lock-submit").click();
-    await page.waitForFunction(async expected =>
-      Number(await window.VDB.Settings.get("lock_attempt_failures")) === expected, attempt, { timeout: 15000 });
-  }
-  const pinAttemptUntil = await page.evaluate(async () => Number(await window.VDB.Settings.get("lock_attempt_until")));
-  assert.equal(pinAttemptUntil, pinLockoutClock + 30000,
-    "the fifth invalid PIN must start a persisted 30-second cooldown");
-  await page.locator("#lock-pin").fill("7391");
-  await page.locator("#lock-submit").click();
-  await page.locator("#lock-error").filter({ hasText: "Слишком много попыток" }).waitFor({ timeout: 10000 });
-  assert.equal(await page.evaluate(() => window.VDB.Entries.hasKey()), false,
-    "correct PIN must not bypass the cooldown");
-  await page.evaluate(() => { window.__qaNow += 31000; });
   await page.locator("#lock-pin").fill("7391");
   await page.locator("#lock-submit").click();
   await page.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
-  await page.evaluate(() => { Date.now = window.__qaOriginalDateNow; });
 
   // Recreate a genuine v0.52 direct-key record set, then cold-start. The next
   // successful PIN unlock must atomically migrate records and lock metadata to v0.53 DEK wrapping.
@@ -2774,6 +2752,12 @@ try {
   assert.equal(await pinPage.evaluate(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_failures"))), 5,
     "a correct numeric PIN must not bypass the active cooldown");
+  await pinPage.evaluate(() => { window.__qaNow += 31000; });
+  await pinPage.locator("#lock-pin").fill("4826");
+  await pinPage.locator("#lock-submit").click();
+  await pinPage.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
+  assert.equal(await pinPage.evaluate(() => window.VDB.Entries.hasKey()), true,
+    "correct numeric PIN must unlock after the cooldown expires");
   await pinPage.close();
 
   assert.deepEqual(securityErrors, [], "pattern and session lifecycle must not throw browser runtime errors");
