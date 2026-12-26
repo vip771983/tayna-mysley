@@ -2683,7 +2683,11 @@ try {
   const attemptUntil = await securityPage.evaluate(async () => Number(await window.VDB.Settings.get("lock_attempt_until")));
   assert.equal(attemptUntil, lockoutClock + 30000,
     "the fifth failed PIN/pattern attempt must start a 30-second cooldown");
+  await drawPattern("#lock-pat-grid-unlock", expectedPattern);
   await securityPage.locator("#lock-error").filter({ hasText: "Слишком много попыток" }).waitFor({ timeout: 5000 });
+  assert.equal(await securityPage.evaluate(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_failures"))), 5,
+    "a correct pattern must not bypass the active cooldown");
 
   // Lockout survives a cold reload; a correct pattern is rejected until cooldown expires.
   await securityPage.reload({ waitUntil: "domcontentloaded" });
