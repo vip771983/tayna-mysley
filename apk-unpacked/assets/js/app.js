@@ -6141,6 +6141,30 @@ function emojiImgHtml(emoji, cls) {
     else toast("Отпечаток не распознан");
   }
 
+  // Shared persisted throttle for every local credential-unlock path (PIN, pattern and secret answer).
+  async function lockAttemptRemainingSeconds() {
+    const until = Number(await Settings.get("lock_attempt_until")) || 0;
+    return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
+  }
+
+  async function lockAttemptFailed() {
+    const failures = (Number(await Settings.get("lock_attempt_failures")) || 0) + 1;
+    let nextAttemptAt = 0;
+    if (failures >= 5) {
+      const tier = Math.floor((failures - 5) / 5);
+      const delay = Math.min(15 * 60 * 1000, 30 * 1000 * Math.pow(2, tier));
+      nextAttemptAt = Date.now() + delay;
+    }
+    await Settings.set("lock_attempt_failures", failures);
+    await Settings.set("lock_attempt_until", nextAttemptAt);
+    return nextAttemptAt > Date.now() ? Math.ceil((nextAttemptAt - Date.now()) / 1000) : 0;
+  }
+
+  async function lockAttemptSucceeded() {
+    await Settings.set("lock_attempt_failures", 0);
+    await Settings.set("lock_attempt_until", 0);
+  }
+
   let lockSubmitBusy = false;
   async function lockSubmit() {
     if (lockSubmitBusy) return;
@@ -6149,34 +6173,23 @@ function emojiImgHtml(emoji, cls) {
     if (!pin) return;
     lockSubmitBusy = true;
     try {
-      const now = Date.now();
-      const until = Number(await Settings.get("lock_attempt_until")) || 0;
-      if (until > now) {
-        const seconds = Math.ceil((until - now) / 1000);
-        err.textContent = "Слишком много попыток. Повторите через " + seconds + " сек.";
+      const remaining = await lockAttemptRemainingSeconds();
+      if (remaining) {
+        err.textContent = "Слишком много попыток. Повторите через " + remaining + " сек.";
         err.classList.remove("hidden");
         $("lock-pin").value = "";
         return;
       }
       const res = await unlockWithPin(pin);
       if (res.ok) {
-        await Settings.set("lock_attempt_failures", 0);
-        await Settings.set("lock_attempt_until", 0);
+        await lockAttemptSucceeded();
         hideLockScreen();
         releaseUnlock();
       } else {
-        const failures = (Number(await Settings.get("lock_attempt_failures")) || 0) + 1;
-        let nextAttemptAt = 0;
-        if (failures >= 5) {
-          const tier = Math.floor((failures - 5) / 5);
-          const delay = Math.min(15 * 60 * 1000, 30 * 1000 * Math.pow(2, tier));
-          nextAttemptAt = Date.now() + delay;
-        }
-        await Settings.set("lock_attempt_failures", failures);
-        await Settings.set("lock_attempt_until", nextAttemptAt);
+        const remainingAfterFailure = await lockAttemptFailed();
         err.textContent = res.msg || "Неверный пин. Попробуйте ещё раз.";
-        if (nextAttemptAt) {
-          err.textContent += " Повторите через " + Math.ceil((nextAttemptAt - Date.now()) / 1000) + " сек.";
+        if (remainingAfterFailure) {
+          err.textContent += " Повторите через " + remainingAfterFailure + " сек.";
         }
         err.classList.remove("hidden");
         $("lock-pin").value = "";
@@ -6362,6 +6375,8 @@ function emojiImgHtml(emoji, cls) {
 
   // вход по ответу на секретный вопрос (та же wrap-схема, что была у кода)
   async function unlockWithAnswer(answer) {
+    const remaining = await lockAttemptRemainingSeconds();
+    if (remaining) return { ok: false, msg: "Слишком много попыток. Повторите через " + remaining + " сек." };
     const a = normAnswer(answer);
     if (a.length < 2) return { ok: false, msg: "Введите ответ на секретный вопрос." };
     const crypt = await CryptoBox.get();
@@ -6374,11 +6389,19 @@ function emojiImgHtml(emoji, cls) {
     } catch (e) {
       return { ok: false, msg: "Сбой разбора обёртки: " + (e && e.message ? e.message : e) };
     }
-    if (!raw) return { ok: false, msg: "Ответ не подходит. Проверьте раскладку и регистр." };
+    if (!raw) {
+      const wait = await lockAttemptFailed();
+      return { ok: false, msg: "Ответ не подходит. Проверьте раскладку и регистр." +
+        (wait ? " Повторите через " + wait + " сек." : "") };
+    }
     let key = null;
     try {
       key = await CryptoBox.dekKeyFromRaw(raw);
-      if (!(await CryptoBox.checkKey(key))) return { ok: false, msg: "Ответ не подходит." };
+      if (!(await CryptoBox.checkKey(key))) {
+        const wait = await lockAttemptFailed();
+        return { ok: false, msg: "Ответ не подходит." +
+          (wait ? " Повторите через " + wait + " сек." : "") };
+      }
     } catch (e) {
       return { ok: false, msg: "Сбой проверки ключа: " + (e && e.message ? e.message : e) };
     }
@@ -6391,6 +6414,7 @@ function emojiImgHtml(emoji, cls) {
       sessionDekRaw = null;
       return { ok: false, msg: "Не удалось завершить защиту записей. Данные не удалены; повторите восстановление." };
     }
+    await lockAttemptSucceeded();
     lockUnlocked = true;
     return { ok: true };
   }
