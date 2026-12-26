@@ -6163,16 +6163,8 @@ function emojiImgHtml(emoji, cls) {
   async function lockAttemptFailed() {
     if (lockAttemptStorageFault) throw new Error("Lockout storage is unavailable; unlock is blocked.");
     try {
-      const failures = (Number(await Settings.get("lock_attempt_failures")) || 0) + 1;
-      let nextAttemptAt = 0;
-      if (failures >= 5) {
-        const tier = Math.floor((failures - 5) / 5);
-        const delay = Math.min(15 * 60 * 1000, 30 * 1000 * Math.pow(2, tier));
-        nextAttemptAt = Date.now() + delay;
-      }
-      await Settings.set("lock_attempt_failures", failures);
-      await Settings.set("lock_attempt_until", nextAttemptAt);
-      return nextAttemptAt > Date.now() ? Math.ceil((nextAttemptAt - Date.now()) / 1000) : 0;
+      const state = await Settings.recordLockAttemptFailure(Date.now());
+      return state.until > Date.now() ? Math.ceil((state.until - Date.now()) / 1000) : 0;
     } catch (e) {
       throw lockAttemptStorageError(e);
     }
@@ -6181,20 +6173,21 @@ function emojiImgHtml(emoji, cls) {
   async function lockAttemptSucceeded() {
     if (lockAttemptStorageFault) throw new Error("Lockout storage is unavailable; unlock is blocked.");
     try {
-      await Settings.set("lock_attempt_failures", 0);
-      await Settings.set("lock_attempt_until", 0);
+      await Settings.clearLockAttempts();
     } catch (e) {
       throw lockAttemptStorageError(e);
     }
   }
 
-  let lockSubmitBusy = false;
+  // PIN, pattern and secret-answer verification share one in-page critical section.
+  // The IndexedDB transaction above additionally protects counter updates across tabs.
+  let lockCredentialBusy = false;
   async function lockSubmit() {
-    if (lockSubmitBusy) return;
+    if (lockCredentialBusy) return;
     const pin = $("lock-pin").value;
     const err = $("lock-error");
     if (!pin) return;
-    lockSubmitBusy = true;
+    lockCredentialBusy = true;
     try {
       const remaining = await lockAttemptRemainingSeconds();
       if (remaining) {
@@ -6223,7 +6216,7 @@ function emojiImgHtml(emoji, cls) {
       err.classList.remove("hidden");
       $("lock-pin").value = "";
     } finally {
-      lockSubmitBusy = false;
+      lockCredentialBusy = false;
     }
   }
 
@@ -6398,6 +6391,18 @@ function emojiImgHtml(emoji, cls) {
 
   // вход по ответу на секретный вопрос (та же wrap-схема, что была у кода)
   async function unlockWithAnswer(answer) {
+    if (lockCredentialBusy) {
+      return { ok: false, msg: "Проверка уже выполняется. Повторите попытку." };
+    }
+    lockCredentialBusy = true;
+    try {
+      return await unlockWithAnswerAttempt(answer);
+    } finally {
+      lockCredentialBusy = false;
+    }
+  }
+
+  async function unlockWithAnswerAttempt(answer) {
     const remaining = await lockAttemptRemainingSeconds();
     if (remaining) return { ok: false, msg: "Слишком много попыток. Повторите через " + remaining + " сек." };
     const a = normAnswer(answer);
