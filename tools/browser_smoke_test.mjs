@@ -1008,7 +1008,7 @@ try {
       const editor = document.querySelector("#screen-editor .editor-shell");
       const tile = document.querySelector('#ct-body .ct-tile[data-skin-id="lavender_dawn"] .ct-thumb');
       const cssUrl = (value) => {
-        const match = String(value || "").match(/url\\(["']?(.*?)["']?\\)/);
+        const match = String(value || "").match(/url\(["']?(.*?)["']?\)/);
         return match ? new URL(match[1], location.href).href : null;
       };
       const assets = {
