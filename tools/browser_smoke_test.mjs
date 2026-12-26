@@ -2911,6 +2911,24 @@ try {
     Number(await window.VDB.Settings.get("lock_attempt_failures"))), 1,
     "overlapping secret-answer submission must not run a second credential check or increment");
 
+  // If the successful PIN's final limiter transaction fails, its already
+  // derived in-memory DEK must be discarded instead of leaving the app open.
+  await pinPage.evaluate(() => {
+    const settings = window.VDB.Settings;
+    const original = settings.completeLockAttemptSuccess.bind(settings);
+    window.__originalCompleteLockSuccess = original;
+    settings.completeLockAttemptSuccess = () =>
+      Promise.reject(new Error("injected final lockout commit failure"));
+  });
+  await pinPage.locator("#lock-pin").fill("4826");
+  await pinPage.locator("#lock-submit").click();
+  await pinPage.locator("#lock-error").filter({ hasText: "Не удалось проверить попытку входа" }).waitFor({ timeout: 5000 });
+  assert.equal(await pinPage.evaluate(() => window.VDB.Entries.hasKey()), false,
+    "a failed final lockout commit must discard the derived encryption key");
+  await pinPage.evaluate(() => {
+    window.VDB.Settings.completeLockAttemptSuccess = window.__originalCompleteLockSuccess;
+  });
+
   await pinPage.close();
 
   // Two pages in one browser context share IndexedDB: a stale successful
