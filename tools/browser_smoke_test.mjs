@@ -2635,7 +2635,7 @@ try {
     await securityPage.mouse.up();
   };
   const expectedPattern = [0, 1, 2, 5];
-  await drawPattern("#lock-pop-pat", expectedPattern);
+  await drawPattern("#lock-pat-grid", expectedPattern);
   await securityPage.locator("#lock-pop-title").filter({ hasText: "Повторите пин" }).waitFor({ timeout: 5000 });
   await drawPattern("#lock-pop-pat", expectedPattern);
   await securityPage.locator("#lock-pop-answer").fill("pattern recovery answer");
