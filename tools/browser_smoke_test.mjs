@@ -2652,7 +2652,7 @@ try {
   await securityPage.locator("#lock-pat-unlock").waitFor({ state: "visible", timeout: 10000 });
 
   // Five invalid gestures trigger a persistent cooldown shared by PIN and pattern input.
-  // A mocked clock keeps the regression test deterministic without waiting 30 real seconds.
+  // Use the real clock and assert the persisted deadline without sleeping through the cooldown.
   const lockoutClock = Date.now();
   for (let attempt = 1; attempt <= 5; attempt++) {
     await drawPattern("#lock-pat-grid-unlock", [0, 1, 2, 4]);
