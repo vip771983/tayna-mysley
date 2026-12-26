@@ -1433,6 +1433,53 @@ try {
   assert.equal(await page.evaluate(() => window.VDB.Settings.get("lock_question")),
     "Как звали моего первого робота?", "custom recovery question should be persisted");
 
+  // Encrypted diary content must not leave the rich-text HTML field in IndexedDB metadata.
+  const encryptedRowsAudit = await page.evaluate(async () => {
+    const rows = await window.VDB.Entries.rawAll();
+    const sensitive = ["text", "blocks", "topic", "photos", "voice", "html"];
+    return rows.map(row => ({
+      encrypted: row.enc === 1,
+      leakedFields: sensitive.filter(field => Object.prototype.hasOwnProperty.call(row, field))
+    }));
+  });
+  assert.ok(encryptedRowsAudit.length > 0, "encrypted diary should contain the smoke entry");
+  assert.ok(encryptedRowsAudit.every(row => row.encrypted && row.leakedFields.length === 0),
+    "encrypted records must keep every sensitive field, including html, inside AES-GCM ciphertext");
+
+  // Simulate an older encrypted row that still has plaintext html at top level.
+  // The unlock migration must move it into the encrypted payload and preserve its value.
+  const legacyHtmlAudit = await page.evaluate(async () => {
+    const row = (await window.VDB.Entries.rawAll())[0];
+    const marker = "<p>legacy plaintext migration marker</p>";
+    row.html = marker;
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open("veda_diary");
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction("entries", "readwrite");
+      tx.objectStore("entries").put(row);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error);
+    });
+    db.close();
+    const migrated = await window.VDB.Entries.resealLegacySensitiveFields();
+    const raw = (await window.VDB.Entries.rawAll()).find(item => item.id === row.id);
+    const opened = await window.VDB.Entries.get(row.id);
+    return {
+      migrated,
+      plaintextHtmlRemains: Object.prototype.hasOwnProperty.call(raw, "html"),
+      restoredHtml: opened.html
+    };
+  });
+  assert.equal(legacyHtmlAudit.migrated, 1, "legacy plaintext html should be migrated exactly once");
+  assert.equal(legacyHtmlAudit.plaintextHtmlRemains, false,
+    "legacy html must no longer remain in plaintext IndexedDB fields");
+  assert.equal(legacyHtmlAudit.restoredHtml, "<p>legacy plaintext migration marker</p>",
+    "legacy html content must survive encryption migration");
+
   await page.evaluate(() => window.VedaApp.openBackupScreen());
   await page.locator("#backup-popup").waitFor({ state: "visible", timeout: 10000 });
   const [encryptedDownload] = await Promise.all([
