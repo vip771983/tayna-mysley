@@ -1540,3 +1540,12 @@ Workflow run **51261034305** завершён со статусом success; job
 - Исправлен workflow, commit `3ae60d3c893a346f2af7ea5e7e4210e88b92e2d5`: добавлен `docs/PROJECT_HANDOFF.md` в path-фильтр, а оба checkout шага используют `${{ github.sha }}`, чтобы проверять именно коммит, вызвавший запуск. Сохранён ручной `workflow_dispatch`.
 - Обновление этого handoff намеренно входит в path-фильтр и должно инициировать Browser smoke на следующем HEAD. Результат нового запуска нужно подтвердить по GitHub Actions; до этого smoke для новых SHA считать ожидающим, а не успешным.
 - В рамках этой проверки не выполнялись действия с телефоном, APK installation, пользовательскими резервными копиями или данными приложения.
+
+### Результат повторного Browser smoke — 2026-12-26
+
+- Workflow run `51906436427`, проверенный SHA `82a59f8b243e8dc39f252fad638fc0468e037329`, attempt 2: общий conclusion `success`.
+- Job `browser-smoke` завершился `success`. В логах повторно подтверждены PASS для статистики, меню/шаблонов/достижений, каталога тем, sticker mall, оставшихся пунктов меню, encrypted backup restore в disposable browser profile и основного сценария записи. В конце выведено `Browser smoke test passed`.
+- Job `deploy-pages` в первой попытке завершился временной ошибкой GitHub `Deployment failed, try again later`, при этом сборка и загрузка Pages artifact прошли успешно (artifact ID `17895842419`). Повторно запущен только упавший job; во второй попытке `deploy-pages` завершился `success`.
+- Итого в attempt 2 оба job — `browser-smoke` и `deploy-pages` — имеют conclusion `success`. Сборка preview APK на этом SHA также завершилась success (run `51906436497`).
+- Некритичные сообщения в логах: стартовый curl получил connection refused до готовности локального HTTP-сервера, затем проверка продолжилась; также были deprecation warnings от Node/Actions dependencies. Smoke-тест завершился успешно, эти предупреждения не привели к падению.
+- Физическое устройство, установленное приложение, APK installation и пользовательские резервные копии не затрагивались.
