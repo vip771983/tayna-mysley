@@ -2693,6 +2693,7 @@ try {
     window.dispatchEvent(new Event("focus"));
   });
   await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await securityPage.locator("#lock-pat-unlock").waitFor({ state: "visible", timeout: 10000 });
   assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), false,
     "focus loss beyond the configured timeout must clear the in-memory key");
 
@@ -2713,6 +2714,7 @@ try {
     "freeze must synchronously clear the in-memory encryption key");
   await securityPage.evaluate(() => window.dispatchEvent(new Event("pageshow")));
   await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 10000 });
+  await securityPage.locator("#lock-pat-unlock").waitFor({ state: "visible", timeout: 10000 });
   await drawPattern("#lock-pat-grid-unlock", expectedPattern);
   await securityPage.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
   await securityPage.evaluate(() => window.dispatchEvent(new Event("pagehide")));
