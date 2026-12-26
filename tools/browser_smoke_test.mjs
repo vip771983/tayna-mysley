@@ -1780,15 +1780,172 @@ try {
   assert.match(await page.locator("#entry-editor").innerText(), /редактирование подтверждено/,
     "correct PIN must unlock and preserve encrypted entry content");
 
-  // Remove the test lock so the remaining startup and PRO checks run unlocked.
+  // Rotate the PIN through the actual lock-manager flow. The DEK and records
+  // must remain unchanged, while the old PIN wrapper must stop working.
+  await page.evaluate(() => window.VedaApp.openLock());
+  await page.locator("#lock-popup").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator('[data-lock-act="change"]').click();
+  await page.locator("#lock-pop-pin").fill("7391");
+  await page.locator('[data-lock-act="change_next"]').click();
+  await page.locator("#lock-pop-pin").fill("7391");
+  await page.locator('[data-lock-act="change_done"]').click();
+  await page.locator("#lock-pop-answer").waitFor({ state: "visible", timeout: 10000 });
+  await page.locator("#lock-pop-answer").fill("smoke recovery answer");
+  await page.locator('[data-lock-act="change_qa_done"]').click();
+  await page.locator("#lock-popup").waitFor({ state: "hidden", timeout: 15000 });
+  const rotatedPinAudit = await page.evaluate(async () => {
+    const crypt = await window.VDB.CryptoBox.get();
+    const oldRaw = await window.VDB.CryptoBox.unwrapDek(crypt.wrappers.pin, "4826");
+    const newRaw = await window.VDB.CryptoBox.unwrapDek(crypt.wrappers.pin, "7391");
+    const rows = await window.VDB.Entries.rawAll();
+    const opened = await window.VDB.Entries.all();
+    return {
+      oldPinRejected: oldRaw === null,
+      newPinAccepted: !!newRaw && await window.VDB.CryptoBox.checkKey(
+        await window.VDB.CryptoBox.dekKeyFromRaw(newRaw), crypt.keycheck),
+      rowCount: rows.length,
+      leaked: rows.flatMap(row => ["text", "blocks", "topic", "photos", "voice", "html"]
+        .filter(field => Object.prototype.hasOwnProperty.call(row, field))),
+      contentPreserved: opened.some(row => /редактирование подтверждено/.test(row.text || ""))
+    };
+  });
+  assert.equal(rotatedPinAudit.oldPinRejected, true,
+    "PIN rotation must invalidate the previous PIN wrapper");
+  assert.equal(rotatedPinAudit.newPinAccepted, true,
+    "PIN rotation must create a working new PIN wrapper for the unchanged DEK");
+  assert.ok(rotatedPinAudit.rowCount > 0 && rotatedPinAudit.contentPreserved,
+    "PIN rotation must preserve encrypted diary records");
+  assert.deepEqual(rotatedPinAudit.leaked, [],
+    "PIN rotation must not expose sensitive fields in IndexedDB metadata");
+
+  // A cold start must reject the old PIN and accept the new one.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
+  await page.locator("#lock-pin").fill("4826");
+  await page.locator("#lock-submit").click();
+  await page.locator("#lock-error").waitFor({ state: "visible", timeout: 15000 });
+  assert.equal(await page.locator("#lock-overlay").evaluate(el => !el.classList.contains("hidden")), true,
+    "old PIN must not unlock after PIN rotation");
+  await page.locator("#lock-pin").fill("7391");
+  await page.locator("#lock-submit").click();
+  await page.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
+
+  // Recreate a genuine v0.52 direct-key record set, then cold-start. The next
+  // successful PIN unlock must atomically migrate records and lock metadata to v0.53 DEK wrapping.
+  const directFixture = await page.evaluate(async () => {
+    const crypt = await window.VDB.CryptoBox.get();
+    const raw = await window.VDB.CryptoBox.unwrapDek(crypt.wrappers.pin, "7391");
+    const oldKey = await window.VDB.CryptoBox.dekKeyFromRaw(raw);
+    const saltBytes = crypto.getRandomValues(new Uint8Array(16));
+    const salt = btoa(String.fromCharCode(...saltBytes));
+    const iterations = window.VDB.CryptoBox.PBKDF2_ITERATIONS;
+    const directKey = await window.VDB.CryptoBox.deriveKey("7391", salt, iterations);
+    const records = await window.VDB.Entries.buildRekeyed(oldKey, directKey);
+    const directCrypt = {
+      v: 1, alg: "AES-GCM-256", kdf: "PBKDF2-SHA256",
+      iterations, salt, keycheck: await window.VDB.CryptoBox.makeKeycheck(directKey)
+    };
+    await window.VDB.Entries.commit(records, [["lock_crypto", directCrypt]]);
+    return { count: records.length };
+  });
+  assert.ok(directFixture.count > 0, "legacy direct-key fixture must contain encrypted entries");
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
+  await page.locator("#lock-pin").fill("7391");
+  await page.locator("#lock-submit").click();
+  await page.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
+  const directUpgradeAudit = await page.evaluate(async () => {
+    const crypt = await window.VDB.CryptoBox.get();
+    const rows = await window.VDB.Entries.rawAll();
+    const opened = await window.VDB.Entries.all();
+    const raw = crypt?.wrappers?.pin
+      ? await window.VDB.CryptoBox.unwrapDek(crypt.wrappers.pin, "7391") : null;
+    return {
+      scheme: window.VDB.CryptoBox.scheme(crypt),
+      pinWrapperWorks: !!raw && await window.VDB.CryptoBox.checkKey(
+        await window.VDB.CryptoBox.dekKeyFromRaw(raw), crypt.keycheck),
+      rowCount: rows.length,
+      leaked: rows.flatMap(row => ["text", "blocks", "topic", "photos", "voice", "html"]
+        .filter(field => Object.prototype.hasOwnProperty.call(row, field))),
+      contentPreserved: opened.some(row => /редактирование подтверждено/.test(row.text || ""))
+    };
+  });
+  assert.equal(directUpgradeAudit.scheme, "wrap",
+    "legacy direct-key unlock must upgrade lock metadata to the DEK wrapper scheme");
+  assert.equal(directUpgradeAudit.pinWrapperWorks, true,
+    "legacy direct-key migration must preserve PIN access");
+  assert.ok(directUpgradeAudit.rowCount > 0 && directUpgradeAudit.contentPreserved,
+    "legacy direct-key migration must preserve diary contents");
+  assert.deepEqual(directUpgradeAudit.leaked, [],
+    "legacy direct-key migration must keep sensitive fields encrypted");
+
+  // Biometry is deliberately session-only: it may approve an already-derived key,
+  // but must never bypass PIN/key derivation after a cold start.
+  await page.addInitScript(() => {
+    window.VedaBridge = {
+      requestBiometry: (_title, _description, callbackId) => {
+        window.__qaBiometryCalls = (window.__qaBiometryCalls || 0) + 1;
+        if (typeof window.__vedaBioCb === "function") window.__vedaBioCb(callbackId, true);
+      }
+    };
+  });
+  await page.evaluate(() => window.VDB.LockBox.setBiometry(true));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
+  await page.waitForTimeout(100);
+  assert.equal(await page.locator("#lock-bio").evaluate(el => el.classList.contains("hidden")), true,
+    "biometry must not be offered as a cold-start unlock without a key in memory");
+  assert.equal(await page.evaluate(() => window.__qaBiometryCalls || 0), 0,
+    "cold-start lock must not invoke the biometric bridge before PIN derivation");
+  await page.locator("#lock-pin").fill("7391");
+  await page.locator("#lock-submit").click();
+  await page.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
+  await page.evaluate(() => {
+    document.querySelector("#lock-overlay").classList.remove("hidden");
+    document.querySelector("#lock-bio").classList.remove("hidden");
+  });
+  await page.locator("#lock-bio").click();
+  await page.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.__qaBiometryCalls || 0), 1,
+    "biometry should approve the current session after the PIN has derived the encryption key");
+
+  // Disabling protection must reject a wrong PIN without changing storage, then
+  // decrypt records and remove every lock credential atomically after the right PIN.
   await page.evaluate(() => window.VedaApp.openLock());
   await page.locator("#lock-popup").waitFor({ state: "visible", timeout: 10000 });
   await page.locator('[data-lock-act="disable"]').click();
-  await page.locator("#lock-pop-pin").fill("4826");
+  await page.locator("#lock-pop-pin").fill("0000");
+  await page.locator('[data-lock-act="disable_do"]').click();
+  await page.locator("#lock-pop-err").waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.VDB.CryptoBox.has()), true,
+    "wrong PIN must not disable encryption");
+  await page.locator("#lock-pop-pin").fill("7391");
   await page.locator('[data-lock-act="disable_do"]').click();
   await page.locator("#lock-popup").waitFor({ state: "hidden", timeout: 15000 });
-  assert.equal(await page.evaluate(() => window.VDB.CryptoBox.has()), false,
-    "test must remove encryption before subsequent startup tests");
+  const disabledLockAudit = await page.evaluate(async () => {
+    const rows = await window.VDB.Entries.rawAll();
+    const opened = await window.VDB.Entries.all();
+    return {
+      crypto: await window.VDB.CryptoBox.has(),
+      pin: await window.VDB.LockBox.getPin(),
+      biometry: await window.VDB.LockBox.biometryOn(),
+      rowCount: rows.length,
+      plaintextRows: rows.every(row => !row.enc &&
+        ["text", "blocks", "topic", "photos", "voice", "html"].some(field =>
+          Object.prototype.hasOwnProperty.call(row, field))),
+      contentPreserved: opened.some(row => /редактирование подтверждено/.test(row.text || ""))
+    };
+  });
+  assert.equal(disabledLockAudit.crypto, false,
+    "disabling protection must remove the encryption metadata");
+  assert.equal(disabledLockAudit.pin, null,
+    "disabling protection must remove the stored PIN verifier");
+  assert.equal(disabledLockAudit.biometry, false,
+    "disabling protection must remove the biometric setting");
+  assert.ok(disabledLockAudit.rowCount > 0 && disabledLockAudit.plaintextRows &&
+    disabledLockAudit.contentPreserved,
+    "disabling protection must decrypt and preserve every diary record");
+
 
   // A local placeholder must never grant paid PRO without a confirmed order.
   await page.evaluate(() => window.MindLogContent.openPro());
