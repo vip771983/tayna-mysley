@@ -2741,6 +2741,7 @@ try {
     await pinPage.locator("#lock-submit").click();
     await pinPage.waitForFunction(async expected =>
       Number(await window.VDB.Settings.get("lock_attempt_failures")) === expected, attempt, { timeout: 10000 });
+    await pinPage.waitForTimeout(250);
   }
   const pinAttemptUntil = await pinPage.evaluate(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_until")));
