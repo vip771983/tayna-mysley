@@ -2793,6 +2793,7 @@ try {
     Number(await window.VDB.Settings.get("lock_attempt_until")) > Date.now()),
     "a wrong secret answer after cooldown must start a new cooldown");
 
+  await pinPage.locator('#rec-actions [data-rec-act="back_all"]').click();
   await pinPage.locator('#rec-actions [data-rec-act="close"]').click();
   await pinPage.locator("#recovery-popup").waitFor({ state: "hidden", timeout: 10000 });
   await pinPage.evaluate(() => window.VDB.Settings.set("lock_attempt_until", Date.now() - 1));
