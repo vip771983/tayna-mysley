@@ -1817,5 +1817,5 @@ Workflow run **51261034305** завершён со статусом success; job
 ### CI и границы
 - Исправление приложения: commit 6a4ffc6c87c914f206fb7295f5dfd76d141d069a.
 - Регрессионные тесты: commit 827ce69ac6c33d9beba112b4162870f2816dd1cc.
-- На момент записи раздела CI для commit 827ce69ac6c33d9beba112b4162870f2816dd1cc запущен, результаты Browser preview and smoke test, Build preview APK и Validate theme catalog ожидаются.
+- CI для commit 827ce69ac6c33d9beba112b4162870f2816dd1cc завершился успешно: Browser preview and smoke test run 51951738689 (browser-smoke и deploy-pages — success), Build preview APK run 51951738698 (success), Validate theme catalog run 51951742801 (success).
 - Темы, backend, исходники APK и нативный код не менялись. Телефон не подключался, APK на устройстве не устанавливался.
