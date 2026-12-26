@@ -1759,7 +1759,7 @@ Workflow run **51261034305** завершён со статусом success; job
 
 ### Регрессионные тесты и CI
 - Итоговый исходный SHA: `0e0fcfbf61b333495164fa387ccd834d366b8080`.
-- Browser preview and smoke test — run `51926099416`, job `160544321891`: success; Playwright smoke завершился `Browser smoke test passed`. Проверены пять неудачных графических ключей и пятизначный PIN flow, persisted cooldown после reload, разблокировка после истечения задержки, blur/focus auto-lock, freeze/pagehide очистка ключа и повторная блокировка после pageshow.
+- Browser preview and smoke test — run `51926099416`, job `160544321891`: success; Playwright smoke завершился `Browser smoke test passed`. Проверены пять неверных графических ключей и пять неверных попыток числового PIN, persisted cooldown после reload, разблокировка после истечения задержки, blur/focus auto-lock, freeze/pagehide очистка ключа и повторная блокировка после pageshow.
 - Build preview APK — run `51926099447`: success.
 - Validate theme catalog — run `51926105584`: success.
 - GitHub Pages deployment — run `51926099416`, job `160544818494`: success; опубликован browser preview по адресу https://vip771983.github.io/tayna-mysley/.
