@@ -2750,6 +2750,7 @@ try {
   await pinPage.locator('#lock-pop-actions [data-lock-act="create_done"]').click();
   await pinPage.locator("#lock-pop-custom-question").waitFor({ state: "visible", timeout: 10000 });
   await pinPage.locator("#lock-pop-custom-question").fill("PIN lock QA question");
+  await pinPage.locator("#lock-pop-answer").waitFor({ state: "visible", timeout: 10000 });
   await pinPage.locator("#lock-pop-answer").fill("PIN lock QA answer");
   await pinPage.locator('#lock-pop-actions [data-lock-act="create_qa_done"]').click();
   await pinPage.locator("#lock-popup").waitFor({ state: "hidden", timeout: 15000 });
