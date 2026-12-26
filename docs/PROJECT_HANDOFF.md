@@ -1919,3 +1919,11 @@ Workflow run **51261034305** завершён со статусом success; job
 - `SHA256SUMS` исправлен повторно в коммите `a3087c678780c8ff04ef1b5773f5d05325e369c9`; файл перечитан из этого коммита, и его единственная запись совпадает с вычисленной суммой и путём `release/Tayna-mysley-0.95.apk`.
 - После checksum-коммита запущен Build preview APK run `51963451620`; на момент записи он queued. Это отдельная проверка CI, не подменяющая прямую проверку SHA-256. Browser run `51962289190` и browser-smoke job остаются успешными; отдельные межвкладочные assert выполняются до завершающей строки smoke test.
 - Темы и телефон не затрагивались. Текущий checksum относится только к tracked APK `release/Tayna-mysley-0.95.apk`; он не подтверждает подпись APK и не означает, что APK можно безопасно устанавливать как обновление.
+
+### Финальная сверка SHA256SUMS — 2026-12-26
+
+- При контрольной перепроверке установлено, что base64-ответ GitHub содержит переносы строк. Для вычисления SHA-256 они удалены до декодирования; предыдущий промежуточный расчёт по строке с переносами был некорректен и не использовался как итоговый.
+- Повторно декодированы все байты `release/Tayna-mysley-0.95.apk`: 28 782 043 байта, ZIP/APK magic `50 4b 03 04`, Git blob SHA `dbdc1cec8c7655f374d4e4b9b0f5403a8bd2e377`. SHA-256 `2e47ecd41a82491c9f07b4cf3b104cc837fc67b194de9494840cdd7a7be191f9`; SHA-256 implementation passed the standard `abc` test vector.
+- `SHA256SUMS` reread from branch after commit `6f6ca33ab0fd440a3076535efc99bbf56006b3bc`; its only line exactly matches the computed digest and path. This corrects the intermediate erroneous value `6cac866a...`.
+- Build preview APK run `51964517350` was queued after the checksum-only commit at the time of this note. Browser test evidence remains from successful run `51962289190` and run `51962375745`; the later run `51962402243` had browser-smoke success but deploy-pages cancelled. No test logs print each cross-tab assertion separately; the successful completion of the full Playwright script confirms assertions before its final success line.
+- APK signature verification with the original release certificate remains unperformed in this audit. No phone was connected and no installation was attempted.
