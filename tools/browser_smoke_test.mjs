@@ -2658,7 +2658,13 @@ try {
     await drawPattern("#lock-pat-grid-unlock", [0, 1, 2, 4]);
     await securityPage.waitForFunction(async expected =>
       Number(await window.VDB.Settings.get("lock_attempt_failures")) === expected, attempt, { timeout: 10000 });
-    if (attempt < 5) await securityPage.waitForTimeout(350);
+    const attemptState = await securityPage.evaluate(async () => ({
+      failures: await window.VDB.Settings.get("lock_attempt_failures"),
+      until: await window.VDB.Settings.get("lock_attempt_until"),
+      now: Date.now()
+    }));
+    console.log("Pattern failed attempt", attempt, attemptState);
+    await securityPage.waitForTimeout(500);
   }
   await securityPage.waitForFunction(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_until")) > Date.now(), null, { timeout: 5000 });
