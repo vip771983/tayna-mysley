@@ -2826,15 +2826,15 @@ try {
   await pinPage.reload({ waitUntil: "domcontentloaded" });
   await pinPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
   await pinPage.evaluate(() => {
-    const original = window.VDB.Settings.set.bind(window.VDB.Settings);
-    window.__originalLockSettingsSet = original;
-    window.VDB.Settings.set = (key, value) => key === "lock_attempt_failures"
-      ? Promise.reject(new Error("injected IndexedDB write failure")) : original(key, value);
+    const original = window.VDB.Settings.recordLockAttemptFailure.bind(window.VDB.Settings);
+    window.__originalLockRecordFailure = original;
+    window.VDB.Settings.recordLockAttemptFailure = () =>
+      Promise.reject(new Error("injected IndexedDB lockout transaction failure"));
   });
   await pinPage.locator("#lock-pin").fill("1111");
   await pinPage.locator("#lock-submit").click();
   await pinPage.locator("#lock-error").filter({ hasText: "Не удалось проверить попытку входа" }).waitFor({ timeout: 5000 });
-  await pinPage.evaluate(() => { window.VDB.Settings.set = window.__originalLockSettingsSet; });
+  await pinPage.evaluate(() => { window.VDB.Settings.recordLockAttemptFailure = window.__originalLockRecordFailure; });
   await pinPage.locator("#lock-pin").fill("4826");
   await pinPage.locator("#lock-submit").click();
   await pinPage.locator("#lock-error").filter({ hasText: "Не удалось проверить попытку входа" }).waitFor({ timeout: 5000 });
@@ -2900,14 +2900,14 @@ try {
   await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
   await securityPage.locator("#lock-pat-unlock").waitFor({ state: "visible", timeout: 10000 });
   await securityPage.evaluate(() => {
-    const original = window.VDB.Settings.set.bind(window.VDB.Settings);
-    window.__originalPatternSettingsSet = original;
-    window.VDB.Settings.set = (key, value) => key === "lock_attempt_failures"
-      ? Promise.reject(new Error("injected IndexedDB write failure")) : original(key, value);
+    const original = window.VDB.Settings.recordLockAttemptFailure.bind(window.VDB.Settings);
+    window.__originalPatternRecordFailure = original;
+    window.VDB.Settings.recordLockAttemptFailure = () =>
+      Promise.reject(new Error("injected IndexedDB lockout transaction failure"));
   });
   await drawPattern("#lock-pat-grid-unlock", [0, 1, 2, 4]);
   await securityPage.locator("#lock-error").filter({ hasText: "Не удалось проверить попытку входа" }).waitFor({ timeout: 5000 });
-  await securityPage.evaluate(() => { window.VDB.Settings.set = window.__originalPatternSettingsSet; });
+  await securityPage.evaluate(() => { window.VDB.Settings.recordLockAttemptFailure = window.__originalPatternRecordFailure; });
   await drawPattern("#lock-pat-grid-unlock", expectedPattern);
   await securityPage.locator("#lock-error").filter({ hasText: "Не удалось проверить попытку входа" }).waitFor({ timeout: 5000 });
   assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), false,
