@@ -2731,6 +2731,46 @@ try {
   await securityPage.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), false,
     "pagehide must clear the in-memory encryption key before the page is discarded");
+  // Numeric PIN uses the same limiter, but is exercised through its own real UI flow.
+  const pinPage = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 });
+  await pinPage.goto("http://127.0.0.1:4173/?preview=1", { waitUntil: "domcontentloaded" });
+  await pinPage.waitForFunction(() => {
+    const node = document.querySelector("#screen-main");
+    return node && !node.classList.contains("hidden");
+  }, null, { timeout: 20000 });
+  await pinPage.evaluate(() => window.VedaApp.openLock());
+  await pinPage.locator("#lock-popup").waitFor({ state: "visible", timeout: 10000 });
+  await pinPage.locator("#lock-pop-pin").fill("4826");
+  await pinPage.locator('#lock-pop-actions [data-lock-act="create_next"]').click();
+  await pinPage.locator("#lock-pop-pin").fill("4826");
+  await pinPage.locator('#lock-pop-actions [data-lock-act="create_done"]').click();
+  await pinPage.locator("#lock-pop-custom-question").waitFor({ state: "visible", timeout: 10000 });
+  await pinPage.locator("#lock-pop-custom-question").fill("PIN lock QA question");
+  await pinPage.locator("#lock-pop-answer").fill("PIN lock QA answer");
+  await pinPage.locator('#lock-pop-actions [data-lock-act="create_qa_done"]').click();
+  await pinPage.locator("#lock-popup").waitFor({ state: "hidden", timeout: 15000 });
+  await pinPage.reload({ waitUntil: "domcontentloaded" });
+  await pinPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
+  const pinClock = Date.now();
+  await pinPage.evaluate(base => { window.__qaNow = base; Date.now = () => window.__qaNow; }, pinClock);
+  for (let attempt = 1; attempt <= 5; attempt++) {
+    await pinPage.locator("#lock-pin").fill("1111");
+    await pinPage.locator("#lock-submit").click();
+    await pinPage.waitForFunction(async expected =>
+      Number(await window.VDB.Settings.get("lock_attempt_failures")) === expected, attempt, { timeout: 10000 });
+  }
+  const pinAttemptUntil = await pinPage.evaluate(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_until")));
+  assert.equal(pinAttemptUntil, pinClock + 30000,
+    "five invalid numeric PIN submissions must start the same 30-second cooldown");
+  await pinPage.locator("#lock-pin").fill("4826");
+  await pinPage.locator("#lock-submit").click();
+  await pinPage.locator("#lock-error").filter({ hasText: "Слишком много попыток" }).waitFor({ timeout: 5000 });
+  assert.equal(await pinPage.evaluate(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_failures"))), 5,
+    "a correct numeric PIN must not bypass the active cooldown");
+  await pinPage.close();
+
   assert.deepEqual(securityErrors, [], "pattern and session lifecycle must not throw browser runtime errors");
   await securityPage.close();
 
