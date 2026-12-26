@@ -2647,6 +2647,9 @@ try {
   await securityPage.locator("#lock-popup").waitFor({ state: "hidden", timeout: 15000 });
   assert.equal(await securityPage.evaluate(() => window.VDB.Settings.get("lock_type")), "pat",
     "pattern lock setup must persist the selected lock type");
+  await securityPage.reload({ waitUntil: "domcontentloaded" });
+  await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
+  await securityPage.locator("#lock-pat-unlock").waitFor({ state: "visible", timeout: 10000 });
 
   // Five invalid gestures trigger a persistent cooldown shared by PIN and pattern input.
   // A mocked clock keeps the regression test deterministic without waiting 30 real seconds.
