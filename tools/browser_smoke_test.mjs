@@ -2840,6 +2840,28 @@ try {
   await pinPage.locator("#lock-error").filter({ hasText: "Не удалось проверить попытку входа" }).waitFor({ timeout: 5000 });
   assert.equal(await pinPage.evaluate(() => window.VDB.Entries.hasKey()), false,
     "a recovered IndexedDB write must not permit an unthrottled correct-PIN retry");
+
+  // Concurrent failures must be an atomic read-modify-write, not lost updates.
+  const concurrentLockout = await pinPage.evaluate(async () => {
+    await window.VDB.Settings.clearLockAttempts();
+    const now = Date.now();
+    await Promise.all(Array.from({ length: 10 }, () =>
+      window.VDB.Settings.recordLockAttemptFailure(now)));
+    const failures = Number(await window.VDB.Settings.get("lock_attempt_failures"));
+    const until = Number(await window.VDB.Settings.get("lock_attempt_until"));
+    await window.VDB.Settings.clearLockAttempts();
+    return { failures, until, expectedUntil: now + 60000 };
+  });
+  assert.equal(concurrentLockout.failures, 10,
+    "ten concurrent failed attempts must not overwrite one another");
+  assert.equal(concurrentLockout.until, concurrentLockout.expectedUntil,
+    "cooldown must be derived atomically from the final concurrent failure count");
+  assert.equal(await pinPage.evaluate(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_failures"))), 0,
+    "successful reset must clear the counter");
+  assert.equal(await pinPage.evaluate(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_until"))), 0,
+    "successful reset must clear the cooldown deadline");
   await pinPage.close();
 
   // Pattern entry uses the same fail-closed guard when IndexedDB writes fail.
