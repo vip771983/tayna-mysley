@@ -207,6 +207,26 @@ def main() -> None:
                 if not resolved.is_file():
                     errors.append(f"CSS artwork URL is unresolved in {css_path.relative_to(ROOT)}: {url}")
 
+    # The feed cover follows the approved 16:9 composition; keep this
+    # invariant explicit so a future SVG edit cannot silently change its crop.
+    lavender_main = ASSETS_PATH / "light" / "lavender_dawn_art.svg"
+    try:
+        svg_root = ET.parse(lavender_main).getroot()
+        view_box = svg_root.attrib.get("viewBox", "").replace(",", " ").split()
+        if len(view_box) != 4:
+            errors.append("lavender_dawn main artwork must declare a four-value viewBox")
+        else:
+            _, _, art_width, art_height = (float(value) for value in view_box)
+            if art_width <= 0 or art_height <= 0:
+                errors.append("lavender_dawn main artwork viewBox dimensions must be positive")
+            elif abs((art_width / art_height) - (16 / 9)) > 0.001:
+                errors.append(
+                    "lavender_dawn main artwork must use 16:9 viewBox; "
+                    f"found {art_width:g}:{art_height:g}"
+                )
+    except (ET.ParseError, OSError, ValueError) as exc:
+        errors.append(f"cannot validate lavender_dawn main artwork viewBox: {exc}")
+
     style_path = css_root / "style.css"
     try:
         style_source = style_path.read_text(encoding="utf-8")
@@ -249,6 +269,7 @@ def main() -> None:
     print(f"  described skin IDs: {len(known)}")
     print(f"  local skin IDs: {len(set().union(*(set(v) for v in groups.values())))}")
     print(f"  local WebP files: {actual_images}")
+    print("  Lavender Dawn feed art: 16:9")
     for group, values in groups.items():
         print(f"  {group}: {len(values)} registered images")
     print("  embedded Android WebView registry: synchronized")
