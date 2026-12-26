@@ -1843,7 +1843,9 @@ Workflow run **51261034305** завершён со статусом success; job
 - Атомарные методы IndexedDB: c486a1cd0265785e15c5c8cd2f6076b54e1749bd.
 - Общий gate PIN/графического ключа/секретного ответа: 5d57164f85913a558690dfebc019e6c3840dd4ee.
 - Регрессионный тест конкурентных обновлений: 603d7b604a871a418e36f134a85b65340deb7a0d.
-- CI для этих изменений запущен автоматически; итоговые статусы будут зафиксированы после завершения workflow.
+- CI для коммита 7ea5e96592f510944f0fed43f9e07fa6ebdd1183 завершился успешно: Browser preview and smoke test run 51958607597 (browser-smoke и deploy-pages — success), Build preview APK run 51958607573 (success, APK artifact tayna-mysley-preview-sapphire-night опубликован), Validate theme catalog run 51958607619 (success).
+- В логе Browser smoke test подтверждены успешные проверки статистики, меню и достижений, резервного копирования/восстановления в чистом профиле, затем итоговая строка Browser smoke test passed. Новый набор регрессионных тестов конкурентных попыток также прошёл в составе этого запуска.
+- В логах присутствуют только предупреждения об устаревшем Node.js 20 и Node deprecation warnings; ошибок тестов/сборки нет.
 
 ### Границы
 - Изменены только apk-unpacked/assets/js/db.js, apk-unpacked/assets/js/app.js, tools/browser_smoke_test.mjs и этот handoff-файл.
