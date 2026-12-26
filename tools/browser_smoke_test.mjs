@@ -2670,6 +2670,7 @@ try {
   // Lockout survives a cold reload; a correct pattern is rejected until cooldown expires.
   await securityPage.reload({ waitUntil: "domcontentloaded" });
   await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
+  await securityPage.locator("#lock-pat-unlock").waitFor({ state: "visible", timeout: 10000 });
   await securityPage.evaluate(base => { window.__qaNow = base; Date.now = () => window.__qaNow; }, lockoutClock);
   await drawPattern("#lock-pat-grid-unlock", expectedPattern);
   await securityPage.locator("#lock-error").filter({ hasText: "Слишком много попыток" }).waitFor({ timeout: 10000 });
@@ -2695,6 +2696,7 @@ try {
   // Cold reload must not restore a session key from persistent storage.
   await securityPage.reload({ waitUntil: "domcontentloaded" });
   await securityPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
+  await securityPage.locator("#lock-pat-unlock").waitFor({ state: "visible", timeout: 10000 });
   assert.equal(await securityPage.evaluate(() => window.VDB.Entries.hasKey()), false,
     "cold restart must not restore an encryption key from persistent storage");
   await drawPattern("#lock-pat-grid-unlock", expectedPattern);
