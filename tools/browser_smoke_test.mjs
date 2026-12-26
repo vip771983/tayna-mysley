@@ -1448,10 +1448,10 @@ try {
 
   // Simulate an older encrypted row that still has plaintext html at top level.
   // The unlock migration must move it into the encrypted payload and preserve its value.
-  const legacyHtmlAudit = await page.evaluate(async () => {
+  const legacyHtmlMarker = "<p>legacy plaintext migration marker</p>";
+  await page.evaluate(async marker => {
     const row = (await window.VDB.Entries.rawAll())[0];
-    const marker = "<p>legacy plaintext migration marker</p>";
-    row.html = marker;
+    row.html = marker; // reproduce a row written by the previous encryption schema
     const db = await new Promise((resolve, reject) => {
       const request = indexedDB.open("veda_diary");
       request.onsuccess = () => resolve(request.result);
@@ -1465,20 +1465,27 @@ try {
       tx.onabort = () => reject(tx.error);
     });
     db.close();
-    const migrated = await window.VDB.Entries.resealLegacySensitiveFields();
-    const raw = (await window.VDB.Entries.rawAll()).find(item => item.id === row.id);
+  }, legacyHtmlMarker);
+
+  // A fresh app session must migrate the legacy field as part of the real PIN unlock path.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.locator("#lock-overlay").waitFor({ state: "visible", timeout: 15000 });
+  await page.locator("#lock-pin").fill("4826");
+  await page.locator("#lock-submit").click();
+  await page.locator("#lock-overlay").waitFor({ state: "hidden", timeout: 15000 });
+  const legacyHtmlAudit = await page.evaluate(async () => {
+    const rows = await window.VDB.Entries.rawAll();
+    const row = rows[0];
     const opened = await window.VDB.Entries.get(row.id);
     return {
-      migrated,
-      plaintextHtmlRemains: Object.prototype.hasOwnProperty.call(raw, "html"),
+      plaintextHtmlRemains: Object.prototype.hasOwnProperty.call(row, "html"),
       restoredHtml: opened.html
     };
   });
-  assert.equal(legacyHtmlAudit.migrated, 1, "legacy plaintext html should be migrated exactly once");
   assert.equal(legacyHtmlAudit.plaintextHtmlRemains, false,
-    "legacy html must no longer remain in plaintext IndexedDB fields");
-  assert.equal(legacyHtmlAudit.restoredHtml, "<p>legacy plaintext migration marker</p>",
-    "legacy html content must survive encryption migration");
+    "PIN unlock must migrate legacy html out of plaintext IndexedDB fields");
+  assert.equal(legacyHtmlAudit.restoredHtml, legacyHtmlMarker,
+    "legacy html content must survive the automatic unlock migration");
 
   await page.evaluate(() => window.VedaApp.openBackupScreen());
   await page.locator("#backup-popup").waitFor({ state: "visible", timeout: 10000 });
