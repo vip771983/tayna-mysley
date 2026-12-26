@@ -2825,15 +2825,15 @@ try {
   await pinPage.reload({ waitUntil: "domcontentloaded" });
   await pinPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
   await pinPage.evaluate(() => {
-    const original = window.VDB.Settings.get.bind(window.VDB.Settings);
-    window.__originalLockSettingsGet = original;
-    window.VDB.Settings.get = key => key === "lock_attempt_until"
-      ? Promise.reject(new Error("injected IndexedDB read failure")) : original(key);
+    const original = window.VDB.Settings.getLockAttemptState.bind(window.VDB.Settings);
+    window.__originalLockAttemptState = original;
+    window.VDB.Settings.getLockAttemptState = () =>
+      Promise.reject(new Error("injected IndexedDB lockout state read failure"));
   });
   await pinPage.locator("#lock-pin").fill("4826");
   await pinPage.locator("#lock-submit").click();
   await pinPage.locator("#lock-error").filter({ hasText: "Не удалось проверить попытку входа" }).waitFor({ timeout: 5000 });
-  await pinPage.evaluate(() => { window.VDB.Settings.get = window.__originalLockSettingsGet; });
+  await pinPage.evaluate(() => { window.VDB.Settings.getLockAttemptState = window.__originalLockAttemptState; });
   await pinPage.locator("#lock-pin").fill("4826");
   await pinPage.locator("#lock-submit").click();
   await pinPage.locator("#lock-error").filter({ hasText: "Не удалось проверить попытку входа" }).waitFor({ timeout: 5000 });
