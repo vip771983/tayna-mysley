@@ -6142,27 +6142,50 @@ function emojiImgHtml(emoji, cls) {
   }
 
   // Shared persisted throttle for every local credential-unlock path (PIN, pattern and secret answer).
+  // If IndexedDB cannot read or persist the limiter, fail closed for this app session:
+  // a storage outage must never turn a failed credential check into an unthrottled retry.
+  let lockAttemptStorageFault = false;
+  function lockAttemptStorageError(error) {
+    lockAttemptStorageFault = true;
+    return error instanceof Error ? error : new Error(String(error || "Lockout storage unavailable"));
+  }
+
   async function lockAttemptRemainingSeconds() {
-    const until = Number(await Settings.get("lock_attempt_until")) || 0;
-    return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
+    if (lockAttemptStorageFault) throw new Error("Lockout storage is unavailable; unlock is blocked.");
+    try {
+      const until = Number(await Settings.get("lock_attempt_until")) || 0;
+      return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
+    } catch (e) {
+      throw lockAttemptStorageError(e);
+    }
   }
 
   async function lockAttemptFailed() {
-    const failures = (Number(await Settings.get("lock_attempt_failures")) || 0) + 1;
-    let nextAttemptAt = 0;
-    if (failures >= 5) {
-      const tier = Math.floor((failures - 5) / 5);
-      const delay = Math.min(15 * 60 * 1000, 30 * 1000 * Math.pow(2, tier));
-      nextAttemptAt = Date.now() + delay;
+    if (lockAttemptStorageFault) throw new Error("Lockout storage is unavailable; unlock is blocked.");
+    try {
+      const failures = (Number(await Settings.get("lock_attempt_failures")) || 0) + 1;
+      let nextAttemptAt = 0;
+      if (failures >= 5) {
+        const tier = Math.floor((failures - 5) / 5);
+        const delay = Math.min(15 * 60 * 1000, 30 * 1000 * Math.pow(2, tier));
+        nextAttemptAt = Date.now() + delay;
+      }
+      await Settings.set("lock_attempt_failures", failures);
+      await Settings.set("lock_attempt_until", nextAttemptAt);
+      return nextAttemptAt > Date.now() ? Math.ceil((nextAttemptAt - Date.now()) / 1000) : 0;
+    } catch (e) {
+      throw lockAttemptStorageError(e);
     }
-    await Settings.set("lock_attempt_failures", failures);
-    await Settings.set("lock_attempt_until", nextAttemptAt);
-    return nextAttemptAt > Date.now() ? Math.ceil((nextAttemptAt - Date.now()) / 1000) : 0;
   }
 
   async function lockAttemptSucceeded() {
-    await Settings.set("lock_attempt_failures", 0);
-    await Settings.set("lock_attempt_until", 0);
+    if (lockAttemptStorageFault) throw new Error("Lockout storage is unavailable; unlock is blocked.");
+    try {
+      await Settings.set("lock_attempt_failures", 0);
+      await Settings.set("lock_attempt_until", 0);
+    } catch (e) {
+      throw lockAttemptStorageError(e);
+    }
   }
 
   let lockSubmitBusy = false;
