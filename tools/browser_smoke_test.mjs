@@ -2862,6 +2862,37 @@ try {
   assert.equal(await pinPage.evaluate(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_until"))), 0,
     "successful reset must clear the cooldown deadline");
+
+  // A secret-answer check must not overlap a PIN check in the same page.
+  await pinPage.reload({ waitUntil: "domcontentloaded" });
+  await pinPage.locator("#lock-overlay").waitFor({ state: "visible", timeout: 20000 });
+  await pinPage.evaluate(() => {
+    const settings = window.VDB.Settings;
+    const original = settings.get.bind(settings);
+    let releaseRead, markRead;
+    window.__lockReadGate = new Promise(resolve => { releaseRead = resolve; });
+    window.__lockReadEntered = new Promise(resolve => { markRead = resolve; });
+    window.__releaseLockRead = releaseRead;
+    settings.get = key => key === "lock_attempt_until"
+      ? (markRead(), window.__lockReadGate.then(() => original(key)))
+      : original(key);
+  });
+  await pinPage.locator("#lock-pin").fill("1111");
+  await pinPage.locator("#lock-submit").click();
+  await pinPage.evaluate(() => window.__lockReadEntered);
+  await pinPage.locator("#lock-forgot").click();
+  await pinPage.locator("#recovery-popup").waitFor({ state: "visible", timeout: 10000 });
+  await pinPage.locator('#rec-rows [data-rec-row="question"]').click();
+  await pinPage.locator("#rec-input").waitFor({ state: "visible", timeout: 10000 });
+  await pinPage.locator("#rec-input").fill("wrong recovery answer");
+  await pinPage.locator('#rec-actions [data-rec-act="restore"]').click();
+  await pinPage.locator("#rec-err").filter({ hasText: "Проверка уже выполняется" }).waitFor({ timeout: 5000 });
+  await pinPage.evaluate(() => window.__releaseLockRead());
+  await pinPage.locator("#lock-error").filter({ hasText: "Неверный пин" }).waitFor({ timeout: 10000 });
+  assert.equal(await pinPage.evaluate(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_failures"))), 1,
+    "overlapping secret-answer submission must not run a second credential check or increment");
+
   await pinPage.close();
 
   // Pattern entry uses the same fail-closed guard when IndexedDB writes fail.
