@@ -2640,7 +2640,8 @@ try {
   const expectedPattern = [0, 1, 2, 5];
   await drawPattern("#lock-pat-grid", expectedPattern);
   await securityPage.locator("#lock-pop-title").filter({ hasText: "Повторите пин" }).waitFor({ timeout: 5000 });
-  await drawPattern("#lock-pop-pat", expectedPattern);
+  await drawPattern("#lock-pat-grid", expectedPattern);
+  await securityPage.locator("#lock-pop-answer").waitFor({ state: "visible", timeout: 10000 });
   await securityPage.locator("#lock-pop-answer").fill("pattern recovery answer");
   await securityPage.locator('#lock-pop-actions [data-lock-act="create_qa_done"]').click();
   await securityPage.locator("#lock-popup").waitFor({ state: "hidden", timeout: 15000 });
