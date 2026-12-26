@@ -1787,18 +1787,11 @@ try {
   await page.locator('#lock-pop-actions [data-lock-act="change"]').click();
   await page.locator("#lock-pop-pin").fill("4826");
   await page.locator('#lock-pop-actions [data-lock-act="change_cur"]').click();
+  await page.locator('#lock-pop-actions [data-lock-act="change_next"]').waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#lock-pop-pin").fill("7391");
   await page.locator('#lock-pop-actions [data-lock-act="change_next"]').click();
+  await page.locator('#lock-pop-actions [data-lock-act="change_done"]').waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#lock-pop-pin").fill("7391");
-  const pinConfirmState = await page.evaluate(() => ({
-    title: document.querySelector("#lock-pop-title")?.textContent || "",
-    error: document.querySelector("#lock-pop-err")?.textContent || "",
-    actions: Array.from(document.querySelectorAll("#lock-pop-actions button"))
-      .map(button => ({ action: button.dataset.lockAct || "", text: button.textContent || "" }))
-  }));
-  console.log("PIN_ROTATION_CONFIRM_STATE", JSON.stringify(pinConfirmState));
-  assert.ok(pinConfirmState.actions.some(item => item.action === "change_done"),
-    "entering a valid new PIN must show the confirmation step");
   await page.locator('#lock-pop-actions [data-lock-act="change_done"]').click();
   await page.locator("#lock-pop-answer").waitFor({ state: "visible", timeout: 10000 });
   await page.locator("#lock-pop-answer").fill("smoke recovery answer");
