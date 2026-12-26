@@ -2909,6 +2909,10 @@ try {
   assert.equal(await pinPage.evaluate(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_failures"))), 1,
     "overlapping secret-answer submission must not run a second credential check or increment");
+  // The rejected recovery attempt leaves its modal open; close it before the
+  // next real PIN interaction so the overlay cannot intercept the click.
+  await pinPage.locator('#rec-actions [data-rec-act="close"]').click();
+  await pinPage.locator("#recovery-popup").waitFor({ state: "hidden", timeout: 10000 });
 
   // If the successful PIN's final limiter transaction fails, its already
   // derived in-memory DEK must be discarded instead of leaving the app open.
