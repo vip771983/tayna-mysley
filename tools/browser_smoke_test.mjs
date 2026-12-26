@@ -2769,6 +2769,32 @@ try {
   assert.equal(await pinPage.evaluate(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_failures"))), 5,
     "a correct numeric PIN must not bypass the active cooldown");
+
+  // Secret-answer recovery must share the same cooldown and increment the same counter.
+  await pinPage.locator("#lock-forgot").click();
+  await pinPage.locator("#recovery-popup").waitFor({ state: "visible", timeout: 10000 });
+  await pinPage.locator('#rec-rows [data-rec-row="question"]').click();
+  await pinPage.locator("#rec-input").waitFor({ state: "visible", timeout: 10000 });
+  await pinPage.locator("#rec-input").fill("wrong recovery answer");
+  await pinPage.locator('#rec-actions [data-rec-act="restore"]').click();
+  await pinPage.locator("#rec-err").filter({ hasText: "Слишком много попыток" }).waitFor({ timeout: 5000 });
+  assert.equal(await pinPage.evaluate(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_failures"))), 5,
+    "secret-answer recovery must be blocked by the active PIN cooldown");
+
+  await pinPage.evaluate(() => window.VDB.Settings.set("lock_attempt_until", Date.now() - 1));
+  await pinPage.locator("#rec-input").fill("wrong recovery answer");
+  await pinPage.locator('#rec-actions [data-rec-act="restore"]').click();
+  await pinPage.locator("#rec-err").filter({ hasText: "Ответ не подходит" }).waitFor({ timeout: 10000 });
+  assert.equal(await pinPage.evaluate(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_failures"))), 6,
+    "a wrong secret answer must increment the shared persisted failure counter");
+  assert.ok(await pinPage.evaluate(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_until")) > Date.now()),
+    "a wrong secret answer after cooldown must start a new cooldown");
+
+  await pinPage.locator('#rec-actions [data-rec-act="close"]').click();
+  await pinPage.locator("#recovery-popup").waitFor({ state: "hidden", timeout: 10000 });
   await pinPage.evaluate(() => window.VDB.Settings.set("lock_attempt_until", Date.now() - 1));
   await pinPage.locator("#lock-pin").fill("4826");
   await pinPage.locator("#lock-submit").click();
