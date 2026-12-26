@@ -4126,17 +4126,25 @@ function emojiImgHtml(emoji, cls) {
     hiddenAt = 0;
   }
   async function autoLockOnVisible() {
-    const min = Number(await Settings.get("lock_auto_min"));
-    if (!Number.isFinite(min) || min <= 0) { maybeLockApp(); return; }
-    if (!hiddenAt || !lockUnlocked) { maybeLockApp(); return; }
-    if (Date.now() - hiddenAt >= min * 60000) {
-      // Закрываем сессию на уровне хранилища, а не только интерфейса.
+    try {
+      const min = Number(await Settings.get("lock_auto_min"));
+      if (!Number.isFinite(min) || min <= 0) { maybeLockApp(); return; }
+      if (!hiddenAt || !lockUnlocked) { maybeLockApp(); return; }
+      if (Date.now() - hiddenAt >= min * 60000) {
+        // Закрываем сессию на уровне хранилища, а не только интерфейса.
+        clearSessionForLifecycle();
+        maybeLockApp();
+        toast("Дневник заблокирован (авто-замок)");
+        return;
+      }
+      hiddenAt = 0;
+    } catch (e) {
+      // If the timeout setting cannot be read after focus loss, do not keep
+      // the decrypted session alive on an unknown policy state.
       clearSessionForLifecycle();
-      maybeLockApp();
-      toast("Дневник заблокирован (авто-замок)");
-      return;
+      try { showLockScreen(); } catch (ignored) { /* fail closed */ }
+      toast("Дневник заблокирован: не удалось проверить авто-замок");
     }
-    hiddenAt = 0;
   }
 
   function dateLabel(k) {
@@ -6150,33 +6158,52 @@ function emojiImgHtml(emoji, cls) {
     return error instanceof Error ? error : new Error(String(error || "Lockout storage unavailable"));
   }
 
-  async function lockAttemptRemainingSeconds() {
+  async function lockAttemptState() {
     if (lockAttemptStorageFault) throw new Error("Lockout storage is unavailable; unlock is blocked.");
     try {
-      const until = Number(await Settings.get("lock_attempt_until")) || 0;
-      return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
+      return await Settings.getLockAttemptState();
     } catch (e) {
       throw lockAttemptStorageError(e);
     }
+  }
+
+  function lockAttemptRemainingSeconds(state) {
+    const until = Number(state && state.until) || 0;
+    return until > Date.now() ? Math.ceil((until - Date.now()) / 1000) : 0;
   }
 
   async function lockAttemptFailed() {
     if (lockAttemptStorageFault) throw new Error("Lockout storage is unavailable; unlock is blocked.");
     try {
       const state = await Settings.recordLockAttemptFailure(Date.now());
-      return state.until > Date.now() ? Math.ceil((state.until - Date.now()) / 1000) : 0;
+      return lockAttemptRemainingSeconds(state);
     } catch (e) {
       throw lockAttemptStorageError(e);
     }
   }
 
-  async function lockAttemptSucceeded() {
+  async function lockAttemptSucceeded(expectedRevision) {
     if (lockAttemptStorageFault) throw new Error("Lockout storage is unavailable; unlock is blocked.");
     try {
-      await Settings.clearLockAttempts();
+      return await Settings.completeLockAttemptSuccess(expectedRevision, Date.now());
     } catch (e) {
       throw lockAttemptStorageError(e);
     }
+  }
+
+  function discardUnlockKey() {
+    Entries.clearKey();
+    if (sessionDekRaw && typeof sessionDekRaw.fill === "function") sessionDekRaw.fill(0);
+    sessionKey = null;
+    sessionDekRaw = null;
+    lockUnlocked = false;
+  }
+
+  function concurrentLockAttemptMessage(state) {
+    const remaining = lockAttemptRemainingSeconds(state);
+    return remaining
+      ? "Слишком много попыток. Повторите через " + remaining + " сек."
+      : "Состояние блокировки изменилось в другой вкладке. Повторите проверку.";
   }
 
   // PIN, pattern and secret-answer verification share one in-page critical section.
@@ -6189,7 +6216,8 @@ function emojiImgHtml(emoji, cls) {
     if (!pin) return;
     lockCredentialBusy = true;
     try {
-      const remaining = await lockAttemptRemainingSeconds();
+      const attemptState = await lockAttemptState();
+      const remaining = lockAttemptRemainingSeconds(attemptState);
       if (remaining) {
         err.textContent = "Слишком много попыток. Повторите через " + remaining + " сек.";
         err.classList.remove("hidden");
@@ -6198,7 +6226,14 @@ function emojiImgHtml(emoji, cls) {
       }
       const res = await unlockWithPin(pin);
       if (res.ok) {
-        await lockAttemptSucceeded();
+        const completed = await lockAttemptSucceeded(attemptState.revision);
+        if (!completed.ok) {
+          discardUnlockKey();
+          err.textContent = concurrentLockAttemptMessage(completed);
+          err.classList.remove("hidden");
+          $("lock-pin").value = "";
+          return;
+        }
         hideLockScreen();
         releaseUnlock();
       } else {
@@ -6403,7 +6438,8 @@ function emojiImgHtml(emoji, cls) {
   }
 
   async function unlockWithAnswerAttempt(answer) {
-    const remaining = await lockAttemptRemainingSeconds();
+    const attemptState = await lockAttemptState();
+    const remaining = lockAttemptRemainingSeconds(attemptState);
     if (remaining) return { ok: false, msg: "Слишком много попыток. Повторите через " + remaining + " сек." };
     const a = normAnswer(answer);
     if (a.length < 2) return { ok: false, msg: "Введите ответ на секретный вопрос." };
@@ -6442,7 +6478,11 @@ function emojiImgHtml(emoji, cls) {
       sessionDekRaw = null;
       return { ok: false, msg: "Не удалось завершить защиту записей. Данные не удалены; повторите восстановление." };
     }
-    await lockAttemptSucceeded();
+    const completed = await lockAttemptSucceeded(attemptState.revision);
+    if (!completed.ok) {
+      discardUnlockKey();
+      return { ok: false, msg: concurrentLockAttemptMessage(completed) };
+    }
     lockUnlocked = true;
     return { ok: true };
   }
