@@ -989,6 +989,63 @@ try {
     null, { timeout: 15000 });
   assert.equal(await page.evaluate(() => window.MindLogContent.state.skin), "lavender_dawn",
     "the selected theme should be restored after reload");
+
+  // Responsive Lavender Dawn QA: verify the five local art resources resolve
+  // and the app does not introduce horizontal overflow at phone/tablet/desktop widths.
+  const originalViewport = page.viewportSize() || { width: 390, height: 844 };
+  const responsiveResults = [];
+  for (const viewport of [
+    { width: 360, height: 800 },
+    { width: 390, height: 844 },
+    { width: 768, height: 1024 },
+    { width: 1280, height: 800 }
+  ]) {
+    await page.setViewportSize(viewport);
+    const result = await page.evaluate(async () => {
+      const root = document.documentElement;
+      const drawer = document.querySelector(".drawer-hero");
+      const calendar = document.querySelector("#screen-calendar .calendar-wrap");
+      const editor = document.querySelector("#screen-editor .editor-shell");
+      const tile = document.querySelector('#ct-body .ct-tile[data-skin-id="lavender_dawn"] .ct-thumb');
+      const cssUrl = (value) => {
+        const match = String(value || "").match(/url\\(["']?(.*?)["']?\\)/);
+        return match ? new URL(match[1], location.href).href : null;
+      };
+      const assets = {
+        cover: cssUrl(root.style.getPropertyValue("--content-cover")),
+        menu: cssUrl(getComputedStyle(drawer).backgroundImage),
+        tile: tile && tile.src,
+        calendar: cssUrl(getComputedStyle(calendar, "::before").backgroundImage),
+        editor: cssUrl(getComputedStyle(editor, "::before").backgroundImage)
+      };
+      const responses = await Promise.all(Object.entries(assets).map(async ([slot, url]) => {
+        if (!url) return { slot, url, status: 0 };
+        try {
+          const response = await fetch(url, { cache: "no-store" });
+          return { slot, url, status: response.status };
+        } catch (error) {
+          return { slot, url, status: 0, error: String(error) };
+        }
+      }));
+      return {
+        width: window.innerWidth,
+        scrollWidth: root.scrollWidth,
+        assets: responses
+      };
+    });
+    assert.ok(result.scrollWidth <= result.width + 1,
+      `Lavender Dawn causes horizontal overflow at ${viewport.width}px: ${result.scrollWidth}px`);
+    for (const asset of result.assets) {
+      assert.ok(asset.url && asset.url.includes(`lavender_dawn_${asset.slot === "cover" ? "art" : asset.slot === "menu" ? "menu" : asset.slot === "tile" ? "tile" : asset.slot}.svg`),
+        `Lavender Dawn ${asset.slot} slot should resolve to its dedicated SVG`);
+      assert.equal(asset.status, 200,
+        `Lavender Dawn ${asset.slot} asset should load successfully at ${viewport.width}px`);
+    }
+    responsiveResults.push({ width: result.width, assets: result.assets.length });
+  }
+  await page.setViewportSize(originalViewport);
+  console.log("PASS: Lavender Dawn five art assets load at 360/390/768/1280px with no horizontal overflow");
+
   await page.evaluate(() => window.MindLogContent.resetSkin());
   await page.waitForFunction(() =>
     !document.documentElement.hasAttribute("data-content-skin"),
