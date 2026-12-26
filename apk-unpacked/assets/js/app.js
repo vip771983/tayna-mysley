@@ -6247,6 +6247,9 @@ function emojiImgHtml(emoji, cls) {
         $("lock-pin").focus();
       }
     } catch (e) {
+      // unlockWithPin may already have derived/applied the DEK before the
+      // revision-checked limiter commit failed. Never leave that key active.
+      discardUnlockKey();
       err.textContent = "Не удалось проверить попытку входа. Повторите позже.";
       err.classList.remove("hidden");
       $("lock-pin").value = "";
@@ -6478,7 +6481,13 @@ function emojiImgHtml(emoji, cls) {
       sessionDekRaw = null;
       return { ok: false, msg: "Не удалось завершить защиту записей. Данные не удалены; повторите восстановление." };
     }
-    const completed = await lockAttemptSucceeded(attemptState.revision);
+    let completed;
+    try {
+      completed = await lockAttemptSucceeded(attemptState.revision);
+    } catch (e) {
+      discardUnlockKey();
+      throw e;
+    }
     if (!completed.ok) {
       discardUnlockKey();
       return { ok: false, msg: concurrentLockAttemptMessage(completed) };
