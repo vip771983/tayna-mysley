@@ -130,9 +130,12 @@ try {
 
   await page.locator("#entry-editor").fill("Тестовая запись: редактирование подтверждено.");
   await page.locator("#btn-save").click();
-  // Screen navigation starts before the async IndexedDB write finishes.
-  // Wait for the app's post-write confirmation before reopening the record.
-  await page.locator("#toast").filter({ hasText: "Сохранено" }).waitFor({ state: "visible", timeout: 10000 });
+  // Achievement fallback feedback may replace the ordinary "Saved" toast.
+  // Confirm the actual IndexedDB write instead of coupling this test to toast timing.
+  await page.waitForFunction(async id => {
+    const row = await window.VDB.Entries.get(id);
+    return !!(row && String(row.text || "").includes("редактирование подтверждено"));
+  }, entryId, { timeout: 10000 });
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-main");
     return node && !node.classList.contains("hidden");
