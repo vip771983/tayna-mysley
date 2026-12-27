@@ -1666,9 +1666,9 @@ try {
   // The secret answer is an independent recovery route for an encrypted backup.
   await page.locator("#backup-pass").fill("incorrect recovery answer");
   await page.locator('[data-backup-act="decrypt"]').click();
-  await page.waitForFunction(() => /Не подошёл пин\/код/.test(
-    document.querySelector("#backup-status")?.textContent || ""));
-  await page.waitForTimeout(50); // the previous attempt must finish before the next distinct credential
+  await page.waitForFunction(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_failures")) === 2,
+    null, { timeout: 10000 });
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
     "wrong recovery answer must not modify encrypted diary entries");
   assert.equal(await page.evaluate(async () =>
