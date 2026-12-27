@@ -7567,6 +7567,19 @@ function emojiImgHtml(emoji, cls) {
         backupStatus("В расшифрованном файле нет записей.", "backup-err");
         return;
       }
+      // A failure in another tab may have started cooldown while PBKDF2/decryption
+      // was running. Complete against the original revision before accepting import.
+      let completed;
+      try {
+        completed = await lockAttemptSucceeded(attemptState.revision);
+      } catch (e) {
+        backupStatus("Не удалось подтвердить попытку входа. Повторите позже.", "backup-err");
+        return;
+      }
+      if (!completed.ok) {
+        backupStatus(concurrentLockAttemptMessage(completed), "backup-err");
+        return;
+      }
       backupPendingEnc = null;
       $("backup-pass").hidden = true;
       $("backup-pass").value = "";
