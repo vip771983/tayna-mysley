@@ -1691,6 +1691,10 @@ try {
   assert.equal(await page.evaluate(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_failures"))), 2,
     "wrong encrypted-backup secret answer must increment the same counter");
+  // The transaction observer runs before backupDecrypt finally releases its in-page gate.
+  // Wait for the terminal UI state before submitting the next independent credential.
+  await page.waitForFunction(() => /Не подошёл пин\\/код/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
 
   await page.locator("#backup-pass").fill("ABCD-EFGH-JKLM-NPQR-STUV");
   await page.locator('[data-backup-act="decrypt"]').click();
