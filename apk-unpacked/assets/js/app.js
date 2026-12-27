@@ -7173,6 +7173,7 @@ function emojiImgHtml(emoji, cls) {
   let backupImportRecords = null;
   let backupImportInvalid = 0; // элементы entries, отфильтрованные как некорректные
   let backupPendingEnc = null; // расшифровываемый зашифрованный файл
+  let backupDecryptBusy = false; // одна проверка пароля за раз
 
   function backupDate() {
     const d = new Date();
@@ -7474,57 +7475,107 @@ function emojiImgHtml(emoji, cls) {
     }
   }
 
-  // v0.53: расшифровка зашифрованного бэкапа (обёртки DEK пином и кодом в самом файле)
+  // v0.53: расшифровка зашифрованного бэкапа (обёртки DEK пином и кодом в самом файле).
+  // Ошибочные PIN/ответ/legacy-код используют тот же persisted limiter, что и экран блокировки.
   async function backupDecrypt() {
-    const data = backupPendingEnc;
-    if (!data) { backupDefaultUi(); return; }
-    const pass = ($("backup-pass").value || "").trim();
-    if (!pass) { backupStatus("Введите пин или ответ на секретный вопрос.", "backup-err"); return; }
-    if (!CryptoBox.cryptoAvailable()) {
-      backupStatus("На этом устройстве недоступна расшифровка (нет WebCrypto).", "backup-err");
-      return;
-    }
-    backupStatus("Расшифровываем…");
-    let key = null;
+    if (backupDecryptBusy) return;
+    backupDecryptBusy = true;
     try {
-      if (data.wrappers) {
-        let raw = await CryptoBox.unwrapDek(data.wrappers.pin, pass);
-        // обёртка rec — это ОТВЕТ на секретный вопрос (заход 41); нормализация как при задании
-        if (!raw) raw = await CryptoBox.unwrapDek(data.wrappers.rec, normAnswer(pass));
-        // обратная совместимость: копии v0.53–v0.63 закрывались кодом восстановления
-        if (!raw) raw = await CryptoBox.unwrapDek(data.wrappers.rec, CryptoBox.normalizeRecoveryCode(pass));
-        if (raw) key = await CryptoBox.dekKeyFromRaw(raw);
-      } else if (data.direct) {
-        key = await CryptoBox.deriveKey(pass, data.direct.salt, data.direct.iterations);
+      const data = backupPendingEnc;
+      if (!data) { backupDefaultUi(); return; }
+      const pass = ($("backup-pass").value || "").trim();
+      if (!pass) { backupStatus("Введите пин или ответ на секретный вопрос.", "backup-err"); return; }
+      if (!CryptoBox.cryptoAvailable()) {
+        backupStatus("На этом устройстве недоступна расшифровка (нет WebCrypto).", "backup-err");
+        return;
       }
-    } catch (e) { key = null; }
-    if (key && data.keycheck && !(await CryptoBox.checkKey(key, data.keycheck))) key = null;
-    if (!key) {
-      backupStatus("Не подошёл пин/код — файл не расшифрован.", "backup-err");
-      return;
+      let attemptState;
+      try {
+        attemptState = await lockAttemptState();
+      } catch (e) {
+        backupStatus("Не удалось проверить попытку входа. Повторите позже.", "backup-err");
+        return;
+      }
+      const remaining = lockAttemptRemainingSeconds(attemptState);
+      if (remaining) {
+        backupStatus("Слишком много попыток. Повторите через " + remaining + " сек.", "backup-err");
+        return;
+      }
+      backupStatus("Расшифровываем…");
+      let key = null;
+      let credentialVerified = false;
+      try {
+        if (data.wrappers) {
+          let raw = await CryptoBox.unwrapDek(data.wrappers.pin, pass);
+          // Обёртка rec — ответ на секретный вопрос; сохраняем legacy-поддержку кода восстановления.
+          if (!raw) raw = await CryptoBox.unwrapDek(data.wrappers.rec, normAnswer(pass));
+          if (!raw) raw = await CryptoBox.unwrapDek(data.wrappers.rec, CryptoBox.normalizeRecoveryCode(pass));
+          if (raw) {
+            credentialVerified = true;
+            key = await CryptoBox.dekKeyFromRaw(raw);
+          }
+        } else if (data.direct) {
+          key = await CryptoBox.deriveKey(pass, data.direct.salt, data.direct.iterations);
+        }
+      } catch (e) { key = null; }
+      if (key && data.keycheck) {
+        if (await CryptoBox.checkKey(key, data.keycheck)) credentialVerified = true;
+        else key = null;
+      }
+      if (!key) {
+        if (!credentialVerified) {
+          let wait;
+          try {
+            wait = await lockAttemptFailed();
+          } catch (e) {
+            backupStatus("Не удалось сохранить попытку проверки. Повторите позже.", "backup-err");
+            return;
+          }
+          backupStatus("Не подошёл пин/код — файл не расшифрован." +
+            (wait ? " Повторите через " + wait + " сек." : ""), "backup-err");
+        } else {
+          backupStatus("Файл повреждён или ключ не тот.", "backup-err");
+        }
+        return;
+      }
+      let obj = null;
+      try {
+        obj = await CryptoBox.decryptJsonWithKey(key, data.iv, data.ct);
+      } catch (e) {
+        // A wrapper that authenticated successfully proves the credential was correct;
+        // a subsequent ciphertext error is corruption, not another password attempt.
+        if (!credentialVerified) {
+          let wait;
+          try { wait = await lockAttemptFailed(); }
+          catch (storageError) {
+            backupStatus("Не удалось сохранить попытку проверки. Повторите позже.", "backup-err");
+            return;
+          }
+          backupStatus("Не подошёл пин/код — файл не расшифрован." +
+            (wait ? " Повторите через " + wait + " сек." : ""), "backup-err");
+        } else {
+          backupStatus("Файл повреждён или ключ не тот.", "backup-err");
+        }
+        return;
+      }
+      const clean = backupValidate(obj);
+      if (clean && clean.error) {
+        backupStatus(clean.error, "backup-err");
+        return;
+      }
+      if (!clean || !clean.entries.length) {
+        backupStatus("В расшифрованном файле нет записей.", "backup-err");
+        return;
+      }
+      backupPendingEnc = null;
+      $("backup-pass").hidden = true;
+      $("backup-pass").value = "";
+      backupImportRecords = clean.entries;
+      backupImportInvalid = clean.invalid || 0;
+      backupShowRestore(clean.entries.length, backupImportInvalid);
+    } finally {
+      backupDecryptBusy = false;
     }
-    let obj = null;
-    try {
-      obj = await CryptoBox.decryptJsonWithKey(key, data.iv, data.ct);
-    } catch (e) {
-      backupStatus("Файл повреждён или ключ не тот.", "backup-err");
-      return;
-    }
-    const clean = backupValidate(obj);
-    if (clean && clean.error) {
-      backupStatus(clean.error, "backup-err");
-      return;
-    }
-    if (!clean || !clean.entries.length) {
-      backupStatus("В расшифрованном файле нет записей.", "backup-err");
-      return;
-    }
-    backupPendingEnc = null;
-    $("backup-pass").hidden = true;
-    $("backup-pass").value = "";
-    backupImportRecords = clean.entries;
-    backupImportInvalid = clean.invalid || 0;
-    backupShowRestore(clean.entries.length, backupImportInvalid);
   }
 
   async function backupApplyMerge(records) {
