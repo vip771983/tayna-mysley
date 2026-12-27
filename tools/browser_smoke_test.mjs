@@ -102,12 +102,17 @@ try {
     "the newly unlocked achievement should attempt native notification once");
   assert.ok(!Array.isArray(failedAchievementDelivery.notified) || !failedAchievementDelivery.notified.includes(1),
     "a thrown native notification must remain pending instead of being marked as notified");
+  window.__qaAchievementRetryCalls = [];
   await page.evaluate(() => {
-    if (window.__qaAchievementOriginalBridge === undefined) delete window.VedaBridge;
-    else window.VedaBridge = window.__qaAchievementOriginalBridge;
+    window.VedaBridge = {
+      notifyAchievement: (name, message) => {
+        window.__qaAchievementRetryCalls.push({ name, message });
+      }
+    };
     delete window.__qaAchievementOriginalBridge;
     delete window.__qaAchievementCalls;
   });
+  console.log("PASS: failed native achievement notification remains pending for retry");
   await page.getByText("Проверка браузера", { exact: false }).first().waitFor({ timeout: 10000 });
 
   // Verify persistence across a full page reload, then edit and delete the
@@ -175,6 +180,17 @@ try {
   const backupJson = JSON.parse(backupText);
   assert.equal(backupJson.kind, "mindlog-backup", "export should use the diary backup format");
   assert.equal(backupJson.entries.length, 1, "export should contain the test entry");
+  await page.waitForFunction(async () => {
+    const ids = await window.VDB.Settings.get("ach_notified");
+    return Array.isArray(ids) && ids.includes(1);
+  }, null, { timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.__qaAchievementRetryCalls.length), 1,
+    "a later successful native delivery should retry and mark the pending achievement");
+  console.log("PASS: pending achievement is retried and marked after native delivery succeeds");
+  await page.evaluate(() => {
+    delete window.VedaBridge;
+    delete window.__qaAchievementRetryCalls;
+  });
 
   // Clear only the ephemeral IndexedDB profile, then restore from the file.
   const priorAchievementState = await page.evaluate(async () => ({
