@@ -8535,6 +8535,7 @@ function emojiImgHtml(emoji, cls) {
     }
     try { b.testReminder(); } catch (e) { /* ignore */ }
   }
+  /** Ответ нативного выбора своего звука: VedaBridge.pickReminderSound(cbId) → сюда. */
   window.__vedaSoundCb = function (cbId, ok, path, name) {
     if (!ok || !path) { toast("Звук не выбран"); return; }
     const previous = cloneReminderSettings();
@@ -8546,15 +8547,6 @@ function emojiImgHtml(emoji, cls) {
       else toast("Звук: " + REM.soundName);
       renderReminders();
     });
-  };
-
-  /** Ответ нативного выбора своего звука: VedaBridge.pickReminderSound(cbId) → сюда. */
-  window.__vedaSoundCb = function (cbId, ok, path, name) {
-    if (!ok || !path) { toast("Звук не выбран"); return; }
-    REM.sound = "custom";
-    REM.soundUri = String(path);
-    REM.soundName = String(name || "Свой звук");
-    saveReminders().then(() => { renderReminders(); toast("Звук: " + REM.soundName); });
   };
 
   // ---------- п.2: ОТКРЫТИЕ ЗАПИСИ ПО ТАПУ НА УВЕДОМЛЕНИЕ ----------
