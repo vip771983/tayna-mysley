@@ -4102,9 +4102,21 @@ function emojiImgHtml(emoji, cls) {
         return;
       }
       if (t.id === "set-notif-hide") {
-        Settings.set("notif_hide_preview", t.checked ? 1 : 0)
-          .then(() => { toast(t.checked ? "Превью в уведомлениях скрыто" : "Превью в уведомлениях показано"); return renderReminders(); })
-          .catch(() => { /* ignore */ });
+        const previous = notifHidePreview;
+        const requested = !!t.checked;
+        notifHidePreview = requested;
+        Settings.set("notif_hide_preview", requested ? 1 : 0)
+          .then(() => {
+            // Keep the native reminder scheduler in sync with the persisted privacy setting.
+            pushRemindersToNative();
+            toast(requested ? "Превью в уведомлениях скрыто" : "Превью в уведомлениях показано");
+            return renderReminders();
+          })
+          .catch(() => {
+            notifHidePreview = previous;
+            t.checked = previous;
+            toast("Не удалось сохранить настройку уведомлений");
+          });
         return;
       }
       if (t.id === "set-autobackup") {
