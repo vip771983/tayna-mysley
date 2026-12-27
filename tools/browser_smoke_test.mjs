@@ -1666,6 +1666,8 @@ try {
   // The secret answer is an independent recovery route for an encrypted backup.
   await page.locator("#backup-pass").fill("incorrect recovery answer");
   await page.locator('[data-backup-act="decrypt"]').click();
+  await page.waitForFunction(() => /Расшифровываем/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
   await page.waitForFunction(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_failures")) === 2,
     null, { timeout: 10000 });
@@ -1677,6 +1679,8 @@ try {
 
   await page.locator("#backup-pass").fill("ABCD-EFGH-JKLM-NPQR-STUV");
   await page.locator('[data-backup-act="decrypt"]').click();
+  await page.waitForFunction(() => /Расшифровываем/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
   await page.waitForFunction(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_failures")) === 3,
     null, { timeout: 10000 });
