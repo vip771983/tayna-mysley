@@ -8459,34 +8459,55 @@ function emojiImgHtml(emoji, cls) {
     // (нативная сторона читает hidePreview; в вебе настройка просто хранится).
     try { b.remindersSync(JSON.stringify(Object.assign({}, REM, { hidePreview: !!notifHidePreview }))); } catch (e) { /* ignore */ }
   }
+  function cloneReminderSettings() {
+    return Object.assign({}, REM, { days: REM.days.slice() });
+  }
   async function saveReminders() {
-    try { await Settings.set("reminders", REM); } catch (e) { /* ignore */ }
+    try {
+      await Settings.set("reminders", cloneReminderSettings());
+    } catch (e) {
+      toast("Не удалось сохранить настройки напоминаний");
+      return false;
+    }
+    // Native scheduling must only receive settings that were durably stored.
     pushRemindersToNative();
+    return true;
   }
   async function setReminderEnabled(on) {
+    const previous = cloneReminderSettings();
     REM.on = !!on;
-    await saveReminders();
-    const b = nativeBridge();
-    if (REM.on && b) {
-      try { if (typeof b.requestNotificationPermission === "function") b.requestNotificationPermission(); } catch (e) { /* ignore */ }
-      try { if (typeof b.requestExactAlarm === "function") b.requestExactAlarm(); } catch (e) { /* ignore */ }
+    if (!await saveReminders()) REM = previous;
+    else {
+      const b = nativeBridge();
+      if (REM.on && b) {
+        try { if (typeof b.requestNotificationPermission === "function") b.requestNotificationPermission(); } catch (e) { /* ignore */ }
+        try { if (typeof b.requestExactAlarm === "function") b.requestExactAlarm(); } catch (e) { /* ignore */ }
+      }
+      toast(REM.on ? "Напоминания включены" : "Напоминания выключены");
     }
     renderReminders();
-    toast(REM.on ? "Напоминания включены" : "Напоминания выключены");
+  }
+  async function setReminderPin(on) {
+    const previous = cloneReminderSettings();
+    REM.pin = !!on;
+    if (!await saveReminders()) REM = previous;
+    renderReminders();
   }
   async function setReminderDay(day) {
+    const previous = cloneReminderSettings();
     const i = REM.days.indexOf(day);
     if (i >= 0) REM.days.splice(i, 1);
     else REM.days.push(day);
     REM.days.sort((a, b) => a - b);
-    await saveReminders();
+    if (!await saveReminders()) REM = previous;
     renderReminders();
   }
   async function setReminderTime(value) {
     const v = String(value || "").slice(0, 5);
-    if (!/^\d{2}:\d{2}$/.test(v)) return;
+    if (!/^\\d{2}:\\d{2}$/.test(v)) return;
+    const previous = cloneReminderSettings();
     REM.time = v;
-    await saveReminders();
+    if (!await saveReminders()) REM = previous;
     renderReminders();
   }
   async function setReminderSound(id) {
@@ -8498,12 +8519,13 @@ function emojiImgHtml(emoji, cls) {
       toast("Свой звук доступен в приложении на Android");
       return;
     }
+    const previous = cloneReminderSettings();
     REM.sound = id;
     REM.soundUri = "";
     REM.soundName = (REM_SOUNDS.find((s) => s.id === id) || {}).name || "Системный";
-    await saveReminders();
+    if (!await saveReminders()) REM = previous;
+    else toast("Звук: " + REM.soundName.toLowerCase());
     renderReminders();
-    toast("Звук: " + REM.soundName.toLowerCase());
   }
   async function testReminderNotification() {
     const b = nativeBridge();
@@ -8513,6 +8535,19 @@ function emojiImgHtml(emoji, cls) {
     }
     try { b.testReminder(); } catch (e) { /* ignore */ }
   }
+  window.__vedaSoundCb = function (cbId, ok, path, name) {
+    if (!ok || !path) { toast("Звук не выбран"); return; }
+    const previous = cloneReminderSettings();
+    REM.sound = "custom";
+    REM.soundUri = String(path);
+    REM.soundName = String(name || "Свой звук");
+    saveReminders().then((saved) => {
+      if (!saved) REM = previous;
+      else toast("Звук: " + REM.soundName);
+      renderReminders();
+    });
+  };
+
   /** Ответ нативного выбора своего звука: VedaBridge.pickReminderSound(cbId) → сюда. */
   window.__vedaSoundCb = function (cbId, ok, path, name) {
     if (!ok || !path) { toast("Звук не выбран"); return; }
@@ -8721,7 +8756,7 @@ function emojiImgHtml(emoji, cls) {
     $("rem-days").innerHTML = REM_DAYS.map((d) =>
       '<button class="wd-btn" data-day="' + d[1] + '">' + d[0] + "</button>").join("");
     $("rem-on").addEventListener("change", (ev) => setReminderEnabled(ev.target.checked));
-    $("rem-pin").addEventListener("change", (ev) => { REM.pin = ev.target.checked; saveReminders(); });
+    $("rem-pin").addEventListener("change", (ev) => setReminderPin(ev.target.checked));
     $("rem-time-row").addEventListener("click", () => {
       const inp = $("rem-time");
       const show = inp.classList.contains("hidden");
