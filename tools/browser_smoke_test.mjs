@@ -1675,7 +1675,7 @@ try {
 
   await page.locator("#backup-pass").fill("ABCD-EFGH-JKLM-NPQR-STUV");
   await page.locator('[data-backup-act="decrypt"]').click();
-  await page.waitForFunction(() => /Не подошёл пин\\/код/.test(
+  await page.waitForFunction(() => /Не подошёл пин\/код/.test(
     document.querySelector("#backup-status")?.textContent || ""));
   assert.equal(await page.evaluate(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_failures"))), 3,
@@ -1716,7 +1716,7 @@ try {
   await page.evaluate(() => window.__backupDecryptEntered);
   await page.locator('[data-backup-act="decrypt"]').click();
   await page.evaluate(() => window.__releaseBackupDecrypt());
-  await page.waitForFunction(() => /Не подошёл пин\\/код/.test(
+  await page.waitForFunction(() => /Не подошёл пин\/код/.test(
     document.querySelector("#backup-status")?.textContent || ""));
   const parallelBackupState = await page.evaluate(async () => ({
     failures: Number(await window.VDB.Settings.get("lock_attempt_failures")),
