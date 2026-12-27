@@ -76,11 +76,37 @@ try {
 
   await page.locator("#topic-input").fill("Проверка браузера");
   await page.locator("#entry-editor").fill("Тестовая запись: сохранение в IndexedDB работает.");
+  // A native notification exception must leave the achievement pending for retry.
+  await page.evaluate(() => {
+    window.__qaAchievementOriginalBridge = window.VedaBridge;
+    window.__qaAchievementCalls = [];
+    window.VedaBridge = {
+      notifyAchievement: (name, message) => {
+        window.__qaAchievementCalls.push({ name, message });
+        throw new Error("simulated native notification failure");
+      }
+    };
+  });
   await page.locator("#btn-save").click();
 
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-main");
     return node && !node.classList.contains("hidden");
+  });
+  await page.locator("#toast").filter({ hasText: "Новые достижения: Первый шаг" }).waitFor({ state: "visible", timeout: 10000 });
+  const failedAchievementDelivery = await page.evaluate(async () => ({
+    calls: window.__qaAchievementCalls,
+    notified: await window.VDB.Settings.get("ach_notified")
+  }));
+  assert.equal(failedAchievementDelivery.calls.length, 1,
+    "the newly unlocked achievement should attempt native notification once");
+  assert.ok(!Array.isArray(failedAchievementDelivery.notified) || !failedAchievementDelivery.notified.includes(1),
+    "a thrown native notification must remain pending instead of being marked as notified");
+  await page.evaluate(() => {
+    if (window.__qaAchievementOriginalBridge === undefined) delete window.VedaBridge;
+    else window.VedaBridge = window.__qaAchievementOriginalBridge;
+    delete window.__qaAchievementOriginalBridge;
+    delete window.__qaAchievementCalls;
   });
   await page.getByText("Проверка браузера", { exact: false }).first().waitFor({ timeout: 10000 });
 
