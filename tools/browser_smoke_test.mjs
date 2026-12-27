@@ -1630,7 +1630,8 @@ try {
     await cleanContext.close();
   }
 
-  // A modified ciphertext must fail authenticated decryption and leave entries untouched.
+  // Encrypted-backup credential checks share the persisted limiter and reject parallel submits.
+  await page.evaluate(() => window.VDB.Settings.clearLockAttempts());
   const tamperedJson = { ...encryptedJson,
     ct: encryptedJson.ct.slice(0, -1) + (encryptedJson.ct.endsWith("A") ? "B" : "A")
   };
@@ -1657,6 +1658,9 @@ try {
     document.querySelector("#backup-status")?.textContent || ""));
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
     "wrong PIN must not modify encrypted diary entries");
+  assert.equal(await page.evaluate(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_failures"))), 1,
+    "wrong encrypted-backup PIN must increment the shared lockout counter");
 
   // The secret answer is an independent recovery route for an encrypted backup.
   await page.locator("#backup-pass").fill("incorrect recovery answer");
@@ -1665,7 +1669,69 @@ try {
     document.querySelector("#backup-status")?.textContent || ""));
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
     "wrong recovery answer must not modify encrypted diary entries");
+  assert.equal(await page.evaluate(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_failures"))), 2,
+    "wrong encrypted-backup secret answer must increment the same counter");
 
+  await page.locator("#backup-pass").fill("ABCD-EFGH-JKLM-NPQR-STUV");
+  await page.locator('[data-backup-act="decrypt"]').click();
+  await page.waitForFunction(() => /Не подошёл пин\\/код/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
+  assert.equal(await page.evaluate(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_failures"))), 3,
+    "wrong legacy recovery code must increment the shared counter once");
+
+  await page.evaluate(async () => {
+    await window.VDB.Settings.clearLockAttempts();
+    for (let i = 0; i < 5; i++) await window.VDB.Settings.recordLockAttemptFailure(Date.now());
+  });
+  await page.locator("#backup-pass").fill("4826");
+  await page.locator('[data-backup-act="decrypt"]').click();
+  await page.waitForFunction(() => /Слишком много попыток/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
+  assert.equal(await page.evaluate(() => window.VDB.Settings.getLockAttemptState().then(s => s.failures)), 5,
+    "encrypted-backup decryption must be blocked by the shared cooldown before credential work");
+
+  await page.evaluate(() => window.VDB.Settings.clearLockAttempts());
+  await page.evaluate(() => {
+    const cryptoBox = window.VDB.CryptoBox;
+    const original = cryptoBox.unwrapDek.bind(cryptoBox);
+    let release, entered;
+    window.__backupDecryptGate = new Promise(resolve => { release = resolve; });
+    window.__backupDecryptEntered = new Promise(resolve => { entered = resolve; });
+    window.__releaseBackupDecrypt = release;
+    window.__backupUnwrapCalls = 0;
+    window.__originalBackupUnwrap = original;
+    cryptoBox.unwrapDek = async (...args) => {
+      window.__backupUnwrapCalls++;
+      if (window.__backupUnwrapCalls === 1) {
+        entered();
+        await window.__backupDecryptGate;
+      }
+      return original(...args);
+    };
+  });
+  await page.locator("#backup-pass").fill("0000");
+  await page.locator('[data-backup-act="decrypt"]').click();
+  await page.evaluate(() => window.__backupDecryptEntered);
+  await page.locator('[data-backup-act="decrypt"]').click();
+  await page.evaluate(() => window.__releaseBackupDecrypt());
+  await page.waitForFunction(() => /Не подошёл пин\\/код/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
+  const parallelBackupState = await page.evaluate(async () => ({
+    failures: Number(await window.VDB.Settings.get("lock_attempt_failures")),
+    unwrapCalls: window.__backupUnwrapCalls
+  }));
+  assert.equal(parallelBackupState.failures, 1,
+    "parallel encrypted-backup submits must count as one credential attempt");
+  assert.equal(parallelBackupState.unwrapCalls, 3,
+    "the second parallel submit must not start another sequence of PIN/answer/code checks");
+  await page.evaluate(() => {
+    window.VDB.CryptoBox.unwrapDek = window.__originalBackupUnwrap;
+    delete window.__originalBackupUnwrap;
+  });
+
+  await page.evaluate(() => window.VDB.Settings.clearLockAttempts());
   await page.locator("#backup-file").setInputFiles({
     name: "legacy-encrypted-answer-backup.json", mimeType: "application/json",
     buffer: Buffer.from(legacyBackupFixtures.replaceText, "utf8")
