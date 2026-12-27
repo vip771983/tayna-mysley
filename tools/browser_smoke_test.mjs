@@ -1459,6 +1459,67 @@ try {
   await page.locator("#set-body-reminders").waitFor({ state: "hidden", timeout: 10000 });
   console.log("PASS: reminder persistence failure rolls back UI and suppresses native scheduling");
 
+  // Notification preview privacy must persist and immediately reach the native scheduler.
+  await page.locator('[data-set-toggle="security"]').click();
+  await page.locator("#set-body-security").waitFor({ state: "visible", timeout: 10000 });
+  const hidePreviewBefore = await page.evaluate(() => {
+    window.__qaNotifHideOriginalSet = window.VDB.Settings.set;
+    window.__qaNotifHideBridgeOriginal = window.VedaBridge;
+    window.__qaNotifHideSyncCalls = [];
+    window.VedaBridge = {
+      remindersSync: payload => window.__qaNotifHideSyncCalls.push(JSON.parse(payload))
+    };
+    return document.querySelector("#set-notif-hide").checked;
+  });
+  const hidePreviewRequested = !hidePreviewBefore;
+  await page.locator('label.switch:has(#set-notif-hide)').click();
+  await page.waitForFunction(async expected =>
+    Number(await window.VDB.Settings.get("notif_hide_preview") || 0) === (expected ? 1 : 0),
+    hidePreviewRequested, { timeout: 10000 });
+  const hidePreviewSuccess = await page.evaluate(() => ({
+    checked: document.querySelector("#set-notif-hide").checked,
+    calls: window.__qaNotifHideSyncCalls.slice()
+  }));
+  assert.equal(hidePreviewSuccess.checked, hidePreviewRequested,
+    "notification preview privacy toggle should reflect the persisted value");
+  assert.equal(hidePreviewSuccess.calls.length, 1,
+    "a successful privacy setting change should sync exactly once to native reminders");
+  assert.equal(hidePreviewSuccess.calls[0].hidePreview, hidePreviewRequested,
+    "native reminder sync payload should contain the new hidePreview value");
+
+  await page.evaluate(() => {
+    window.VDB.Settings.set = async (key, value) => {
+      if (key === "notif_hide_preview") throw new Error("simulated notification privacy write failure");
+      return window.__qaNotifHideOriginalSet.call(window.VDB.Settings, key, value);
+    };
+  });
+  await page.locator('label.switch:has(#set-notif-hide)').click();
+  await page.waitForFunction(expected =>
+    document.querySelector("#set-notif-hide")?.checked === expected,
+    hidePreviewRequested, { timeout: 10000 });
+  const hidePreviewFailure = await page.evaluate(async () => ({
+    checked: document.querySelector("#set-notif-hide").checked,
+    stored: Number(await window.VDB.Settings.get("notif_hide_preview") || 0),
+    calls: window.__qaNotifHideSyncCalls.length
+  }));
+  assert.equal(hidePreviewFailure.checked, hidePreviewRequested,
+    "failed privacy setting persistence should roll the checkbox back");
+  assert.equal(hidePreviewFailure.stored, hidePreviewRequested ? 1 : 0,
+    "failed privacy setting persistence must leave the stored value unchanged");
+  assert.equal(hidePreviewFailure.calls, 1,
+    "failed privacy setting persistence must not send stale native settings");
+  await page.evaluate(() => {
+    window.VDB.Settings.set = window.__qaNotifHideOriginalSet;
+    if (window.__qaNotifHideBridgeOriginal === undefined) delete window.VedaBridge;
+    else window.VedaBridge = window.__qaNotifHideBridgeOriginal;
+    delete window.__qaNotifHideOriginalSet;
+    delete window.__qaNotifHideBridgeOriginal;
+    delete window.__qaNotifHideSyncCalls;
+  });
+  console.log("PASS: notification preview privacy persists, syncs native settings, and rolls back on write failure");
+  await page.locator('[data-set-toggle="security"]').click();
+  await page.locator("#set-body-security").waitFor({ state: "hidden", timeout: 10000 });
+
   await page.locator('[data-set-toggle="about"]').click();
   await page.locator("#set-about").click();
   await page.locator("#about-overlay").waitFor({ state: "visible", timeout: 10000 });
