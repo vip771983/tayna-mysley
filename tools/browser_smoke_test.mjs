@@ -1390,7 +1390,7 @@ try {
       return window.__qaReminderOriginalSet.call(window.VDB.Settings, key, value);
     };
   });
-  await page.locator("#rem-on").check();
+  await page.locator('label.switch:has(#rem-on)').click();
   await page.waitForFunction(() => document.querySelector("#rem-on")?.checked === false,
     null, { timeout: 10000 });
   assert.equal(await page.evaluate(() => window.__qaReminderSyncCalls.length), 0,
