@@ -7174,6 +7174,12 @@ function emojiImgHtml(emoji, cls) {
   let backupImportInvalid = 0; // элементы entries, отфильтрованные как некорректные
   let backupPendingEnc = null; // расшифровываемый зашифрованный файл
   let backupDecryptBusy = false; // одна проверка пароля за раз
+  function backupDecryptFinish(html, cls) {
+    // Release the gate before publishing a terminal status, so an immediate retry
+    // after the message is shown is not silently discarded.
+    backupDecryptBusy = false;
+    backupStatus(html, cls);
+  }
 
   function backupDate() {
     const d = new Date();
@@ -7484,21 +7490,21 @@ function emojiImgHtml(emoji, cls) {
       const data = backupPendingEnc;
       if (!data) { backupDefaultUi(); return; }
       const pass = ($("backup-pass").value || "").trim();
-      if (!pass) { backupStatus("Введите пин или ответ на секретный вопрос.", "backup-err"); return; }
+      if (!pass) { backupDecryptFinish("Введите пин или ответ на секретный вопрос.", "backup-err"); return; }
       if (!CryptoBox.cryptoAvailable()) {
-        backupStatus("На этом устройстве недоступна расшифровка (нет WebCrypto).", "backup-err");
+        backupDecryptFinish("На этом устройстве недоступна расшифровка (нет WebCrypto).", "backup-err");
         return;
       }
       let attemptState;
       try {
         attemptState = await lockAttemptState();
       } catch (e) {
-        backupStatus("Не удалось проверить попытку входа. Повторите позже.", "backup-err");
+        backupDecryptFinish("Не удалось проверить попытку входа. Повторите позже.", "backup-err");
         return;
       }
       const remaining = lockAttemptRemainingSeconds(attemptState);
       if (remaining) {
-        backupStatus("Слишком много попыток. Повторите через " + remaining + " сек.", "backup-err");
+        backupDecryptFinish("Слишком много попыток. Повторите через " + remaining + " сек.", "backup-err");
         return;
       }
       backupStatus("Расшифровываем…");
@@ -7528,13 +7534,13 @@ function emojiImgHtml(emoji, cls) {
           try {
             wait = await lockAttemptFailed();
           } catch (e) {
-            backupStatus("Не удалось сохранить попытку проверки. Повторите позже.", "backup-err");
+            backupDecryptFinish("Не удалось сохранить попытку проверки. Повторите позже.", "backup-err");
             return;
           }
-          backupStatus("Не подошёл пин/код — файл не расшифрован." +
+          backupDecryptFinish("Не подошёл пин/код — файл не расшифрован." +
             (wait ? " Повторите через " + wait + " сек." : ""), "backup-err");
         } else {
-          backupStatus("Файл повреждён или ключ не тот.", "backup-err");
+          backupDecryptFinish("Файл повреждён или ключ не тот.", "backup-err");
         }
         return;
       }
@@ -7548,23 +7554,23 @@ function emojiImgHtml(emoji, cls) {
           let wait;
           try { wait = await lockAttemptFailed(); }
           catch (storageError) {
-            backupStatus("Не удалось сохранить попытку проверки. Повторите позже.", "backup-err");
+            backupDecryptFinish("Не удалось сохранить попытку проверки. Повторите позже.", "backup-err");
             return;
           }
-          backupStatus("Не подошёл пин/код — файл не расшифрован." +
+          backupDecryptFinish("Не подошёл пин/код — файл не расшифрован." +
             (wait ? " Повторите через " + wait + " сек." : ""), "backup-err");
         } else {
-          backupStatus("Файл повреждён или ключ не тот.", "backup-err");
+          backupDecryptFinish("Файл повреждён или ключ не тот.", "backup-err");
         }
         return;
       }
       const clean = backupValidate(obj);
       if (clean && clean.error) {
-        backupStatus(clean.error, "backup-err");
+        backupDecryptFinish(clean.error, "backup-err");
         return;
       }
       if (!clean || !clean.entries.length) {
-        backupStatus("В расшифрованном файле нет записей.", "backup-err");
+        backupDecryptFinish("В расшифрованном файле нет записей.", "backup-err");
         return;
       }
       // A failure in another tab may have started cooldown while PBKDF2/decryption
@@ -7573,11 +7579,11 @@ function emojiImgHtml(emoji, cls) {
       try {
         completed = await lockAttemptSucceeded(attemptState.revision);
       } catch (e) {
-        backupStatus("Не удалось подтвердить попытку входа. Повторите позже.", "backup-err");
+        backupDecryptFinish("Не удалось подтвердить попытку входа. Повторите позже.", "backup-err");
         return;
       }
       if (!completed.ok) {
-        backupStatus(concurrentLockAttemptMessage(completed), "backup-err");
+        backupDecryptFinish(concurrentLockAttemptMessage(completed), "backup-err");
         return;
       }
       backupPendingEnc = null;
@@ -7585,6 +7591,7 @@ function emojiImgHtml(emoji, cls) {
       $("backup-pass").value = "";
       backupImportRecords = clean.entries;
       backupImportInvalid = clean.invalid || 0;
+      backupDecryptBusy = false;
       backupShowRestore(clean.entries.length, backupImportInvalid);
     } finally {
       backupDecryptBusy = false;
