@@ -1733,6 +1733,29 @@ try {
 
   await page.evaluate(() => window.VDB.Settings.clearLockAttempts());
   await page.locator("#backup-file").setInputFiles({
+    name: "smoke-encrypted-success-race.json", mimeType: "application/json",
+    buffer: Buffer.from(encryptedText, "utf8")
+  });
+  await page.locator("#backup-pass").fill("4826");
+  await page.evaluate(() => {
+    const settings = window.VDB.Settings;
+    window.__originalBackupCompleteSuccess = settings.completeLockAttemptSuccess.bind(settings);
+    settings.completeLockAttemptSuccess = async () => ({
+      ok: false, failures: 5, until: Date.now() + 30000
+    });
+  });
+  await page.locator('[data-backup-act="decrypt"]').click();
+  await page.waitForFunction(() => /Слишком много попыток/.test(
+    document.querySelector("#backup-status")?.textContent || ""));
+  assert.equal(await page.locator('[data-backup-act="replace"]').count(), 0,
+    "a backup credential verified against a stale limiter revision must not bypass a cross-tab cooldown");
+  await page.evaluate(() => {
+    window.VDB.Settings.completeLockAttemptSuccess = window.__originalBackupCompleteSuccess;
+    delete window.__originalBackupCompleteSuccess;
+    return window.VDB.Settings.clearLockAttempts();
+  });
+
+  await page.locator("#backup-file").setInputFiles({
     name: "legacy-encrypted-answer-backup.json", mimeType: "application/json",
     buffer: Buffer.from(legacyBackupFixtures.replaceText, "utf8")
   });
