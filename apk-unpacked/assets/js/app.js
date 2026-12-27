@@ -8545,7 +8545,11 @@ function emojiImgHtml(emoji, cls) {
       toast("Проверка уведомления доступна в приложении на Android");
       return;
     }
-    try { b.testReminder(); } catch (e) { /* ignore */ }
+    try {
+      if (b.testReminder() === false) toast("Не удалось отправить тестовое уведомление");
+    } catch (e) {
+      toast("Не удалось отправить тестовое уведомление");
+    }
   }
   /** Ответ нативного выбора своего звука: VedaBridge.pickReminderSound(cbId) → сюда. */
   window.__vedaSoundCb = function (cbId, ok, path, name) {
