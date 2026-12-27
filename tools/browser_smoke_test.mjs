@@ -2731,16 +2731,22 @@ try {
       shareText: () => true,
       notifyAchievement: (name) => window.__qaAchievementNotifications.push(name)
     };
-    const shared = await window.VedaShare.app();
+    const shared = await Promise.all([
+      window.VedaShare.app(),
+      window.VedaShare.app()
+    ]);
     return {
       shared,
       notices: window.__qaAchievementNotifications.slice(),
       notified: await window.VDB.Settings.get("ach_notified")
     };
   });
-  assert.equal(firstAchievementNotices.shared, true, "app recommendation should trigger the notification persistence fixture");
+  assert.deepEqual(firstAchievementNotices.shared, [true, true],
+    "both concurrent app recommendations should complete");
   assert.equal(firstAchievementNotices.notices.length, 15,
-    "all 15 newly earned achievements should be sent to the native bridge");
+    "concurrent achievement refreshes should deliver each newly earned achievement only once");
+  assert.equal(new Set(firstAchievementNotices.notices).size, 15,
+    "concurrent achievement refreshes must not duplicate native notices");
   assert.equal(firstAchievementNotices.notified.length, 15,
     "all 15 notification IDs should be persisted together");
 
