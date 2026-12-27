@@ -1538,6 +1538,51 @@ try {
   await page.locator("#settings-overlay").waitFor({ state: "hidden", timeout: 10000 });
   console.log("PASS: remaining menu items AI, Donate, Share, Help Center, and Settings verified");
 
+  // A stale notification action must not silently open the first diary entry.
+  const notificationActionId = await page.evaluate(async () => {
+    const id = 900000000 + (Date.now() % 1000000);
+    const now = Date.now();
+    const date = new Date(now);
+    await window.VDB.Entries.save({
+      id,
+      date: date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0"),
+      created_at: now,
+      topic: "QA notification action target",
+      text: "Disposable notification action fixture",
+      mood: null
+    });
+    window.__qaNotificationActionBridgeOriginal = window.VedaBridge;
+    window.VedaBridge = {
+      getLaunchAction: () => JSON.stringify({ action: "detail", id: id + 1 })
+    };
+    await window.VedaApp.openLaunchAction();
+    return {
+      id,
+      detailVisible: !document.querySelector("#screen-detail").classList.contains("hidden"),
+      mainVisible: !document.querySelector("#screen-main").classList.contains("hidden")
+    };
+  });
+  assert.equal(notificationActionId.detailVisible, false,
+    "a notification referring to a missing entry must not open the detail screen");
+  assert.equal(notificationActionId.mainVisible, true,
+    "a stale notification action must leave the user on the current screen");
+  await page.evaluate(async id => {
+    window.VedaBridge.getLaunchAction = () => JSON.stringify({ action: "detail", id });
+    await window.VedaApp.openLaunchAction();
+  }, notificationActionId.id);
+  await page.locator("#screen-detail").waitFor({ state: "visible", timeout: 10000 });
+  assert.equal(await page.locator("#detail-page").getAttribute("data-entry-id"), String(notificationActionId.id),
+    "a valid notification action should open the requested diary entry");
+  await page.locator("#btn-detail-back").click();
+  await page.locator("#screen-main").waitFor({ state: "visible", timeout: 10000 });
+  await page.evaluate(async id => {
+    await window.VDB.Entries.remove(id);
+    if (window.__qaNotificationActionBridgeOriginal === undefined) delete window.VedaBridge;
+    else window.VedaBridge = window.__qaNotificationActionBridgeOriginal;
+    delete window.__qaNotificationActionBridgeOriginal;
+  }, notificationActionId.id);
+  console.log("PASS: notification tap routing rejects stale entry IDs and opens valid entries");
+
   await page.locator("#btn-nav-cal").click();
   await page.waitForFunction(() => {
     const node = document.querySelector("#screen-calendar");
