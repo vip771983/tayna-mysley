@@ -8572,7 +8572,15 @@ function emojiImgHtml(emoji, cls) {
     let act = null;
     try { act = JSON.parse(raw); } catch (e) { return; }
     if (!act || !act.action) return;
-    if (act.action === "detail" && act.id) { openDetail(Number(act.id)); return; }
+    if (act.action === "detail") {
+      const id = Number(act.id);
+      if (!Number.isSafeInteger(id) || id <= 0 || !await Entries.get(id)) {
+        toast("Запись из уведомления не найдена");
+        return;
+      }
+      await openDetail(id);
+      return;
+    }
     if (act.action === "editor" || act.action === "reminder") { openEditor(null); return; }
   }
 
@@ -10053,7 +10061,7 @@ function emojiImgHtml(emoji, cls) {
   // уже открытом приложении: native onNewIntent вызывает window.VedaApp.openLaunchAction().
   window.VedaApp = Object.assign(window.VedaApp || {}, { setTheme: applyTheme, toggleTheme, currentTheme,
     openDetail, detailGo, detailState: () => ({ list: detail.list.slice(), idx: detail.idx, eye: detail.eye }),
-    openLaunchAction: () => { handleLaunchAction().catch(() => { /* нет действия — ничего не делаем */ }); },
+    openLaunchAction: () => handleLaunchAction().catch(() => { /* нет действия — ничего не делаем */ }),
     // ===== v0.89: хуки новых фич для smoke/QA =====
     quoteOfDay: (key) => quoteOfDay(key),
     questionOfDay: (key) => questionOfDay(key),
