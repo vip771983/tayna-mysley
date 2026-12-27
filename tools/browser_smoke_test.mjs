@@ -1681,7 +1681,7 @@ try {
     document.querySelector("#backup-status")?.textContent || ""));
   await page.waitForFunction(() => window.__backupFailureResults.length === 2,
     null, { timeout: 10000 });
-  assert.equal(window.__backupFailureResults[1].failures, 2,
+  assert.equal(await page.evaluate(() => window.__backupFailureResults[1].failures), 2,
     "second wrong encrypted-backup credential must commit the second failure");
   await page.waitForFunction(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_failures")) === 2,
