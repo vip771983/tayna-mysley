@@ -1656,6 +1656,7 @@ try {
   await page.locator('[data-backup-act="decrypt"]').click();
   await page.waitForFunction(() => /Не подошёл пин\/код/.test(
     document.querySelector("#backup-status")?.textContent || ""));
+  await page.waitForTimeout(50); // let backupDecrypt's finally release its in-page gate
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
     "wrong PIN must not modify encrypted diary entries");
   assert.equal(await page.evaluate(async () =>
@@ -1667,6 +1668,7 @@ try {
   await page.locator('[data-backup-act="decrypt"]').click();
   await page.waitForFunction(() => /Не подошёл пин\/код/.test(
     document.querySelector("#backup-status")?.textContent || ""));
+  await page.waitForTimeout(50); // the previous attempt must finish before the next distinct credential
   assert.equal(await page.evaluate(() => window.VedaApp.entriesCount()), 1,
     "wrong recovery answer must not modify encrypted diary entries");
   assert.equal(await page.evaluate(async () =>
