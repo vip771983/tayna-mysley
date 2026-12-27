@@ -1720,6 +1720,9 @@ try {
     "encrypted-backup decryption must be blocked by the shared cooldown before credential work");
 
   await page.evaluate(() => window.VDB.Settings.clearLockAttempts());
+  // Start a fresh observation window: earlier wrong-credential and cooldown
+  // checks also use the wrapped recorder and must not affect this assertion.
+  await page.evaluate(() => { window.__backupFailureResults = []; });
   await page.evaluate(() => {
     const cryptoBox = window.VDB.CryptoBox;
     const original = cryptoBox.unwrapDek.bind(cryptoBox);
@@ -1745,7 +1748,7 @@ try {
   await page.evaluate(() => window.__releaseBackupDecrypt());
   // Observe the completed limiter transaction, not a transient IndexedDB read
   // while the first decrypt promise and the ignored second submit are settling.
-  await page.waitForFunction(() => window.__backupFailureResults.length === 4,
+  await page.waitForFunction(() => window.__backupFailureResults.length === 1,
     null, { timeout: 10000 });
   await page.waitForFunction(() => (document.querySelector("#backup-status")?.textContent || "").includes("Не подошёл пин/код"));
   const parallelBackupState = await page.evaluate(async () => ({
@@ -1753,7 +1756,7 @@ try {
     observedFailures: window.__backupFailureResults.map(result => result.failures),
     unwrapCalls: window.__backupUnwrapCalls
   }));
-  assert.equal(parallelBackupState.observedFailures[3], 1,
+  assert.equal(parallelBackupState.observedFailures[0], 1,
     "parallel encrypted-backup submits must commit exactly one failure transaction");
   assert.equal(parallelBackupState.failures, 1,
     "parallel encrypted-backup submits must leave exactly one persisted credential attempt");
