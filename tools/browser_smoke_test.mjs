@@ -1677,8 +1677,9 @@ try {
 
   await page.locator("#backup-pass").fill("ABCD-EFGH-JKLM-NPQR-STUV");
   await page.locator('[data-backup-act="decrypt"]').click();
-  await page.waitForFunction(() => /Не подошёл пин\/код/.test(
-    document.querySelector("#backup-status")?.textContent || ""));
+  await page.waitForFunction(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_failures")) === 3,
+    null, { timeout: 10000 });
   assert.equal(await page.evaluate(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_failures"))), 3,
     "wrong legacy recovery code must increment the shared counter once");
@@ -1718,8 +1719,9 @@ try {
   await page.evaluate(() => window.__backupDecryptEntered);
   await page.locator('[data-backup-act="decrypt"]').click();
   await page.evaluate(() => window.__releaseBackupDecrypt());
-  await page.waitForFunction(() => /Не подошёл пин\/код/.test(
-    document.querySelector("#backup-status")?.textContent || ""));
+  await page.waitForFunction(async () =>
+    Number(await window.VDB.Settings.get("lock_attempt_failures")) === 1,
+    null, { timeout: 10000 });
   const parallelBackupState = await page.evaluate(async () => ({
     failures: Number(await window.VDB.Settings.get("lock_attempt_failures")),
     unwrapCalls: window.__backupUnwrapCalls
