@@ -102,8 +102,8 @@ try {
     "the newly unlocked achievement should attempt native notification once");
   assert.ok(!Array.isArray(failedAchievementDelivery.notified) || !failedAchievementDelivery.notified.includes(1),
     "a thrown native notification must remain pending instead of being marked as notified");
-  window.__qaAchievementRetryCalls = [];
   await page.evaluate(() => {
+    window.__qaAchievementRetryCalls = [];
     window.VedaBridge = {
       notifyAchievement: (name, message) => {
         window.__qaAchievementRetryCalls.push({ name, message });
