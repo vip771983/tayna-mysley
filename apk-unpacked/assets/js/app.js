@@ -8565,7 +8565,17 @@ function emojiImgHtml(emoji, cls) {
   }
 
   /** п.2: уведомление-«достижение» (их layout_notfication_headsup_achievement). */
-  async function notifyNewAchievements(stats) {
+  let achievementNotifyQueue = Promise.resolve();
+
+  function notifyNewAchievements(stats) {
+    // Several independent actions can refresh achievements in parallel. Serialize
+    // the read -> native delivery -> persist sequence to prevent duplicate notices.
+    const delivery = achievementNotifyQueue.then(() => deliverNewAchievements(stats));
+    achievementNotifyQueue = delivery.catch(() => { /* keep the queue usable after a failed refresh */ });
+    return delivery;
+  }
+
+  async function deliverNewAchievements(stats) {
     await syncUnlockedAchievements(stats);
     let done = [];
     try {
