@@ -1373,6 +1373,40 @@ try {
     await page.locator('[data-set-toggle="' + section + '"]').click();
     await body.waitFor({ state: "hidden", timeout: 10000 });
   }
+  // Reminder persistence failure must roll back UI state and must not reach native scheduling.
+  await page.locator('[data-set-toggle="reminders"]').click();
+  await page.locator("#set-body-reminders").waitFor({ state: "visible", timeout: 10000 });
+  await page.evaluate(() => {
+    window.__qaReminderOriginalSet = window.VDB.Settings.set;
+    window.__qaReminderBridgeOriginal = window.VedaBridge;
+    window.__qaReminderSyncCalls = [];
+    window.VedaBridge = {
+      remindersSync: payload => window.__qaReminderSyncCalls.push(payload),
+      requestNotificationPermission: () => window.__qaReminderSyncCalls.push("permission"),
+      requestExactAlarm: () => window.__qaReminderSyncCalls.push("alarm")
+    };
+    window.VDB.Settings.set = async (key, value) => {
+      if (key === "reminders") throw new Error("simulated IndexedDB write failure");
+      return window.__qaReminderOriginalSet.call(window.VDB.Settings, key, value);
+    };
+  });
+  await page.locator("#rem-on").check();
+  await page.waitForFunction(() => document.querySelector("#rem-on")?.checked === false,
+    null, { timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.__qaReminderSyncCalls.length), 0,
+    "failed reminder persistence must not sync or request native scheduling");
+  await page.evaluate(() => {
+    window.VDB.Settings.set = window.__qaReminderOriginalSet;
+    if (window.__qaReminderBridgeOriginal === undefined) delete window.VedaBridge;
+    else window.VedaBridge = window.__qaReminderBridgeOriginal;
+    delete window.__qaReminderOriginalSet;
+    delete window.__qaReminderBridgeOriginal;
+    delete window.__qaReminderSyncCalls;
+  });
+  await page.locator('[data-set-toggle="reminders"]').click();
+  await page.locator("#set-body-reminders").waitFor({ state: "hidden", timeout: 10000 });
+  console.log("PASS: reminder persistence failure rolls back UI and suppresses native scheduling");
+
   await page.locator('[data-set-toggle="about"]').click();
   await page.locator("#set-about").click();
   await page.locator("#about-overlay").waitFor({ state: "visible", timeout: 10000 });
