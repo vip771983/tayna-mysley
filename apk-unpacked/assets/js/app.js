@@ -8575,17 +8575,33 @@ function emojiImgHtml(emoji, cls) {
     const just = ACHIEVEMENTS.filter((a) => a.check(stats) && done.indexOf(a.id) < 0);
     if (!just.length) return;
     const b = nativeBridge();
+    const delivered = [];
+    const failed = [];
     if (b && typeof b.notifyAchievement === "function") {
-      // A single action may unlock several achievements at once. Deliver each
-      // notification before marking all IDs as notified; otherwise later ones are lost.
-      just.forEach((achievement) => {
-        try { b.notifyAchievement(achievement.name, achievement.done || achievement.desc || ""); } catch (e) { /* keep notifying the remaining achievements */ }
-      });
+      // A single action may unlock several achievements at once. Persist only
+      // IDs whose native notification call returned without an explicit failure.
+      for (const achievement of just) {
+        try {
+          const result = b.notifyAchievement(achievement.name, achievement.done || achievement.desc || "");
+          if (result === false) failed.push(achievement);
+          else delivered.push(achievement.id);
+        } catch (e) {
+          failed.push(achievement);
+        }
+      }
+      // Keep failed IDs pending so a later refresh/save can retry native delivery.
+      if (failed.length) {
+        const names = failed.slice(0, 3).map((a) => a.name).join(", ");
+        toast("Новые достижения: " + names + (failed.length > 3 ? " и ещё " + (failed.length - 3) : ""), 4200);
+      }
     } else {
       const names = just.slice(0, 3).map((a) => a.name).join(", ");
       toast("Новые достижения: " + names + (just.length > 3 ? " и ещё " + (just.length - 3) : ""), 4200);
+      delivered.push(...just.map((a) => a.id));
     }
-    try { await Settings.set("ach_notified", done.concat(just.map((a) => a.id))); } catch (e) { /* ignore */ }
+    if (delivered.length) {
+      try { await Settings.set("ach_notified", done.concat(delivered)); } catch (e) { /* keep undelivered state retryable */ }
+    }
   }
 
   function bind() {
