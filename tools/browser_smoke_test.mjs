@@ -103,12 +103,8 @@ try {
   assert.ok(!Array.isArray(failedAchievementDelivery.notified) || !failedAchievementDelivery.notified.includes(1),
     "a thrown native notification must remain pending instead of being marked as notified");
   await page.evaluate(() => {
-    window.__qaAchievementRetryCalls = [];
-    window.VedaBridge = {
-      notifyAchievement: (name, message) => {
-        window.__qaAchievementRetryCalls.push({ name, message });
-      }
-    };
+    if (window.__qaAchievementOriginalBridge === undefined) delete window.VedaBridge;
+    else window.VedaBridge = window.__qaAchievementOriginalBridge;
     delete window.__qaAchievementOriginalBridge;
     delete window.__qaAchievementCalls;
   });
@@ -165,6 +161,17 @@ try {
     return !!(voice && toolbar && (voice.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING));
   });
   assert.equal(voiceOrder, true, "voice recording status must be before the editor toolbar");
+
+  // Install a successful native mock after the cold reload; globals from the
+  // earlier failure simulation intentionally do not survive page navigation.
+  await page.evaluate(() => {
+    window.__qaAchievementRetryCalls = [];
+    window.VedaBridge = {
+      notifyAchievement: (name, message) => {
+        window.__qaAchievementRetryCalls.push({ name, message });
+      }
+    };
+  });
 
   // Exercise backup export and restore in this disposable browser profile.
   // The smoke test has no user profile or production data attached.
