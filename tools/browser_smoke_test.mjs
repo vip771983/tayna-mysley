@@ -1630,6 +1630,17 @@ try {
     await cleanContext.close();
   }
 
+  // Observe the actual persisted failure transactions while exercising each credential form.
+  await page.evaluate(() => {
+    const settings = window.VDB.Settings;
+    window.__originalBackupRecordFailure = settings.recordLockAttemptFailure.bind(settings);
+    window.__backupFailureResults = [];
+    settings.recordLockAttemptFailure = async (...args) => {
+      const result = await window.__originalBackupRecordFailure(...args);
+      window.__backupFailureResults.push(result);
+      return result;
+    };
+  });
   // Encrypted-backup credential checks share the persisted limiter and reject parallel submits.
   await page.evaluate(() => window.VDB.Settings.clearLockAttempts());
   const tamperedJson = { ...encryptedJson,
@@ -1668,6 +1679,10 @@ try {
   await page.locator('[data-backup-act="decrypt"]').click();
   await page.waitForFunction(() => /Расшифровываем/.test(
     document.querySelector("#backup-status")?.textContent || ""));
+  await page.waitForFunction(() => window.__backupFailureResults.length === 2,
+    null, { timeout: 10000 });
+  assert.equal(window.__backupFailureResults[1].failures, 2,
+    "second wrong encrypted-backup credential must commit the second failure");
   await page.waitForFunction(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_failures")) === 2,
     null, { timeout: 10000 });
@@ -1739,6 +1754,10 @@ try {
     delete window.__originalBackupUnwrap;
   });
 
+  await page.evaluate(() => {
+    window.VDB.Settings.recordLockAttemptFailure = window.__originalBackupRecordFailure;
+    delete window.__originalBackupRecordFailure;
+  });
   await page.evaluate(() => window.VDB.Settings.clearLockAttempts());
   await page.locator("#backup-file").setInputFiles({
     name: "smoke-encrypted-success-race.json", mimeType: "application/json",
