@@ -2081,3 +2081,12 @@ Workflow run **51261034305** завершён со статусом success; job
 - Регрессионный тест в `d2ea0f1ce0b9906e474c152af38053b320b43384` проверяет оба пути: устаревший ID не открывает detail, действительный ID открывает именно соответствующую запись; тестовая запись удаляется, исходный bridge восстанавливается.
 - На момент этой записи CI для routing fix: Build preview APK `52147608934` — success; Browser run `52147608941` ещё выполнялся. Validate для `72c39fc` — ожидался. Не объявлять tap-routing тест успешным до Browser завершения и проверки лога.
 - Нативное получение/очистка Android Intent, повторная доставка одного Intent и фактическое отображение уведомлений остаются непроверенными: исходники Android wrapper недоступны, а текущий preview build не компилирует DEX.
+
+
+#### Дополнение: проверка маршрутизации по уведомлению
+
+- Browser run `52147608941` на коммите `d2ea0f1ce0b9906e474c152af38053b320b43384` завершился success. Лог содержит `PASS: notification tap routing rejects stale entry IDs and opens valid entries`, а также PASS нового теста приватности превью. Полный Browser smoke завершился без assertion failures.
+- Для `d2ea0f1`: Build preview APK `52147608934` — success; Validate `52147615888` — success. В Browser run browser-smoke job — success; deploy-pages ещё выполнялся при последней проверке.
+- Для коммита с исправлением маршрутизации `72c39fc`: Build preview APK `52147589678`, Build parallel-package screenshot APK `52147589688`, Build native screenshot permission APK `52147589716` и Validate `52147594075` — success. Browser run `52147589690` ещё выполнялся; отдельный регрессионный сценарий уже подтверждён в дочернем тестовом коммите `d2ea0f1`.
+- Для теста приватности `10ff551`: Build preview APK `52147230434` и Validate `52147236158` — success. Его самостоятельный Browser run `52147230425` ещё выполнялся, но тест приватности подтверждён Browser run `52147505389` на потомке `c60e57a` и повторно в Browser run `52147608941` на `d2ea0f1`.
+- Проверка маршрутизации покрывает WebView-обработку payload и выбор записи в IndexedDB. Она не доказывает, что Android wrapper корректно извлекает или очищает Intent extra; для этого нужны native source/decompiled implementation и устройство, которые в рамках этого этапа не использовались.
