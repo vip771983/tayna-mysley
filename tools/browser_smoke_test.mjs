@@ -1520,6 +1520,37 @@ try {
   await page.locator('[data-set-toggle="security"]').click();
   await page.locator("#set-body-security").waitFor({ state: "hidden", timeout: 10000 });
 
+  // The reminder test action must not silently swallow native bridge failures.
+  await page.locator('[data-set-toggle="reminders"]').click();
+  await page.locator("#set-body-reminders").waitFor({ state: "visible", timeout: 10000 });
+  await page.evaluate(() => {
+    window.__qaTestReminderBridgeOriginal = window.VedaBridge;
+    window.VedaBridge = { testReminder: () => { throw new Error("simulated native test reminder failure"); } };
+  });
+  await page.locator("#rem-test").click();
+  await page.waitForFunction(() =>
+    document.querySelector("#toast")?.textContent === "Не удалось отправить тестовое уведомление",
+    null, { timeout: 10000 });
+  await page.waitForFunction(() =>
+    document.querySelector("#toast")?.classList.contains("hidden"),
+    null, { timeout: 10000 });
+  await page.evaluate(() => {
+    window.VedaBridge.testReminder = () => false;
+  });
+  await page.locator("#rem-test").click();
+  await page.waitForFunction(() =>
+    document.querySelector("#toast")?.textContent === "Не удалось отправить тестовое уведомление" &&
+    !document.querySelector("#toast")?.classList.contains("hidden"),
+    null, { timeout: 10000 });
+  await page.evaluate(() => {
+    if (window.__qaTestReminderBridgeOriginal === undefined) delete window.VedaBridge;
+    else window.VedaBridge = window.__qaTestReminderBridgeOriginal;
+    delete window.__qaTestReminderBridgeOriginal;
+  });
+  await page.locator('[data-set-toggle="reminders"]').click();
+  await page.locator("#set-body-reminders").waitFor({ state: "hidden", timeout: 10000 });
+  console.log("PASS: failed test reminder bridge requests show an error");
+
   await page.locator('[data-set-toggle="about"]').click();
   await page.locator("#set-about").click();
   await page.locator("#about-overlay").waitFor({ state: "visible", timeout: 10000 });
