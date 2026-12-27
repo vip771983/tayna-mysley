@@ -8504,7 +8504,7 @@ function emojiImgHtml(emoji, cls) {
   }
   async function setReminderTime(value) {
     const v = String(value || "").slice(0, 5);
-    if (!/^\\d{2}:\\d{2}$/.test(v)) return;
+    if (!/^\d{2}:\d{2}$/.test(v)) return;
     const previous = cloneReminderSettings();
     REM.time = v;
     if (!await saveReminders()) REM = previous;
