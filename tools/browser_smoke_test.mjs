@@ -1699,12 +1699,14 @@ try {
   await page.locator('[data-backup-act="decrypt"]').click();
   await page.waitForFunction(() => /Расшифровываем/.test(
     document.querySelector("#backup-status")?.textContent || ""));
-  await page.waitForFunction(async () =>
-    Number(await window.VDB.Settings.get("lock_attempt_failures")) === 3,
+  await page.waitForFunction(() => window.__backupFailureResults.length === 3,
     null, { timeout: 10000 });
+  assert.equal(await page.evaluate(() => window.__backupFailureResults[2].failures), 3,
+    "wrong legacy recovery code must commit the third shared failure");
+  await page.waitForFunction(() => (document.querySelector("#backup-status")?.textContent || "").includes("Не подошёл пин/код"));
   assert.equal(await page.evaluate(async () =>
     Number(await window.VDB.Settings.get("lock_attempt_failures"))), 3,
-    "wrong legacy recovery code must increment the shared counter once");
+    "wrong legacy recovery code must leave the shared counter at three");
 
   await page.evaluate(async () => {
     await window.VDB.Settings.clearLockAttempts();
