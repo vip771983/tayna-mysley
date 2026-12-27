@@ -1743,15 +1743,20 @@ try {
   await page.evaluate(() => window.__backupDecryptEntered);
   await page.locator('[data-backup-act="decrypt"]').click();
   await page.evaluate(() => window.__releaseBackupDecrypt());
-  await page.waitForFunction(async () =>
-    Number(await window.VDB.Settings.get("lock_attempt_failures")) === 1,
+  // Observe the completed limiter transaction, not a transient IndexedDB read
+  // while the first decrypt promise and the ignored second submit are settling.
+  await page.waitForFunction(() => window.__backupFailureResults.length === 4,
     null, { timeout: 10000 });
+  await page.waitForFunction(() => (document.querySelector("#backup-status")?.textContent || "").includes("Не подошёл пин/код"));
   const parallelBackupState = await page.evaluate(async () => ({
     failures: Number(await window.VDB.Settings.get("lock_attempt_failures")),
+    observedFailures: window.__backupFailureResults.map(result => result.failures),
     unwrapCalls: window.__backupUnwrapCalls
   }));
+  assert.equal(parallelBackupState.observedFailures[3], 1,
+    "parallel encrypted-backup submits must commit exactly one failure transaction");
   assert.equal(parallelBackupState.failures, 1,
-    "parallel encrypted-backup submits must count as one credential attempt");
+    "parallel encrypted-backup submits must leave exactly one persisted credential attempt");
   assert.equal(parallelBackupState.unwrapCalls, 3,
     "the second parallel submit must not start another sequence of PIN/answer/code checks");
   await page.evaluate(() => {
