@@ -1693,8 +1693,7 @@ try {
     "wrong encrypted-backup secret answer must increment the same counter");
   // The transaction observer runs before backupDecrypt finally releases its in-page gate.
   // Wait for the terminal UI state before submitting the next independent credential.
-  await page.waitForFunction(() => /Не подошёл пин\\/код/.test(
-    document.querySelector("#backup-status")?.textContent || ""));
+  await page.waitForFunction(() => (document.querySelector("#backup-status")?.textContent || "").includes("Не подошёл пин/код"));
 
   await page.locator("#backup-pass").fill("ABCD-EFGH-JKLM-NPQR-STUV");
   await page.locator('[data-backup-act="decrypt"]').click();
