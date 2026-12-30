@@ -1,0 +1,92 @@
+name: Build parallel-package screenshot APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/theme-system-v1
+    paths:
+      - "tools/build_parallel_package_screenshot_apk.py"
+      - "tools/preflight_parallel_package_install.sh"
+      - "tools/build_screenshot_toggle_apk.py"
+      - "tools/patch_native_file_chooser.py"
+      - "tools/smali/**"
+      - "apk-unpacked/assets/index.html"
+      - "apk-unpacked/assets/js/app.js"
+      - "release/Tayna-mysley-0.95-server-fix2.apk"
+      - ".github/workflows/build-parallel-package-screenshot-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/theme-system-v1
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android APK toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool
+
+      - name: Validate builder syntax
+        run: |
+          python3 -m py_compile tools/build_parallel_package_screenshot_apk.py tools/build_screenshot_toggle_apk.py
+          bash -n tools/preflight_screenshot_toggle_update.sh
+          bash -n tools/preflight_parallel_package_install.sh
+
+      - name: Build unsigned isolated-package APK
+        run: python3 tools/build_parallel_package_screenshot_apk.py
+
+      - name: Verify package identity, FileProvider authority and native bridge
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="build/unsigned-parallel-screenshot-toggle.apk"
+          mkdir -p build/parallel-verify
+          apktool d -f "$APK" -o build/parallel-verify
+          BRIDGE='build/parallel-verify/smali/com/myslei/diary/MainActivity$VedaBridge.smali'
+          RUNNABLE='build/parallel-verify/smali/com/myslei/diary/MainActivity$ScreenshotFlagRunnable.smali'
+          grep -q 'getScreenshotAllowed()Z' "$BRIDGE"
+          grep -q 'setScreenshotAllowed(Z)Z' "$BRIDGE"
+          grep -q 'clearFlags(I)V' "$RUNNABLE"
+          grep -q 'addFlags(I)V' "$RUNNABLE"
+          grep -q 'allow_screenshots' "$BRIDGE"
+          PROVIDER='build/parallel-verify/smali/com/myslei/diary/ShareProvider.smali'
+          grep -Fq 'com.myslei.diary.parallel.share' "$PROVIDER"
+          if grep -Fq 'com.myslei.diary.share' "$PROVIDER"; then
+            echo "Old FileProvider authority remains in DEX" >&2
+            exit 1
+          fi
+          SCREENSHOT_AUDIT_APK="$APK" python3 tools/audit_screenshot_toggle_dex.py > build/parallel-screenshot-toggle-audit.txt
+          grep -q 'WINDOW_CLEARFLAGS' build/parallel-screenshot-toggle-audit.txt
+          grep -q 'WINDOW_ADDFLAGS' build/parallel-screenshot-toggle-audit.txt
+          python3 - "$APK" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              signatures = [n for n in apk.namelist()
+                            if n.upper().startswith("META-INF/") and
+                            n.upper().endswith((".RSA", ".DSA", ".EC", ".SF"))]
+              if signatures:
+                  raise SystemExit("Candidate unexpectedly contains v1 signature files: " + repr(signatures))
+          print("Unsigned ZIP packaging verified: no META-INF signature files.")
+          PY
+
+      - name: Upload unsigned parallel APK and audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: veda-diary-parallel-package-screenshot-toggle-unsigned
+          path: |
+            build/unsigned-parallel-screenshot-toggle.apk
+            build/parallel-screenshot-toggle-audit.txt
+          if-no-files-found: error
+          retention-days: 30

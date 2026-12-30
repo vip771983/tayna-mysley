@@ -1,0 +1,39 @@
+name: Validate theme catalog
+
+on:
+  pull_request:
+    paths:
+      - "apk-unpacked/assets/content/**"
+      - "apk-unpacked/assets/js/content-engine.js"
+      - "apk-unpacked/assets/css/content.css"
+      - "apk-unpacked/assets/css/style.css"
+      - "tools/validate_theme_catalog.py"
+      - "tools/audit_theme_contrast.py"
+      - "docs/PROJECT_HANDOFF.md"
+      - ".github/workflows/validate-theme-catalog.yml"
+  push:
+    branches:
+      - feature/theme-system-v1
+    paths:
+      - "apk-unpacked/assets/content/**"
+      - "apk-unpacked/assets/js/content-engine.js"
+      - "apk-unpacked/assets/css/content.css"
+      - "apk-unpacked/assets/css/style.css"
+      - "tools/validate_theme_catalog.py"
+      - "docs/PROJECT_HANDOFF.md"
+      - ".github/workflows/validate-theme-catalog.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Validate theme catalog and WebView registry
+        run: python3 tools/validate_theme_catalog.py
+      - name: Audit theme palette contrast
+        run: python3 tools/audit_theme_contrast.py

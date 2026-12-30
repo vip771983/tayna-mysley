@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1300" role="img" aria-label="Lavender hills at sunrise">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#bca9df"/><stop offset=".52" stop-color="#f0d9e8"/><stop offset="1" stop-color="#fff0d9"/></linearGradient>
+ <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fff5d5"/><stop offset="1" stop-color="#efc7b2"/></linearGradient>
+ <linearGradient id="hill1" x2="0" y2="1"><stop stop-color="#a88bc9"/><stop offset="1" stop-color="#806aa9"/></linearGradient>
+ <linearGradient id="hill2" x2="0" y2="1"><stop stop-color="#c5a6d0"/><stop offset="1" stop-color="#987eae"/></linearGradient>
+ <linearGradient id="hill3" x2="0" y2="1"><stop stop-color="#e0b8c9"/><stop offset="1" stop-color="#bd91b6"/></linearGradient>
+</defs>
+<rect width="720" height="1300" fill="url(#sky)"/>
+<circle cx="500" cy="370" r="118" fill="url(#sun)" opacity=".96"/>
+<path d="M0 620 Q160 500 310 620 T720 570 V1300 H0Z" fill="#b9a2d0" opacity=".56"/>
+<path d="M0 760 Q160 590 340 740 T720 650 V1300 H0Z" fill="url(#hill2)"/>
+<path d="M0 880 Q180 700 360 850 T720 790 V1300 H0Z" fill="url(#hill1)"/>
+<path d="M0 1030 Q170 870 350 990 T720 900 V1300 H0Z" fill="url(#hill3)"/>
+<g fill="#f9e9ef" opacity=".8"><circle cx="115" cy="190" r="5"/><circle cx="220" cy="280" r="3"/><circle cx="600" cy="160" r="4"/><circle cx="645" cy="500" r="3"/></g>
+<g fill="none" stroke="#f8e9f2" stroke-width="4" opacity=".5"><path d="M0 1110 Q170 970 340 1080 T720 1010"/><path d="M0 1180 Q180 1040 360 1150 T720 1080"/></g>
+<g fill="#f7e9ef" opacity=".85"><path d="M95 890 q22 -42 44 0 q-22 12 -44 0"/><path d="M560 760 q18 -34 36 0 q-18 10 -36 0"/><path d="M420 1050 q20 -38 40 0 q-20 10 -40 0"/></g>
+</svg>

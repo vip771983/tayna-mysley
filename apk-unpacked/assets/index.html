@@ -43,10 +43,8 @@
 
       <div class="auth-section">
         <div class="section-label">Войти через</div>
-        <button class="btn btn-oauth btn-tg" id="btn-tg-start"><span class="oauth-ico">✈️</span>Telegram</button>
         <button class="btn btn-oauth" id="btn-yandex"><span class="oauth-ico">Я</span>Яндекс ID</button>
       </div>
-      <p class="hint tg-hint" id="tg-hint">Нажмите — откроется Telegram с ботом «Тайна мыслей». Нажмите «Запустить» — и вход выполнится сам.</p>
     </div>
   </section>
 
@@ -145,6 +143,11 @@
         </span>
         <span class="qfeed-hide" id="qfeed-hide" role="button" aria-label="Скрыть до конца дня" title="Скрыть до конца дня">✕</span>
       </button>
+      <article class="question-feed hidden" id="question-feed-card" aria-label="Вопрос дня">
+        <div class="question-feed-top"><span id="question-feed-category">Вопрос дня</span><button type="button" id="question-feed-fav" aria-label="Добавить вопрос в избранное" aria-pressed="false">☆</button></div>
+        <div class="question-feed-text" id="question-feed-text">—</div>
+        <div class="question-feed-actions"><button type="button" class="question-open" id="question-feed-answer">Ответить</button><span class="question-feed-more">Все вопросы ›</span></div>
+      </article>
       <div id="feed-empty" class="empty hidden">
         <div class="empty-ico">📖</div>
         <p>Пока пусто.<br>Нажмите «+», чтобы записать первую мысль.</p>
@@ -373,6 +376,14 @@
             </span>
             <label class="switch"><input type="checkbox" id="set-bio"><span class="slider"></span></label>
           </div>
+          <div class="set-row set-row-plain" id="set-screenshot-row" style="display:none">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/visibility_off.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Разрешить скриншоты</span>
+              <span class="set-row-s">Снимает или включает запрет на снимки и запись экрана</span>
+            </span>
+            <label class="switch"><input type="checkbox" id="set-screenshot-allow"><span class="slider"></span></label>
+          </div>
           <div class="set-row set-row-plain">
             <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/visibility_off.png"></span>
             <span class="set-row-main">
@@ -380,6 +391,14 @@
               <span class="set-row-s">В напоминании не будет текста записи</span>
             </span>
             <label class="switch"><input type="checkbox" id="set-notif-hide"><span class="slider"></span></label>
+          </div>
+          <div class="set-row set-row-plain" id="set-screenshots-row">
+            <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/visibility_off.png"></span>
+            <span class="set-row-main">
+              <span class="set-row-t">Разрешить скриншоты</span>
+              <span class="set-row-s">Разрешить или запретить снимки экрана приложения</span>
+            </span>
+            <label class="switch"><input type="checkbox" id="set-screenshots-allow"><span class="slider"></span></label>
           </div>
           <button class="set-row" id="set-autolock-row">
             <span class="ico-mask set-row-ico" data-ico-mask data-mask="assets/ui/masks/lock.png"></span>
@@ -694,11 +713,33 @@
       <div class="seg-row" id="stats-seg">
         <button class="seg-btn active" data-days="7">7 дней</button>
         <button class="seg-btn" data-days="30">30 дней</button>
-        <button class="seg-btn" data-days="180">6 мес</button>
-        <button class="seg-btn" data-days="365">Год</button>
+        <button class="seg-btn" data-days="90">90 дней</button>
+        <button class="seg-btn" data-days="all">Всё время</button>
       </div>
       <div class="stats-summary" id="stats-summary">—</div>
+      <section class="stats-trends-card" aria-label="Динамика настроения">
+        <div class="stats-trends-heading">Динамика настроения по дням</div>
+        <div class="stats-trends-note" id="stats-trends-note">Показано преобладающее настроение за день. Нейтральные дни без выбранного настроения отмечены прочерком.</div>
+        <div class="stats-mood-timeline" id="stats-mood-timeline"></div>
+        <div class="stats-trends-heading stats-frequent-heading">Частые настроения за выбранный период</div>
+        <div class="stats-frequent-moods" id="stats-frequent-moods"></div>
+      </section>
       <div class="stats-chart" id="stats-chart"></div>
+      <section class="stats-mood-entries" id="stats-mood-entries" hidden aria-live="polite"></section>
+      <section class="stats-calendar-card" aria-label="Календарь активности">
+        <div class="stats-calendar-head">
+          <div class="stats-calendar-heading">Активность по дням</div>
+          <div class="stats-calendar-nav">
+            <button type="button" id="stats-calendar-prev" aria-label="Предыдущий месяц">‹</button>
+            <span id="stats-calendar-title"></span>
+            <button type="button" id="stats-calendar-next" aria-label="Следующий месяц">›</button>
+          </div>
+        </div>
+        <div class="stats-calendar-weekdays" aria-hidden="true"><span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span></div>
+        <div class="stats-calendar-grid" id="stats-calendar-grid"></div>
+        <div class="stats-calendar-legend"><span>Нет записей</span><i></i><i></i><i></i><i></i><span>Больше записей</span></div>
+        <div class="stats-day-entries" id="stats-day-entries"><div class="stats-day-empty">Выберите день, чтобы посмотреть записи.</div></div>
+      </section>
     </main>
   </section>
 
@@ -710,6 +751,15 @@
       <div class="topbar-spacer"></div>
     </header>
     <main class="achieve-wrap">
+      <section class="achieve-next" id="achieve-next" hidden>
+        <div class="achieve-next-kicker">Ближайшее достижение</div>
+        <div class="achieve-next-name" id="achieve-next-name"></div>
+        <div class="achieve-next-desc" id="achieve-next-desc"></div>
+        <div class="achieve-next-bottom">
+          <div class="achieve-next-track"><i id="achieve-next-fill" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></i></div>
+          <span id="achieve-next-count"></span>
+        </div>
+      </section>
       <div class="achieve-grid" id="achieve-grid"></div>
     </main>
   </section>
@@ -724,6 +774,31 @@
     <main class="tpl-wrap">
       <div class="tpl-note">Не знаете, что написать? Выберите шаблон — и начните с готовой заготовки.</div>
       <div class="tpl-list" id="tpl-list"></div>
+    </main>
+  </section>
+
+  <!-- ======================= v0.92: ВОПРОС ДНЯ + ИЗБРАННОЕ ======================= -->
+  <section id="screen-question" class="screen hidden">
+    <header class="topbar">
+      <button class="btn btn-ghost" id="btn-question-back">←</button>
+      <div class="app-title small">Вопросы для записи</div>
+      <div class="topbar-spacer"></div>
+    </header>
+    <main class="quote-wrap question-wrap">
+      <article class="quote-card question-card">
+        <div class="question-kicker" id="question-category">Вопрос дня</div>
+        <div class="quote-text" id="question-text">—</div>
+        <div class="quote-actions">
+          <button class="quote-btn" id="question-answer">Ответить</button>
+          <button class="quote-btn" id="question-template-answer">По шаблону</button>
+          <button class="quote-btn quote-star" id="question-fav" aria-pressed="false">☆ В избранное</button>
+        </div>
+      </article>
+      <div class="question-library-head">Подборка вопросов</div>
+      <div class="question-category-list" id="question-category-list"></div>
+      <div class="question-library-list" id="question-library-list"></div>
+      <div class="quote-fav-head"><b class="quote-fav-title">Избранные вопросы</b><span class="quote-fav-count" id="question-fav-count">0</span></div>
+      <div class="question-fav-list" id="question-fav-list"></div>
     </main>
   </section>
 
@@ -1064,6 +1139,18 @@
            высота 60dp, один ряд иконок, активная подсвечена). Третья кнопка — ЗВЁЗДОЧКА = СТИКЕРЫ.
            Порядок их набора: фон · эмодзи · стикер · фото · шрифт · список · метка · файл · голос · рисование · беречь глаза.
            Класс .tools-row оставлен для совместимости со старыми проверками. -->
+      <!-- v0.84 (ТЗ 28.09, п.1): ПАНЕЛЬ ЗАПИСИ ГОЛОСА. Раньше счётчик #voice-timer лежал ВНУТРИ
+           прокручиваемой панели #media-actions (11 кнопок на 390px) — уезжал за экран,
+           и Алексей не видел, идёт ли запись. Теперь это отдельный блок НАД панелью:
+           пульсирующий индикатор · «Идёт запись…» · секунды · «Стоп» · отмена. -->
+      <div class="voice-rec hidden" id="voice-rec" role="status" aria-live="polite">
+        <span class="vr-dot" aria-hidden="true"></span>
+        <span class="vr-lbl" id="voice-rec-lbl">Идёт запись…</span>
+        <span class="voice-timer" id="voice-timer">🔴 0:00</span>
+        <button class="vr-btn stop" id="voice-stop" type="button">Стоп</button>
+        <button class="vr-btn cancel" id="voice-cancel" type="button" title="Отмена записи" aria-label="Отмена записи">✕</button>
+      </div>
+
       <div class="tools-row media-actions" id="media-actions">
         <button class="tool-btn" id="btn-tp-bg" title="Фон"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/palette.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-theme.png" alt="🖼" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
         <button class="tool-btn" id="btn-tp-emoji" title="Эмодзи"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/emoji_emotions.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-ai.png" alt="😊" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
@@ -1077,18 +1164,6 @@
         <button class="tool-btn" id="btn-draw" title="Рисование"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/edit.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-theme.png" alt="✏️" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
         <button class="tool-btn" id="btn-tp-eye" title="Беречь глаза"><span class="ico-mask" data-ico-mask data-mask="assets/ui/masks/visibility.png"><img class="media-ico tool-ico" data-asset="assets/ui/icon-help.png" alt="👁" onerror="this.replaceWith(document.createTextNode(this.alt))"></span></button>
         <input type="file" id="photo-input" accept="image/*" multiple hidden>
-      </div>
-
-      <!-- v0.84 (ТЗ 28.09, п.1): ПАНЕЛЬ ЗАПИСИ ГОЛОСА. Раньше счётчик #voice-timer лежал ВНУТРИ
-           прокручиваемой панели #media-actions (11 кнопок на 390px) — уезжал за экран,
-           и Алексей не видел, идёт ли запись. Теперь это отдельный блок НАД панелью:
-           пульсирующий индикатор · «Идёт запись…» · секунды · «Стоп» · отмена. -->
-      <div class="voice-rec hidden" id="voice-rec" role="status" aria-live="polite">
-        <span class="vr-dot" aria-hidden="true"></span>
-        <span class="vr-lbl" id="voice-rec-lbl">Идёт запись…</span>
-        <span class="voice-timer" id="voice-timer">🔴 0:00</span>
-        <button class="vr-btn stop" id="voice-stop" type="button">Стоп</button>
-        <button class="vr-btn cancel" id="voice-cancel" type="button" title="Отмена записи" aria-label="Отмена записи">✕</button>
       </div>
 
       <!-- v0.63 (п.3): ПАНЕЛЬ СТИКЕРОВ (их action_sticker_layout): паки + сетка стикеров пака.
@@ -1286,6 +1361,8 @@
              autocomplete="off" placeholder="Пин: 4–6 цифр" hidden>
       <!-- п.2 (v0.62): секретный вопрос вместо кода восстановления -->
       <div class="lock-qs hidden" id="lock-pop-qs"></div>
+      <input type="text" id="lock-pop-custom-question" class="lock-pin lock-custom-question" maxlength="100"
+             autocomplete="off" autocapitalize="sentences" placeholder="Или напишите свой вопрос (4–100 символов)" hidden>
       <div class="lock-qline hidden" id="lock-pop-qline">Вопрос: <b id="lock-pop-q">—</b></div>
       <input type="password" id="lock-pop-answer" class="lock-pin lock-answer" maxlength="60" autocomplete="off"
              autocapitalize="off" spellcheck="false" placeholder="Ответ на секретный вопрос" hidden>
@@ -1340,7 +1417,7 @@
         <button class="btn btn-ghost" id="backup-do-import">Восстановить из файла</button>
         <button class="btn btn-ghost" id="backup-close">Закрыть</button>
       </div>
-      <input type="file" id="backup-file" accept=".json,application/json" hidden>
+      <input type="file" id="backup-file" accept="*/*" hidden>
     </div>
   </div>
 
@@ -1380,6 +1457,7 @@
   <script>window.VEDA_API_BASE = "https://nipiromukef.beget.app/diary";</script>
   <script src="js/db.js"></script>
   <script src="js/api.js"></script>
+  <script src="js/preview-mode.js"></script>
   <!-- v0.86 (Этап B, п.3–5): ЧИСТОЕ ЯДРО тегов/поиска/сортировки — грузится ДО app.js
        (окно.MindLogTags: normalizeTag/tagKey/entryHashtags/allTags/hotTags/addTag/
        removeTag/renameTag/filterEntries/sortEntries/countPinned). -->

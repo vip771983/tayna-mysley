@@ -1,0 +1,70 @@
+name: Build preview APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/theme-system-v1
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout theme branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/theme-system-v1
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Locate preinstalled Android build tools
+        id: sdk
+        shell: bash
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          APK_SIGNER="$(find "$SDK_ROOT/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1)"
+          if [ -z "$APK_SIGNER" ]; then
+            APK_SIGNER="$(find /usr/local /opt -type f -path '*/build-tools/*/apksigner' 2>/dev/null | sort -V | tail -n 1)"
+          fi
+          test -n "$APK_SIGNER" || { echo "apksigner not found on runner"; exit 1; }
+          echo "apksigner=$APK_SIGNER" >> "$GITHUB_OUTPUT"
+
+      - name: Audit native WebView file chooser DEX
+        run: python3 tools/audit_native_file_chooser.py
+
+      - name: Assemble APK with updated WebView assets
+        run: python3 tools/build_preview_apk.py
+
+      - name: Create temporary test signing key
+        run: |
+          keytool -genkeypair -v \
+            -keystore preview-test.keystore \
+            -storepass preview123 -keypass preview123 \
+            -alias preview -keyalg RSA -keysize 2048 -validity 3650 \
+            -dname "CN=Veda Diary Preview, OU=QA, O=Local Build, L=Helsinki, ST=Uusimaa, C=FI"
+
+      - name: Sign and verify APK
+        shell: bash
+        run: |
+          "${{ steps.sdk.outputs.apksigner }}" sign \
+            --ks preview-test.keystore --ks-key-alias preview \
+            --ks-pass pass:preview123 --key-pass pass:preview123 \
+            --out release/Tayna-mysley-preview-sapphire-night.apk \
+            build/unsigned-preview.apk
+          "${{ steps.sdk.outputs.apksigner }}" verify --verbose --print-certs \
+            release/Tayna-mysley-preview-sapphire-night.apk
+
+      - name: Upload preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: tayna-mysley-preview-sapphire-night
+          path: release/Tayna-mysley-preview-sapphire-night.apk
+          if-no-files-found: error
+          retention-days: 14

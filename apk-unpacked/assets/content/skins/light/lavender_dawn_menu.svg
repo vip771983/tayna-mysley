@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 960" role="img" aria-label="Lavender dawn over rolling hills">
+<defs>
+ <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#b9a6d8"/><stop offset=".55" stop-color="#f0dce9"/><stop offset="1" stop-color="#fcebdc"/></linearGradient>
+ <linearGradient id="h1" x2="0" y2="1"><stop stop-color="#c6acd5"/><stop offset="1" stop-color="#9278b2"/></linearGradient>
+ <linearGradient id="h2" x2="0" y2="1"><stop stop-color="#aa91c9"/><stop offset="1" stop-color="#755f9d"/></linearGradient>
+</defs>
+<rect width="1400" height="960" fill="url(#sky)"/>
+<circle cx="1050" cy="280" r="155" fill="#fff0d4" opacity=".88"/>
+<path d="M0 480 Q250 300 500 470 T1000 420 T1400 450 V960 H0Z" fill="#d7bdd7" opacity=".8"/>
+<path d="M0 620 Q260 390 520 600 T1050 540 T1400 590 V960 H0Z" fill="url(#h1)"/>
+<path d="M0 760 Q260 550 560 730 T1100 680 T1400 720 V960 H0Z" fill="url(#h2)"/>
+<path d="M0 850 Q280 690 600 830 T1120 800 T1400 820 V960 H0Z" fill="#e1bdce"/>
+<g fill="#f8eaf0" opacity=".8"><circle cx="210" cy="190" r="5"/><circle cx="430" cy="250" r="4"/><circle cx="760" cy="150" r="5"/><circle cx="1260" cy="500" r="4"/></g>
+<g fill="none" stroke="#f7e9f1" stroke-width="5" opacity=".55"><path d="M0 830 Q300 690 600 810 T1200 780 T1400 790"/></g>
+</svg>

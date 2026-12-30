@@ -1,0 +1,78 @@
+name: Build native screenshot permission APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/theme-system-v1
+    paths:
+      - "tools/build_screenshot_toggle_apk.py"
+      - "tools/preflight_screenshot_toggle_update.sh"
+      - "tools/sign_screenshot_toggle_with_serverfix2_key.sh"
+      - "tools/verify_release_keystore.sh"
+      - "tools/smali/**"
+      - "apk-unpacked/assets/index.html"
+      - "apk-unpacked/assets/js/app.js"
+      - "release/Tayna-mysley-0.95.apk"
+      - ".github/workflows/build-screenshot-toggle-apk.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/theme-system-v1
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install APK toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool
+
+      - name: Validate read-only device preflight script syntax
+        run: |
+          bash -n tools/sign_screenshot_toggle_with_serverfix2_key.sh
+          bash -n tools/preflight_screenshot_toggle_update.sh
+          bash -n tools/verify_release_keystore.sh
+
+      - name: Build unsigned APK with native screenshot bridge
+        run: |
+          python3 tools/build_screenshot_toggle_apk.py
+
+      - name: Verify rebuilt DEX and native bridge
+        shell: bash
+        run: |
+          mkdir -p build/verify-smali
+          apktool d -f build/unsigned-screenshot-toggle.apk -o build/verify-smali
+          BRIDGE="build/verify-smali/smali/com/myslei/diary/MainActivity\$VedaBridge.smali"
+          RUNNABLE="build/verify-smali/smali/com/myslei/diary/MainActivity\$ScreenshotFlagRunnable.smali"
+          MAIN="build/verify-smali/smali/com/myslei/diary/MainActivity.smali"
+          grep -q 'getScreenshotAllowed()Z' "$BRIDGE"
+          grep -q 'setScreenshotAllowed(Z)Z' "$BRIDGE"
+          grep -q 'FLAG_SECURE' "$MAIN" || grep -q '0x2000' "$MAIN"
+          grep -q 'clearFlags(I)V' "$RUNNABLE"
+          grep -q 'addFlags(I)V' "$RUNNABLE"
+          SCREENSHOT_AUDIT_APK="build/unsigned-screenshot-toggle.apk" python3 tools/audit_screenshot_toggle_dex.py > build/native-screenshot-toggle-audit.txt
+          grep -q 'WINDOW_CLEARFLAGS' build/native-screenshot-toggle-audit.txt
+          grep -q 'WINDOW_ADDFLAGS' build/native-screenshot-toggle-audit.txt
+          grep -q 'getScreenshotAllowed' build/native-screenshot-toggle-audit.txt
+          grep -q 'setScreenshotAllowed' build/native-screenshot-toggle-audit.txt
+
+      - name: Upload unsigned APK and audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: veda-diary-native-screenshot-toggle-unsigned
+          path: |
+            build/unsigned-screenshot-toggle.apk
+            build/native-screenshot-toggle-audit.txt
+          if-no-files-found: error
+          retention-days: 30

@@ -99,7 +99,23 @@ function luminance(hex) {
 }
 
 function contrastText(hex, dark = '#1b1b1f', light = '#ffffff') {
-  return luminance(hex) > 0.62 ? dark : light;
+  // Выбираем цвет текста по фактическому WCAG-контрасту, а не по порогу
+  // усреднённой яркости: насыщенные синие/красные оттенки иначе ошибочно
+  // получают белый текст с недостаточной читаемостью.
+  const rgb = hexToRgb(hex);
+  if (!rgb) return light;
+  const channel = (v) => {
+    const x = v / 255;
+    return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+  };
+  const bg = 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+  const score = (candidate) => {
+    const c = hexToRgb(candidate);
+    if (!c) return 0;
+    const lum = 0.2126 * channel(c[0]) + 0.7152 * channel(c[1]) + 0.0722 * channel(c[2]);
+    return (Math.max(bg, lum) + 0.05) / (Math.min(bg, lum) + 0.05);
+  };
+  return score(dark) >= score(light) ? dark : light;
 }
 
 function hashStr(str) {
@@ -1332,10 +1348,16 @@ class FilterEngine {
   const RESET_VARS = ['--bg', '--bg-soft', '--card', '--card-border', '--text', '--text-dim', '--accent-1', '--accent-2', '--grad', '--content-font', '--ico',
     // v0.55: семантика скина (см. skinVars) — тоже снимаем при сбросе,
     // иначе после «Сбросить» цвета текста на плашках/тени остались бы от скина
-    '--ico-active', '--on-primary', '--on-accent', '--on-fab', '--on-image', '--on-image-dark',
+    '--ico-active', '--on-primary', '--on-accent', '--on-fab', '--on-image', '--on-image-dark', '--on-accent-dark',
     '--shadow', '--shadow-soft', '--danger', '--danger-soft', '--ok', '--ok-strong',
     '--grad-rose', '--grad-violet', '--shadow-btn-rose', '--shadow-btn-violet', '--shadow-fab',
-    '--fab-ring', '--vb-wave', '--vb-dur', '--vb-del'];
+    '--fab-ring', '--vb-wave', '--vb-dur', '--vb-del',
+    // Сброс должен очищать также переменные арт-шапки и баннера серии,
+    // которые выставляются skinVars(); иначе после снятия скина они остаются окрашенными.
+    '--hero-a', '--hero-b', '--hero-ink',
+    '--chall-grad', '--chall-border', '--chall-text', '--chall-text-soft',
+    '--chall-dot-done', '--chall-dot-todo', '--chall-dot-next',
+    '--chall-emb-bg', '--chall-card-line'];
 
   /** Зеркало скина в localStorage (v0.55): IndexedDB асинхронен, а тема нужна ДО первого
    *  рендера (никакого мигания старой темы при запуске, в т.ч. в APK на file://).
@@ -1414,8 +1436,24 @@ class FilterEngine {
     // v0.85: флаг PRO из IndexedDB (демо-биллинг) → класс на <body> снимает замки/бейджи PRO
     const proSaved = !!(await settingsGet(PRO_SETTING));
     await proLoad();                       // v0.85: план/триал/бессрочность/автопродление из IndexedDB
-    if (proSaved) { app.state.pro = true; try { document.body.classList.add('pro'); document.documentElement.dataset.pro = '1'; } catch (e) { /* ignore */ } }
-    await proRecompute({ silent: true });   // истёкшие триал/подписка выключаются сразу при старте
+    // Не доверяем локальному флагу PRO: старые версии могли записать его после имитации покупки.
+    // Разрешаем только действующий trial или активацию по коду с серверным подтверждением/в офлайн-грейсе.
+    const proSource = await settingsGet(PRO_SOURCE_SETTING);
+    const codeServerOk = !!(await settingsGet(PRO_CODE_SERVER_SETTING));
+    const codeGraceLeft = proSource === 'code' ? await proCodeGraceLeft() : 0;
+    const validTrial = !!(app.dom.proTrial && app.dom.proTrialStart && app.dom.proExpires
+      && proDaysLeft(app.dom.proExpires) > 0);
+    const validCode = proSource === 'code' && (codeServerOk || (codeGraceLeft !== null && codeGraceLeft > 0))
+      && (app.dom.proForever || (app.dom.proExpires && proDaysLeft(app.dom.proExpires) > 0));
+    if (proSaved && (validTrial || validCode)) {
+      app.state.pro = true;
+      try { document.body.classList.add('pro'); document.documentElement.dataset.pro = '1'; } catch (e) { /* ignore */ }
+    } else {
+      app.state.pro = false;
+      try { document.body.classList.remove('pro'); document.documentElement.dataset.pro = '0'; } catch (e) { /* ignore */ }
+      if (proSaved) await settingsSet(PRO_SETTING, false);
+    }
+    await proRecompute({ silent: true });   // истёкшие/неподтверждённые доступы не активируются при старте
     if (saved.skin && app.engine.catalogs.skins && app.engine.catalogs.skins.byId && app.engine.catalogs.skins.byId.has(saved.skin)) { applySkin(saved.skin, { silent: true }); }
     if (saved.background) applyBackground(saved.background, { silent: true });
     if (saved.font) applyFont(saved.font, { silent: true });
@@ -1508,6 +1546,7 @@ class FilterEngine {
   function applySkin(identify, opts = {}) {
     const item = app.engine && app.engine.catalogs.skins.get(identify);
     if (!item) return null;
+    const previousSkin = app.state.skin || null;
     const p = skinPalette(item);
     const vars = skinVars(p);
     setVars(document.documentElement, vars);
@@ -1517,7 +1556,11 @@ class FilterEngine {
     app.state.skin = identify;
     applyCover(identify);          // v0.54: обложка скина — в hero дневника и в шапку меню
     // v0.55: приложение перерисовывает фон ленты/меню под скин (app.js слушает событие)
-    try { window.dispatchEvent(new CustomEvent('mindlog-skin-change', { detail: { identify, light: p.light } })); } catch (e) {}
+    try {
+      window.dispatchEvent(new CustomEvent('mindlog-skin-change', {
+        detail: { identify, light: p.light, userInitiated: !opts.silent, changed: previousSkin !== identify }
+      }));
+    } catch (e) {}
     if (!opts.silent) { toast(`Скин «${prettifyName(identify)}» применён`); persist(); markSelected(); }
     return p;
   }
@@ -1528,6 +1571,10 @@ class FilterEngine {
    *  (aspect-ratio = naturalWidth/naturalHeight). Ни cover, ни 100% 100%, ни фикс. высоты. */
   async function applyCover(identify) {
     if (!identify) { clearCover(); return null; }
+    const selected = app.engine && app.engine.catalogs.skins.get(identify);
+    // Palette-only themes deliberately have no artwork asset; do not request a
+    // non-existent remote/local image or leave a broken cover in the diary.
+    if (selected && selected.raw && selected.raw.noCover) { clearCover(); return null; }
     let url = null;
     let group = 'hot';
     try {
@@ -1712,6 +1759,18 @@ class FilterEngine {
   }
 
   async function imageForSkin(identify, group, variant) {
+    // Lavender Dawn ships a complete local SVG set; use it for all image slots
+    // without requiring a remote catalogue or raster conversion.
+    if (identify === 'lavender_dawn') {
+      const file = variant === 'tile' ? 'lavender_dawn_tile.svg'
+        : (variant === 'menu' ? 'lavender_dawn_menu.svg' : 'lavender_dawn_art.svg');
+      return app.loader.baseAsset(`${CONTENT_BASE}skins/light/${file}`);
+    }
+    if (identify === 'art_deco_city') {
+      const file = variant === 'tile' ? 'art_deco_city_tile.svg'
+        : (variant === 'menu' ? 'art_deco_city_menu.svg' : 'art_deco_city_art.svg');
+      return app.loader.baseAsset(`${CONTENT_BASE}skins/dark/${file}`);
+    }
     const suffix = variant === 'tile' ? '_tile' : (variant === 'menu' ? '_menu' : '');
     const name = identify + suffix;
     if (isInBase('skins', identify)) {
@@ -2070,8 +2129,14 @@ class FilterEngine {
   function setSkinVars(node, p) {
     node.style.setProperty('--skin-bg', p.bg);
     node.style.setProperty('--skin-card', p.card);
+    node.style.setProperty('--skin-dialog', p.dialog);
     node.style.setProperty('--skin-accent', p.primary);
     node.style.setProperty('--skin-accent-2', p.assist);
+    node.style.setProperty('--skin-accent-alt', p.vipContinueStart || p.primary);
+    node.style.setProperty('--skin-accent-alt-2', p.vipContinueEnd || p.assist || p.primary);
+    node.style.setProperty('--skin-card-line', withAlpha(p.primary, p.light ? 0.18 : 0.28));
+    node.style.setProperty('--skin-vip', p.vipStart || p.primary);
+    node.style.setProperty('--skin-vip-end', p.vipEnd || p.card);
     node.style.setProperty('--skin-text', p.text);
   }
 
@@ -2081,9 +2146,20 @@ class FilterEngine {
    *  v0.67: ОДИН и тот же макет для плитки в сетке и для полноэкранной страницы карусели
    *  (в карусели он просто крупнее — масштаб задаётся размером шрифта, размеры внутри в em). */
   function buildScreenMock(p, opts = {}) {
-    const mock = el('div', { class: 'tprev' });
+    const mock = el('div', { class: 'tprev' + (opts.name === 'sapphire_night' ? ' tprev-sapphire' : '') });
     const head = el('div', { class: 'tprev-head' });
     let coverImg = null;
+    if (opts.cover === false) {
+      // Palette-only themes still get a deliberate visual header instead of an empty cover slot.
+      head.style.background = `linear-gradient(135deg, ${p.primary}, ${p.assist || p.primary} 58%, ${p.bg})`;
+      if (opts.name === 'sapphire_night') head.dataset.skinArtwork = 'sapphire-night';
+      if (opts.name === 'autumn') head.dataset.skinArtwork = 'autumn';
+      if (opts.name === 'aurora') head.dataset.skinArtwork = 'aurora';
+      if (opts.name === 'moon') head.dataset.skinArtwork = 'moon';
+      if (opts.name === 'fairy') head.dataset.skinArtwork = 'fairy';
+      if (opts.name === 'ginkgo') head.dataset.skinArtwork = 'ginkgo';
+      if (opts.name === 'lavender_dawn') head.dataset.skinArtwork = 'lavender-dawn';
+    }
     if (opts.cover !== false) {
       coverImg = el('img', { class: 'ct-thumb tprev-cover', loading: 'lazy', alt: '' });
       coverImg.src = app.assets.placeholder(prettifyName(opts.name || ''), { colors: [p.primary, p.bg], w: 200, h: 260 });
@@ -2121,7 +2197,8 @@ class FilterEngine {
       const tile = el('div', { class: 'ct-tile portrait', dataset: { skinId: item.identify }, title: prettifyName(item.identify) });
       const p = skinPalette(item);
       setSkinVars(tile, p);
-      const built = buildScreenMock(p, { name: item.identify });
+      const hasCover = !(item.raw && item.raw.noCover);
+      const built = buildScreenMock(p, { name: item.identify, cover: hasCover });
       tile.append(built.mock);
       // v0.85: с активным PRO бейджи PRO снимаются («Свободный»), без PRO премиум-тема
       // не применяется, а открывает экран «Перейти на Про» (ТЗ 28.09)
@@ -2136,7 +2213,7 @@ class FilterEngine {
       });
       grid.append(tile);
       // v0.68: сначала пробуем отдельный рисунок превью (36:65), если его нет — основной
-      imageForSkin(item.identify, group.identify, 'tile').then((url) => {
+      if (hasCover) imageForSkin(item.identify, group.identify, 'tile').then((url) => {
         if (!url || !built.coverImg) return;
         const img = built.coverImg;
         img.onerror = () => {
@@ -2260,7 +2337,8 @@ class FilterEngine {
     const p = skinPalette(item);
     const page = el('div', { class: 'pv-page', dataset: { skinId: id } });
     setSkinVars(page, p);
-    const built = buildScreenMock(p, { name: id });
+    const hasCover = !(item && item.raw && item.raw.noCover);
+    const built = buildScreenMock(p, { name: id, cover: hasCover });
     const phone = el('div', { class: 'pv-phone' });
     phone.append(built.mock);
     page.append(phone);
@@ -2275,6 +2353,8 @@ class FilterEngine {
     const page = st.pages[i];
     if (!page || page.dataset.imgLoaded) return;
     page.dataset.imgLoaded = '1';
+    const skin = app.engine.catalogs.skins.get(st.items[i]);
+    if (skin && skin.raw && skin.raw.noCover) return;
     imageForSkin(st.items[i], st.group, 'tile').then((url) => {
       if (!url || !page.__cover) return;
       const img = page.__cover;
@@ -2578,7 +2658,7 @@ class FilterEngine {
             let got = 0;
             btn.textContent = '0/' + ids.length;
             for (const sid of ids) {
-              try { const u = await app.loader.remoteAsset(`assets/stickers/${pack.identify}/${sid}.webp`); if (u) got++; } catch (e) { /* нет арта — считаем попытку */ }
+              try { const u = await stickerAsset(pack.identify, sid); if (u) got++; } catch (e) { /* нет арта — считаем попытку */ }
               btn.textContent = (Number(btn.textContent.split('/')[0]) + 1) + '/' + ids.length;
             }
             delete btn.dataset.busy;
@@ -3012,7 +3092,7 @@ class FilterEngine {
     return proState();
   }
   /** Пересчёт статуса: вызывается при старте приложения и при каждом открытии Про-экрана.
-   *  Истёкший триал/подписка без автопродления выключаются, причина сохраняется для экрана продажи. */
+   *  Истёкший триал/подписка выключаются; новый период может подтвердить только платёжный сервис. */
   async function proRecompute(opts = {}) {
     const st = proState();
     if (!st.pro) {
@@ -3030,13 +3110,7 @@ class FilterEngine {
       return proStatus;
     }
     if (left > 0) { proStatus = 'sub'; return proStatus; }
-    if (st.autorenew && st.plan && PRO_PLAN_DAYS[st.plan]) {
-      // TODO(RuStore): здесь будет ответ биллинга о продлении; локально имитируем следующий период
-      app.dom.proExpires = proAddDays(PRO_PLAN_DAYS[st.plan], new Date(st.until + 'T00:00:00').getTime());
-      await settingsSet(PRO_UNTIL_SETTING, app.dom.proExpires);
-      proStatus = 'sub';
-      return proStatus;
-    }
+    // Не продлеваем доступ локально: следующий период должен подтвердить платёжный сервис.
     await proTurnOff({ reason: 'sub_ended', silent: opts.silent });
     return proStatus;
   }
@@ -3057,15 +3131,15 @@ class FilterEngine {
   /** Главная строка CTA: триал доступен только один раз. */
   function proCtaText() {
     const trialUsed = !!(app.dom.proTrialStart);
-    return trialUsed ? 'Оформить подписку ›' : 'Начать пробный период ›';
+    return trialUsed ? 'Получить код PRO ›' : 'Начать пробный период ›';
   }
-  /** Подпись под CTA — от тарифа и статуса. */
+  /** Подпись под CTA — без обещания неподключённой оплаты. */
   function proCtaSub(plan) {
     const trialUsed = !!(app.dom.proTrialStart);
-    if (!trialUsed) return `${PRO_TRIAL_DAYS} дня бесплатного пробного периода, затем ` + proPlanSub(plan).replace(/^затем /, '');
-    if (proStatus === 'trial_ended') return 'Пробный период закончился — оформите подписку';
-    if (proStatus === 'sub_ended') return 'Подписка закончилась — оформите заново';
-    return proPlanSub(plan);
+    if (!trialUsed) return `${PRO_TRIAL_DAYS} дня бесплатного пробного периода, затем оформление выбранного тарифа через бота и активация кода.`;
+    if (proStatus === 'trial_ended') return 'Пробный период закончился — получите код в боте и активируйте его здесь';
+    if (proStatus === 'sub_ended') return 'Доступ закончился — получите новый код в боте';
+    return 'После пробного периода получите код выбранного тарифа в боте.';
   }
 
   function buildProOverlay() {
@@ -3460,9 +3534,7 @@ class FilterEngine {
     }
 
     body.append(el('div', { class: 'pro-note' },
-      'Оплата через RuStore. Подписка продлевается автоматически, отменить можно в любой момент в RuStore → «Подписки». '
-      + `Пробный период ${PRO_TRIAL_DAYS} дня, списание — по выбранному тарифу. `
-      + '(TODO: биллинг RuStore в 0.85 не подключён — оплата имитируется локально.)'));
+      `Пробный период — ${PRO_TRIAL_DAYS} дня. Для оформления выбранного тарифа получите заказ в боте, завершите оплату там и активируйте выданный код на этом экране. Встроенная оплата RuStore пока не подключена.`));
 
     body.append(el('div', { class: 'pro-links' }, [
       el('button', { class: 'pro-link', id: 'pro-terms', onclick: () => toast('Условия использования — откроются на сайте (TODO)') }, 'Условия'),
@@ -3519,59 +3591,60 @@ class FilterEngine {
     return proStatus;
   }
 
-  /** Точка подключения биллинга RuStore. TODO: подключить RuStore Pay SDK (BillingClient),
-   *  пробный период — через их `purchaseWithTrial`. Пока (ТЗ 08:40, п.3) локально имитируем успех:
-   *  месячный/годовой → PRO до +30/+365 дней, «навсегда» → бессрочно. Рекламных/платёжных SDK нет. */
+  /** Защита от фиктивной покупки: PRO выдаётся только после подтверждения заказа сервером
+   *  (proOrderCheck) или валидного промокода. Платёжный SDK пока не подключён. */
   async function proBillPurchase(planId) {
     const plan = PRO_PLANS.find((p) => p.id === planId) || PRO_PLANS.find((p) => p.id === proPlanId) || PRO_PLANS[0];
-    proError = '';
-    // --- TODO(RuStore): здесь вызов оплаты, ответ — это «успех»
-    const forever = plan.id === 'forever';
-    await setPro(true, {
-      plan: plan.id, trial: false, forever,
-      until: forever ? null : proAddDays(PRO_PLAN_DAYS[plan.id] || 365),
-      autorenew: !forever, silent: true,
-    });
-    await proRecompute({ silent: true });
-    settingsSet(PRO_PLAN_SETTING, plan.id);
     proPlanId = plan.id;
-    toast(forever ? 'Оплата прошла (имитация): PRO навсегда' : `Оплата прошла (имитация): ${plan.title} — PRO на ${PRO_PLAN_DAYS[plan.id]} дн.`);
-    renderPro(app.dom.proBody);
+    proError = 'Оплата внутри приложения пока не подключена. Получите код выбранного тарифа через бота и активируйте его здесь.';
+    toast('Покупка пока доступна через бота и промокод');
+    if (app.dom.proBody) renderPro(app.dom.proBody);
     return proStatus;
   }
 
   /** ТЗ 08:40, п.8: тестовое включение/выключение PRO одной ссылкой (без роста высоты экрана). */
   async function proDemoToggle() {
-    if (proIsPro()) {
-      await proTurnOff({});
-      toast('Демо: PRO выключен');
-    } else {
-      await proBillPurchase(proPlanId);   // имитация оплаты выбранного тарифа
-      toast('Демо: PRO включён (' + proStatusText().title.toLowerCase() + ')');
-    }
+    // Только визуальный dev-переключатель: не пишет PRO_SETTING/receipt и не меняет право доступа.
+    const enabled = !proIsPro();
+    app.state.pro = enabled;
+    try {
+      document.body.classList.toggle('pro', enabled);
+      document.documentElement.dataset.pro = enabled ? '1' : '0';
+    } catch (e) { /* ignore */ }
+    toast(enabled ? 'Демо: PRO включён до перезагрузки' : 'Демо: PRO выключен');
     renderPro(app.dom.proBody);
     return proState();
   }
 
-  /** CTA: пока триал не использован — старт триала, иначе покупка выбранного тарифа. */
+  /** CTA: сначала пробный период, после него — реальный заказ через бота. */
   async function proCtaAction() {
     if (!app.dom.proTrialStart) return startProTrial();
-    return proBillPurchase(proPlanId);
+    return proGetCode();
   }
 
   /** «Восстановить»: поднимаем состояние из сохранённых ключей (ТЗ 08:40, п.5). */
   async function proRestore() {
     await proLoad();
     let st = proState();
-    // если локально PRO выключен, но «чек» покупки есть и ещё действует — восстанавливаем (ТЗ 08:40, п.5)
+    // Локальный receipt не доказывает оплату: в старых версиях он создавался и при fake purchase.
+    // Восстанавливаем trial по его датам, а платный доступ — только по подтверждённому коду.
     if (!st.pro) {
       let rec = null;
       try { const raw = await settingsGet(PRO_RECEIPT_SETTING); rec = raw ? (typeof raw === 'string' ? JSON.parse(raw) : raw) : null; } catch (e) { rec = null; }
-      if (rec && (rec.forever || (rec.until && proDaysLeft(rec.until) > 0))) {
-        await setPro(true, { plan: rec.plan, until: rec.until, forever: !!rec.forever, trial: !!rec.trial,
-                             trialStart: rec.trialStart, autorenew: rec.autorenew !== false, silent: true });
+      const source = await settingsGet(PRO_SOURCE_SETTING);
+      const serverOk = !!(await settingsGet(PRO_CODE_SERVER_SETTING));
+      const graceLeft = source === 'code' ? await proCodeGraceLeft() : 0;
+      const receiptActive = !!(rec && (rec.forever || (rec.until && proDaysLeft(rec.until) > 0)));
+      const trialReceipt = receiptActive && !!rec.trial && !!rec.trialStart
+        && !!rec.until && proDaysLeft(rec.until) > 0;
+      const verifiedCodeReceipt = receiptActive && source === 'code'
+        && (serverOk || (graceLeft !== null && graceLeft > 0));
+      if (trialReceipt || verifiedCodeReceipt) {
+        await setPro(true, { plan: rec.plan, until: rec.until, forever: !!rec.forever,
+          trial: !!trialReceipt, trialStart: trialReceipt ? rec.trialStart : null,
+          autorenew: false, silent: true });
         st = proState();
-        toast('Покупка восстановлена');
+        toast(trialReceipt ? 'Пробный период восстановлен' : 'PRO по коду восстановлен');
       }
     }
     const hadState = st.pro || st.trialStart || st.plan || st.until || st.forever;
@@ -3593,10 +3666,12 @@ class FilterEngine {
   }
 
   /** «Отключить автопродление»: доступ сохраняется до конца оплаченного периода (ТЗ 08:40, п.4). */
-  async function proOffAutoRenew() {
-    app.dom.proAutorenew = false;
-    await settingsSet(PRO_AUTORENEW_SETTING, false);
-    toast('Автопродление отключено — доступ сохранится до ' + (proDateText(app.dom.proExpires) || 'конца периода'));
+  async function proToggleAutoRenew() {
+    app.dom.proAutorenew = app.dom.proAutorenew === false;
+    await settingsSet(PRO_AUTORENEW_SETTING, app.dom.proAutorenew);
+    toast(app.dom.proAutorenew
+      ? 'Настройка автопродления включена. Автоматические списания появятся после подключения платёжного сервиса.'
+      : 'Автопродление отключено — доступ сохранится до ' + (proDateText(app.dom.proExpires) || 'конца периода'));
     renderPro(app.dom.proBody);
     return proState();
   }
@@ -3622,7 +3697,7 @@ class FilterEngine {
       : (st.trial
         ? `Дальше — ${plan ? plan.title.toLowerCase() : 'подписка'} (${plan ? proPlanSub(plan).replace(/^затем /, '') : '—'}). Автопродления в триале нет.`
         : (st.autorenew
-          ? 'Автопродление включено. Отключить можно в любой момент — доступ сохранится до конца периода.'
+          ? 'Настройка автопродления включена. Автоматические списания пока не подключены; продление возможно только после подтверждения оплаты.'
           : 'Автопродление отключено — доступ сохранится до ' + (proDateText(st.until) || 'конца периода')));
     // v0.85: фон диалога — ИХ `dialog_vip_stay_bg` (843×1386, contain, без обрезки)
     const card = el('div', { class: 'pro-active-card' }, [
@@ -3639,7 +3714,7 @@ class FilterEngine {
         el('span', { class: 'pro-active-desc', id: 'pro-active-kind' }, 'Тариф: ' + kindLabel + (plan ? ' · ' + plan.title + ' (' + plan.price + ')' : '')),
         el('span', { class: 'pro-active-desc old', id: 'pro-active-auto' }, autoLine),
         el('div', { class: 'pro-active-actions' }, [
-          el('button', { class: 'btn btn-ghost', id: 'pro-off-auto', onclick: () => proOffAutoRenew() }, st.autorenew && !st.forever ? 'Отключить автопродление' : 'Автопродление отключено'),
+          el('button', { class: 'btn btn-ghost', id: 'pro-off-auto', disabled: st.forever || st.trial, onclick: () => { if (!st.forever && !st.trial) proToggleAutoRenew(); } }, st.forever ? 'Продление не требуется' : (st.trial ? 'Автопродления в триале нет' : (st.autorenew ? 'Отключить автопродление' : 'Включить автопродление'))),
           el('button', { class: 'btn btn-primary-violet', id: 'pro-active-close', onclick: closePro }, 'Закрыть'),
         ]),
       ]),
@@ -3942,7 +4017,7 @@ class FilterEngine {
       if (res && res.status === 'paid') {
         const forever = !!res.forever;
         const until = forever ? null : (res.pro_until || null);
-        await setPro(true, { plan: res.plan || 'annual', until: until, forever: forever, trial: false, autorenew: false, silent: true });
+        await setPro(true, { plan: res.plan || 'annual', until: until, forever: forever, trial: false, autorenew: !forever, silent: true });
         await settingsSet(PRO_SOURCE_SETTING, 'code');
         await settingsSet(PRO_CODE_AT_SETTING, proDay(Date.now()));
         await settingsSet(PRO_CODE_SERVER_SETTING, true);
@@ -4012,7 +4087,7 @@ class FilterEngine {
                                  orderId: await settingsGet(PRO_ORDER_SETTING),
                                  label: await proSourceLabel() }),
     // v0.85: механика подписки (для тестов/диагностики)
-    proBillPurchase, startProTrial, proRestore, proOffAutoRenew, proDemoToggle,
+    proBillPurchase, startProTrial, proRestore, proToggleAutoRenew, proDemoToggle,
     proDevEnabled, proDevTap,   // отладочный режим (в релизе выключен)
     proState: () => ({ ...proState(), status: proStatus, end: app.dom.proEnd || null,
                        daysLeft: proDaysLeft(app.dom.proExpires), planDays: PRO_PLAN_DAYS[app.dom.proPlan] || null }),

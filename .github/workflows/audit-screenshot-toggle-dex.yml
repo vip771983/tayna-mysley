@@ -1,0 +1,73 @@
+name: Audit screenshot toggle DEX
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/theme-system-v1
+    paths:
+      - "tools/audit_screenshot_toggle_dex.py"
+      - "tools/build_screenshot_toggle_apk.py"
+      - "tools/smali/**"
+      - "release/Tayna-mysley-0.95-screenshots.apk"
+      - "release/Tayna-mysley-0.95.apk"
+      - "release/Tayna-mysley-0.95-server-fix.apk"
+      - "release/Tayna-mysley-0.95-server-fix2.apk"
+      - ".github/workflows/audit-screenshot-toggle-dex.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/theme-system-v1
+      - name: Install APK disassembler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apktool
+      - name: Disassemble both exact APK variants and inspect signing
+        run: |
+          mkdir -p build
+          for variant in original screenshots server-fix server-fix2; do
+            case "$variant" in
+              original) APK="release/Tayna-mysley-0.95.apk" ;;
+              screenshots) APK="release/Tayna-mysley-0.95-screenshots.apk" ;;
+              server-fix) APK="release/Tayna-mysley-0.95-server-fix.apk" ;;
+              server-fix2) APK="release/Tayna-mysley-0.95-server-fix2.apk" ;;
+            esac
+            ROOT="build/$variant-apk-smali"
+            apktool d -f "$APK" -o "$ROOT"
+            MAIN="$ROOT/smali/com/myslei/diary/MainActivity.smali"
+            BRIDGE="$ROOT/smali/com/myslei/diary/MainActivity\$VedaBridge.smali"
+            test -s "$MAIN"
+            test -s "$BRIDGE"
+            grep -n -A100 -B10 'onCreate(Landroid/os/Bundle;)V' "$MAIN" > "build/$variant-mainactivity-oncreate-smali.txt"
+            cp "$BRIDGE" "build/$variant-vedabridge-smali.txt"
+            find "$ROOT/smali/com/myslei/diary" -maxdepth 1 -type f -name 'MainActivity\$VedaBridge\$*.smali' -printf '%f\n' | sort -V > "build/$variant-bridge-inner-classes.txt"
+            grep -RniE 'FLAG_SECURE|0x2000|8192|setSecure|addFlags|clearFlags|setFlags|screen.?capture|screenshot' "$ROOT/smali" "$ROOT/AndroidManifest.xml" > "build/$variant-screenshot-security-smali-hits.txt" || true
+            CERT_ENTRY="$(unzip -Z1 "$APK" | grep -Ei 'META-INF/.*[.]RSA$|META-INF/.*[.]DSA$|META-INF/.*[.]EC$' | head -n 1 || true)"
+            if [ -n "$CERT_ENTRY" ]; then
+              unzip -p "$APK" "$CERT_ENTRY" > "build/$variant-original-cert.der"
+              keytool -printcert -file "build/$variant-original-cert.der" > "build/$variant-signing-certificate.txt"
+            else
+              echo "No JAR signing certificate entry found" > "build/$variant-signing-certificate.txt"
+            fi
+            SCREENSHOT_AUDIT_APK="$APK" python3 tools/audit_screenshot_toggle_dex.py > "build/$variant-screenshot-toggle-dex-audit.txt"
+          done
+      - name: Upload audit reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-toggle-dex-audit
+          path: |
+            build/*-mainactivity-oncreate-smali.txt
+            build/*-vedabridge-smali.txt
+            build/*-bridge-inner-classes.txt
+            build/*-screenshot-security-smali-hits.txt
+            build/*-signing-certificate.txt
+            build/*-screenshot-toggle-dex-audit.txt
+          if-no-files-found: error
+          retention-days: 30

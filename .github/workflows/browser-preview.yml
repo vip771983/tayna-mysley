@@ -1,0 +1,123 @@
+name: Browser preview and smoke test
+# Keep the preview workflow path-triggered for browser smoke validation. QA trigger revision: 11.
+
+on:
+  push:
+    branches:
+      - feature/theme-system-v1
+    paths:
+      - "apk-unpacked/assets/**"
+      - "tools/browser_smoke_test.mjs"
+      - "docs/PROJECT_HANDOFF.md"
+      - ".github/workflows/browser-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Playwright test runner
+        run: |
+          npm init -y
+          npm install --no-save playwright
+      - name: Detect Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('playwright/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}-chromium
+      - name: Install Chromium system dependencies and browser
+        run: npx playwright install --with-deps chromium
+      - name: Assemble preview site
+        run: |
+          # The app addresses its bundled files as "assets/...", so the served
+          # root must contain an assets/ folder next to index.html. Mirror the
+          # tree so both the document-relative links and runtime paths resolve.
+          mkdir -p site
+          cp -a apk-unpacked/assets/. site/
+          cp -a apk-unpacked/assets site/assets
+      - name: Start browser preview server
+        run: |
+          python3 -m http.server 4173 --directory site > /tmp/veda-preview.log 2>&1 &
+          echo $! > /tmp/veda-preview.pid
+          for i in $(seq 1 30); do
+            curl -fsS "http://127.0.0.1:4173/?preview=1" >/dev/null && exit 0
+            sleep 1
+          done
+          cat /tmp/veda-preview.log
+          exit 1
+      - name: Test real app shell in browser
+        run: node tools/browser_smoke_test.mjs
+
+  deploy-pages:
+    needs: browser-smoke
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    concurrency:
+      group: github-pages-preview
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+      actions: read
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: feature/theme-system-v1
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Assemble preview site
+        run: |
+          mkdir -p site
+          cp -a apk-unpacked/assets/. site/
+          cp -a apk-unpacked/assets site/assets
+      - name: Upload complete WebView asset tree
+        uses: actions/upload-pages-artifact@v3
+        with:
+          # A rerun creates a new artifact name instead of leaving duplicates
+          # from the previous attempt in the same workflow run.
+          name: github-pages-${{ github.run_attempt }}
+          path: site
+      - name: Wait for Pages artifact to become available
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
+        run: |
+          for attempt in $(seq 1 12); do
+            count="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts" --jq "[.artifacts[] | select(.name == \"$PAGES_ARTIFACT_NAME\" and .expired == false)] | length")"
+            if [ "$count" = "1" ]; then
+              echo "Exactly one $PAGES_ARTIFACT_NAME artifact is available."
+              exit 0
+            fi
+            if [ "$count" -gt 1 ]; then
+              echo "Expected one $PAGES_ARTIFACT_NAME artifact, found $count."
+              exit 1
+            fi
+            echo "Pages artifact not visible yet (attempt $attempt/12); waiting."
+            sleep 5
+          done
+          echo "$PAGES_ARTIFACT_NAME artifact did not become available."
+          exit 1
+      - name: Publish browser preview
+        id: deployment
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

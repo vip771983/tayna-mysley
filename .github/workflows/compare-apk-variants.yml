@@ -1,0 +1,32 @@
+name: Compare APK variants
+
+on:
+  push:
+    branches:
+      - feature/theme-system-v1
+    paths:
+      - "tools/compare_apk_variants.py"
+      - "release/*.apk"
+      - ".github/workflows/compare-apk-variants.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Compare APK files
+        run: python3 tools/compare_apk_variants.py
+
+      - name: Upload comparison report
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-comparison-report
+          path: build/apk-comparison.md
+          if-no-files-found: error
+          retention-days: 30
